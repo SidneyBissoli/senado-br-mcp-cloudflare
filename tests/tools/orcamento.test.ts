@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { paginarLotesDeEmendas, parseEmenda, parseOficio } from "../../src/tools/orcamento.js";
+import { paginarLotesDeEmendas, parseEmenda, parseOficio, rankingDeAutores } from "../../src/tools/orcamento.js";
 
 describe("parseEmenda", () => {
   // Real shape from ListaLoteEmendas.LotesEmendasOrcamento.LoteEmendasOrcamento[].
@@ -116,5 +116,25 @@ describe("paginarLotesDeEmendas (achado de 30/11/2026)", () => {
     const r = paginarLotesDeEmendas(base, undefined, 2, 3);
     expect(r.emendas.map((e) => e.autor)).toEqual(["E"]);
     expect(r).not.toHaveProperty("aviso");
+  });
+});
+
+describe("rankingDeAutores (agruparPor: autor)", () => {
+  const l = (autor: string, codigoAutor: number | null, q: number | null) => ({ autor, codigoAutor, quantidadeEmendas: q });
+  const lotes = [l("Ana", 1, 10), l("Bia", 2, 30), l("Ana", 1, 25), l("Caio", null, 5), l("Caio", null, null), l("Davi", 4, 30)];
+
+  it("soma por autor, ordena desc (empate pelo nome) e corta no topN", () => {
+    const r = rankingDeAutores(lotes, 3);
+    expect(r).toMatchObject({ agrupadoPor: "autor", totalLotes: 6, totalEmendas: 100, totalAutores: 4, count: 3 });
+    expect(r.ranking.map((g) => [g.autor, g.quantidadeEmendas, g.lotes])).toEqual([
+      ["Ana", 35, 2],
+      ["Bia", 30, 1],
+      ["Davi", 30, 1],
+    ]);
+  });
+
+  it("autor sem código agrupa pelo nome; quantidade ausente conta zero", () => {
+    const r = rankingDeAutores(lotes, 10);
+    expect(r.ranking.find((g) => g.autor === "Caio")).toMatchObject({ quantidadeEmendas: 5, lotes: 2 });
   });
 });

@@ -9,7 +9,7 @@ import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { errorFrom, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
 import { digArrayRoot } from "../utils/upstream-parse.js";
-import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
+import { derivadoSe, NOTA_DERIVACAO_SOMAS, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, MAX_RESPONSE_SIZE_LARGE } from "../types.js";
 
 /**
@@ -98,12 +98,49 @@ export function paginarLotesDeEmendas<T extends { anoExecucao: string | null }>(
   };
 }
 
+/**
+ * Ranking de autores do modo `tipo: emendas` (`agruparPor: "autor"`). Sem ele, "quem mais apresentou
+ * emendas ao orçamento de 2024" obrigava o modelo a somar à mão 1.110 lotes em várias páginas — e a
+ * conta errada (ou a soma só da 1ª página) sai com cara de ranking. A soma é do servidor; o
+ * `codigoAutor` é o da base do orçamento (não o código de senador), e a fonte mistura deputados,
+ * senadores, comissões e bancadas sem campo que os distinga.
+ */
+export function rankingDeAutores<T extends { autor: string | null; codigoAutor: number | null; quantidadeEmendas: number | null }>(
+  lotes: T[],
+  topN: number,
+) {
+  const grupos = new Map<string, { autor: string | null; codigoAutor: number | null; quantidadeEmendas: number; lotes: number }>();
+  for (const l of lotes) {
+    const chave = l.codigoAutor != null ? `c${l.codigoAutor}` : `n${l.autor ?? ""}`;
+    const g = grupos.get(chave) ?? { autor: l.autor, codigoAutor: l.codigoAutor, quantidadeEmendas: 0, lotes: 0 };
+    g.quantidadeEmendas += l.quantidadeEmendas ?? 0;
+    g.lotes += 1;
+    grupos.set(chave, g);
+  }
+  const ordenados = [...grupos.values()].sort(
+    (a, b) => b.quantidadeEmendas - a.quantidadeEmendas || String(a.autor).localeCompare(String(b.autor), "pt-BR"),
+  );
+  return {
+    agrupadoPor: "autor" as const,
+    totalLotes: lotes.length,
+    totalEmendas: lotes.reduce((t, l) => t + (l.quantidadeEmendas ?? 0), 0),
+    totalAutores: ordenados.length,
+    count: Math.min(topN, ordenados.length),
+    ranking: ordenados.slice(0, topN),
+  };
+}
+
+/** Proveniência das emendas: derivada só quando o servidor somou (ranking por autor). */
+export const provenanceDasEmendas = (prov: Provenance, agrupou: boolean): Provenance =>
+  derivadoSe(prov, agrupou, NOTA_DERIVACAO_SOMAS);
+
 export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) {
   // K1. senado_orcamento_parlamentar (tipo: emendas | oficios)
   server.tool(
     "senado_orcamento_parlamentar",
     "Emendas parlamentares ao orçamento da União, conforme `tipo` (padrão `emendas`). " +
-      "`tipo: emendas` (proposição) → `{ tipo, ano, count, total, pagina, aviso?, emendas }`, cada item (lote de emendas de um autor) com `autor`, `codigoAutor`, `quantidadeEmendas`, `anoExecucao`, `materia` (peça orçamentária, p.ex. `LOA 29/2023`, que é o orçamento de 2024), `tipoPl`, `dataOperacao` e `ativo`; a base tem milhares de lotes de vários anos — filtre pelo `ano` do orçamento (= `anoExecucao`) e pagine com `limite`/`pagina`; `total` é quantos lotes passam no filtro. " +
+      "`tipo: emendas` (proposição) → `{ tipo, ano, count, total, pagina, aviso?, emendas }`, cada item (lote de emendas de um autor) com `autor`, `codigoAutor`, `quantidadeEmendas`, `anoExecucao`, `materia` (peça orçamentária, p.ex. `LOA 29/2023`, que é o orçamento de 2024), `tipoPl`, `dataOperacao` e `ativo`; a base tem milhares de lotes de vários anos — filtre pelo `ano` do orçamento (= `anoExecucao`) e pagine com `limite`/`pagina`; `total` é quantos lotes passam no filtro. Para \"quem mais apresentou emendas\" use `agruparPor: \"autor\"` (com `ano`; `topN`, padrão 10): o servidor soma `quantidadeEmendas` por autor e devolve `{ tipo, ano, agrupadoPor, totalLotes, totalEmendas, totalAutores, count, ranking }`; a fonte mistura deputados, senadores, comissões e bancadas — para só senadores, cruze os nomes com `senado_listar_senadores`. " +
+      "ATENÇÃO: a fonte NÃO publica o VALOR (R$) das emendas — nem nos lotes nem no detalhe dos ofícios; não há como responder \"quanto\" por este servidor (os valores estão no Portal da Transparência do governo federal). " +
       "`tipo: oficios` (execução — indicação de destino de emendas já aprovadas) → `{ tipo, ano, count, total, aviso?, oficios }`, cada ofício com `id`, `autor`, `protocolo`, `dataInclusao` e `quantidadeEmendas`; filtre pelo `ano` do orçamento da emenda (recomendado — a base cobre vários anos), pagine com `limite`/`pagina`, e use `incluirEmendas: true` para o detalhe de cada emenda (favorecido, CNPJ, órgão, nota de empenho). " +
       "Nota: no modo oficios, o ofício é o documento de execução que indica o destino do recurso de uma emenda já aprovada (posterior à proposição); a data do ofício difere do ano do orçamento. " +
       "Para a execução do orçamento interno do próprio Senado (despesas/receitas) use `senado_execucao_orcamentaria`.",
@@ -113,6 +150,8 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
       limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de lotes (tipo=emendas) ou ofícios (tipo=oficios) por página; padrão 50"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de lotes ou ofícios (padrão 1)"),
       incluirEmendas: z.boolean().optional().default(false).describe("tipo=oficios: incluir o detalhe das emendas (favorecido, CNPJ, nota de empenho)"),
+      agruparPor: z.enum(["autor"]).optional().describe("tipo=emendas: ranking de autores pela soma de emendas apresentadas (use com `ano`)"),
+      topN: z.number().int().min(1).max(100).optional().default(10).describe("tipo=emendas com agruparPor: quantos autores no ranking (padrão 10)"),
     },
     async (params) => {
       try {
@@ -169,9 +208,16 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
           reference_period: params.ano ? String(params.ano) : undefined,
           retrieved_at: fetchedAt,
         });
+        if (params.agruparPor === "autor") {
+          const doAno = params.ano ? lotes.filter((l) => String(l.anoExecucao) === String(params.ano)) : lotes;
+          return resultWithProvenance(
+            { tipo, ano: params.ano ?? null, ...rankingDeAutores(doAno, params.topN ?? 10) },
+            provenanceDasEmendas(prov, true),
+          );
+        }
         return resultWithProvenance(
           { tipo, ...paginarLotesDeEmendas(lotes, params.ano, params.limite ?? 50, params.pagina ?? 1) },
-          prov,
+          provenanceDasEmendas(prov, false),
         );
       } catch (e) {
         return errorFrom(e, "Erro ao obter dados orçamentários");

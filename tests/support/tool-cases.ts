@@ -592,6 +592,24 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "orcamento_parlamentar-ranking-autores-2024",
+    tool: "senado_orcamento_parlamentar",
+    args: { tipo: "emendas", ano: 2024, agruparPor: "autor", topN: 5 },
+    fontes: ["legis"],
+    protege: "o ranking de autores de 2024 é a soma do servidor: Dr. Victor Linhalis lidera com 60 emendas",
+    check: (s) => {
+      assert.equal(s.agrupadoPor, "autor");
+      assert.equal(s.count, 5);
+      assert.deepEqual(
+        s.ranking.slice(0, 2).map((g: Json) => [g.autor, g.quantidadeEmendas]),
+        [["Dr. Victor Linhalis", 60], ["Chico Alencar", 59]],
+      );
+      const q = s.ranking.map((g: Json) => g.quantidadeEmendas);
+      assert.deepEqual(q, [...q].sort((a: number, b: number) => b - a), "ordem decrescente");
+      assert.equal(s.provenance.derived, true, "a soma é do servidor: proveniência derivada");
+    },
+  },
+  {
     id: "buscar_legislacao-lei-14133-2021",
     tool: "senado_buscar_legislacao",
     args: { tipo: "LEI", numero: 14133, ano: 2021 },

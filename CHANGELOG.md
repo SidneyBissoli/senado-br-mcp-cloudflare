@@ -6,6 +6,23 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.30.0] - 2026-11-30
+
+### Added
+
+- **`senado_orcamento_parlamentar` ranqueia autores de emendas (`agruparPor: "autor"`, `topN`).** Com
+  `tipo: emendas` e `ano`, o servidor soma `quantidadeEmendas` por autor e devolve o ranking (`ranking`,
+  com `totalLotes`, `totalEmendas`, `totalAutores`), com proveniência derivada. Antes, "quem mais
+  apresentou emendas ao orçamento de 2024" obrigava o modelo a somar à mão 1.110 lotes em várias páginas.
+  Nenhuma ferramenta nova: dois parâmetros opcionais na existente.
+
+### Changed
+
+- **A descrição de `senado_orcamento_parlamentar` diz que a fonte NÃO publica o valor (R$) das emendas**
+  — nem nos lotes nem no detalhe dos ofícios. Sem o aviso, a pergunta natural ("quanto?") levava o
+  modelo a procurar o número onde ele não existe, com risco de inventá-lo. A avaliação de respostas ganhou
+  uma pergunta que exige essa resposta e proíbe qualquer valor em R$.
+
 ## [3.29.0] - 2026-11-30
 
 ### Changed
