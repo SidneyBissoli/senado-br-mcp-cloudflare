@@ -33,6 +33,7 @@ import {
   type Provenance,
 } from "../../src/utils/provenance.js";
 import { provenanceDaExecucao } from "../../src/tools/orcamento-senado.js";
+import { provenanceDasEmendas } from "../../src/tools/orcamento.js";
 import { provenanceDoCeaps } from "../../src/tools/senadores-admin.js";
 import {
   provenanceDaRemuneracao,
@@ -190,6 +191,15 @@ describe("committee tally: the source's totals win; recount only when absent", (
       totalNao: 0,
       totalAbstencao: 0,
     });
+  });
+});
+
+describe("emendas ao orçamento: derivado só no ranking", () => {
+  it("o ranking por autor (soma do servidor) marca o bloco; a lista de lotes copiada, não", () => {
+    const prov = provenanceFor("SENADO_LEGIS", "https://legis.senado.leg.br/dadosabertos", "/orcamento/lista");
+    expect(provenanceDasEmendas(prov, true)).toMatchObject({ derived: true, derivation_note: NOTA_DERIVACAO_SOMAS });
+    expect(provenanceDasEmendas(prov, false)).toBe(prov);
+    limpo(provenanceDasEmendas(prov, false));
   });
 });
 

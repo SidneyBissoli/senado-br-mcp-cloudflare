@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "3.29.0",
-    "sha256": "5d79f4a1d89aa5cfc7301825c54986f80eabc4a960255a7a6df91b282865752b",
+    "versao": "3.30.0",
+    "sha256": "0a78c4988588e2a64d0f69bfb7fff6c0862a38da736a9ccff392b0e8e9fcff97",
     "conteudo": {
       "full": {
         "initialize": {
@@ -19346,11 +19346,18 @@
               "readOnlyHint": true,
               "title": "Orçamento parlamentar (emendas)"
             },
-            "description": "Emendas parlamentares ao orçamento da União, conforme `tipo` (padrão `emendas`). `tipo: emendas` (proposição) → `{ tipo, ano, count, total, pagina, aviso?, emendas }`, cada item (lote de emendas de um autor) com `autor`, `codigoAutor`, `quantidadeEmendas`, `anoExecucao`, `materia` (peça orçamentária, p.ex. `LOA 29/2023`, que é o orçamento de 2024), `tipoPl`, `dataOperacao` e `ativo`; a base tem milhares de lotes de vários anos — filtre pelo `ano` do orçamento (= `anoExecucao`) e pagine com `limite`/`pagina`; `total` é quantos lotes passam no filtro. `tipo: oficios` (execução — indicação de destino de emendas já aprovadas) → `{ tipo, ano, count, total, aviso?, oficios }`, cada ofício com `id`, `autor`, `protocolo`, `dataInclusao` e `quantidadeEmendas`; filtre pelo `ano` do orçamento da emenda (recomendado — a base cobre vários anos), pagine com `limite`/`pagina`, e use `incluirEmendas: true` para o detalhe de cada emenda (favorecido, CNPJ, órgão, nota de empenho). Nota: no modo oficios, o ofício é o documento de execução que indica o destino do recurso de uma emenda já aprovada (posterior à proposição); a data do ofício difere do ano do orçamento. Para a execução do orçamento interno do próprio Senado (despesas/receitas) use `senado_execucao_orcamentaria`.",
+            "description": "Emendas parlamentares ao orçamento da União, conforme `tipo` (padrão `emendas`). `tipo: emendas` (proposição) → `{ tipo, ano, count, total, pagina, aviso?, emendas }`, cada item (lote de emendas de um autor) com `autor`, `codigoAutor`, `quantidadeEmendas`, `anoExecucao`, `materia` (peça orçamentária, p.ex. `LOA 29/2023`, que é o orçamento de 2024), `tipoPl`, `dataOperacao` e `ativo`; a base tem milhares de lotes de vários anos — filtre pelo `ano` do orçamento (= `anoExecucao`) e pagine com `limite`/`pagina`; `total` é quantos lotes passam no filtro. Para \"quem mais apresentou emendas\" use `agruparPor: \"autor\"` (com `ano`; `topN`, padrão 10): o servidor soma `quantidadeEmendas` por autor e devolve `{ tipo, ano, agrupadoPor, totalLotes, totalEmendas, totalAutores, count, ranking }`; a fonte mistura deputados, senadores, comissões e bancadas — para só senadores, cruze os nomes com `senado_listar_senadores`. ATENÇÃO: a fonte NÃO publica o VALOR (R$) das emendas — nem nos lotes nem no detalhe dos ofícios; não há como responder \"quanto\" por este servidor (os valores estão no Portal da Transparência do governo federal). `tipo: oficios` (execução — indicação de destino de emendas já aprovadas) → `{ tipo, ano, count, total, aviso?, oficios }`, cada ofício com `id`, `autor`, `protocolo`, `dataInclusao` e `quantidadeEmendas`; filtre pelo `ano` do orçamento da emenda (recomendado — a base cobre vários anos), pagine com `limite`/`pagina`, e use `incluirEmendas: true` para o detalhe de cada emenda (favorecido, CNPJ, órgão, nota de empenho). Nota: no modo oficios, o ofício é o documento de execução que indica o destino do recurso de uma emenda já aprovada (posterior à proposição); a data do ofício difere do ano do orçamento. Para a execução do orçamento interno do próprio Senado (despesas/receitas) use `senado_execucao_orcamentaria`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
               "properties": {
+                "agruparPor": {
+                  "description": "tipo=emendas: ranking de autores pela soma de emendas apresentadas (use com `ano`)",
+                  "enum": [
+                    "autor"
+                  ],
+                  "type": "string"
+                },
                 "ano": {
                   "description": "Ano do orçamento da emenda: em tipo=emendas filtra os lotes por `anoExecucao`; em tipo=oficios, os ofícios pelo ano das emendas",
                   "maximum": 2100,
@@ -19384,6 +19391,13 @@
                     "oficios"
                   ],
                   "type": "string"
+                },
+                "topN": {
+                  "default": 10,
+                  "description": "tipo=emendas com agruparPor: quantos autores no ranking (padrão 10)",
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
                 }
               },
               "type": "object"

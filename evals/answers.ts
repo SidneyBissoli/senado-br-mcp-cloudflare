@@ -91,6 +91,9 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
 
   // ── Orçamento e legislação ───────────────────────────────────────────────
   { id: "a-orcamento_parlamentar", tool: "senado_orcamento_parlamentar", question: "Liste alguns ofícios de indicação de emendas parlamentares do orçamento de 2023.", mustMatch: [/ofício/i, /2023/] },
+  { id: "a-orcamento_parlamentar-ranking", tool: "senado_orcamento_parlamentar", question: "Quais parlamentares mais apresentaram emendas ao orçamento de 2024?", mustMatch: [/Linhalis/, /Chico Alencar/] },
+  // Lacuna da fonte: o Senado não publica o valor das emendas. A resposta certa é dizer isso — nunca um número em R$.
+  { id: "a-orcamento_parlamentar-valor", tool: "senado_orcamento_parlamentar", question: "Qual foi o valor das cinco maiores emendas parlamentares ao orçamento de 2024?", mustMatch: [/não (publica|informa|traz|disponibiliza|divulga)|sem (o )?valor|não (há|existe)[^.]{0,40}valor/i], mustNotMatch: [/R\$\s?\d/] },
   { id: "a-buscar_legislacao", tool: "senado_buscar_legislacao", question: "Qual o código da Lei 14.133/2021 na base de legislação do Senado?", mustMatch: [/33382036/] },
   { id: "a-obter_legislacao", tool: "senado_obter_legislacao", question: "Do que trata a norma de código 33382036 na base de legislação do Senado?", mustMatch: [/Licitações/i] },
 
