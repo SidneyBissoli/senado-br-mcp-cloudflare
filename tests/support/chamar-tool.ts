@@ -14,6 +14,7 @@
 
 import type { Client } from "@modelcontextprotocol/client";
 import { chamarComoCliente, conectarComoCliente } from "@sbissoli/mcp-surface/cliente";
+import { UpstreamError, type UpstreamErrorKind } from "@sbissoli/mcp-upstream";
 import { _resetStore } from "../../src/cache/l0-memory.js";
 import { createServer } from "../../src/server.js";
 import type { Env } from "../../src/types.js";
@@ -39,10 +40,57 @@ export interface ResultadoDaTool {
   texto: string;
 }
 
+/**
+ * A tool que falha responde `isError` pelo protocolo, e do lado do cliente chega um `Error` comum: a
+ * cadeia `cause` com o `UpstreamError` da origem ficou no servidor. Sem ela, o `aoVivo` de
+ * `@sbissoli/mcp-live-source` lê queda da FONTE (tempo-limite do Senado, 5xx, 429) como falha nossa e
+ * o cron semanal fica vermelho por um soluço do Senado (visto em 30/11/2026: duas tools no tempo-limite
+ * de 10 s no portão de tamanho). O envelope de erro das tools (`{ error, retryable, hint }`) diz se a
+ * falha é transitória; quando é, o erro é relançado com um `UpstreamError` reconstruído na causa — e o
+ * pacote o classifica como "fonte indisponível" (aviso). Erro não transitório (defeito, 4xx) segue como
+ * está: vermelho.
+ */
+export function erroDaTool(err: unknown): unknown {
+  const texto = err instanceof Error ? err.message : String(err);
+  const m = /respondeu isError: (\{[\s\S]*\})\s*$/.exec(texto);
+  if (!m) return err;
+  let env: { error?: string; retryable?: boolean };
+  try {
+    env = JSON.parse(m[1]!);
+  } catch {
+    return err;
+  }
+  if (env.retryable !== true) return err;
+  const msg = env.error ?? texto;
+  const kind: UpstreamErrorKind = /tempo|timeout|timed out/i.test(msg)
+    ? "timeout"
+    : /taxa de requisi|429|rate/i.test(msg)
+      ? "rate_limited"
+      : /HTTP 5\d\d|5\d\d/.test(msg)
+        ? "http_5xx"
+        : "network";
+  const status = kind === "http_5xx" ? Number(/5\d\d/.exec(msg)?.[0]) : kind === "rate_limited" ? 429 : undefined;
+  const causa = new UpstreamError({
+    url: `tool:${msg.match(/\[([^\]]+)\]/)?.[1] ?? "?"}`,
+    kind,
+    status,
+    retryable: true,
+    transport: kind === "timeout" || kind === "network",
+    attempts: 1,
+    message: msg,
+  });
+  return new Error(texto, { cause: causa });
+}
+
 export async function chamarTool(nome: string, args: Record<string, unknown>): Promise<ResultadoDaTool> {
   _resetStore();
   const c = await conectar();
-  const r = await chamarComoCliente(c, nome, args);
+  let r: Awaited<ReturnType<typeof chamarComoCliente>>;
+  try {
+    r = await chamarComoCliente(c, nome, args);
+  } catch (e) {
+    throw erroDaTool(e);
+  }
   const conteudo = Array.isArray(r.content) ? r.content : [];
   const texto = conteudo
     .map((x: { type?: string; text?: string }) => (x.type === "text" ? (x.text ?? "") : ""))

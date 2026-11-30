@@ -8,6 +8,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { admFetch, admFetchLarge } from "../throttle/adm.js";
@@ -281,11 +282,12 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q3. senado_licitacoes
   server.tool(
     "senado_licitacoes",
-    "Busca licitações do Senado por número exato (ex: `19/2018`) ou texto do objeto. Retorna `{ count, total, licitacoes }` com os registros brutos da API administrativa, limitados a `limite` (padrão 50, máx 500). Exige ao menos `numero` ou `objeto` (sem filtro retorna erro). Para o contrato resultante de uma licitação, use `senado_contratos`.",
+    "Busca licitações do Senado por número exato (ex: `19/2018`) ou texto do objeto. Retorna `{ total, count, pagina, aviso?, licitacoes }` com os registros brutos da API administrativa, paginados (`limite` padrão 20, máx. 30 — cada licitação traz edital e itens; `pagina`). Exige ao menos `numero` ou `objeto` (sem filtro retorna erro). Para o contrato resultante de uma licitação, use `senado_contratos`.",
     {
       numero: z.string().optional().describe("Número exato da licitação (ex: 19/2018)"),
       objeto: z.string().optional().describe("Texto no objeto da licitação"),
-      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de resultados (padrão: 50)"),
+      limite: z.number().int().min(1).max(30).optional().default(20).describe("Máximo de licitações por página (padrão 20, máx. 30 — cada uma traz edital e itens)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -301,7 +303,6 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           () => admFetch("/contratacoes/licitacoes", qp, admBaseUrl),
         );
         const todos = ensureArray(response);
-        const limite = params.limite ?? 50;
         const filtrosLicitacao = [
           params.numero ? `numero=${params.numero}` : null,
           params.objeto ? `objeto=${params.objeto}` : null,
@@ -310,11 +311,8 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           dataset_id: ["licitacoes", ...filtrosLicitacao].join("; "),
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({
-          count: Math.min(todos.length, limite),
-          total: todos.length,
-          licitacoes: todos.slice(0, limite).map(podarLicitacao),
-        }, prov);
+        const { itens, ...pagina } = paginar(todos, params.limite ?? 20, params.pagina ?? 1, "licitações", "ou refine o `objeto`");
+        return resultWithProvenance({ ...pagina, licitacoes: itens.map(podarLicitacao) }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao buscar licitações");
       }

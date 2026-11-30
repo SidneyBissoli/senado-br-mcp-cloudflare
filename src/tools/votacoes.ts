@@ -8,6 +8,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -253,7 +254,7 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
   // D5. senado_search_votacoes (GET /votacao — busca/listagem flexível do plenário)
   server.tool(
     "senado_search_votacoes",
-    "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ count, votacoes }` ordenadas da mais recente para a mais antiga; cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
+    "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
     {
       dias: z.number().int().min(1).max(365).optional().describe("Janela: votações dos últimos N dias (ignorado se dataInicio/dataFim forem informados)"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Data início (YYYYMMDD)"),
@@ -265,6 +266,8 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
       ano: z.number().int().optional().describe("Ano da matéria"),
       codigoParlamentar: z.number().int().optional().describe("Código do parlamentar"),
       siglaVotoParlamentar: z.string().optional().describe("Tipo de voto do parlamentar"),
+      limite: z.number().int().min(1).max(100).optional().default(50).describe("Máximo de votações por página (padrão 50, máx. 100) — um ano passa de 100"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -301,9 +304,10 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
           reference_period: di && df ? carimboDaJanela(di, df) : di || df || undefined,
           retrieved_at: maisAntigo(leituras.map((l) => l.fetchedAt)),
         });
+        const { itens, ...pagina } = paginar(votacoes, params.limite ?? 50, params.pagina ?? 1, "votações", "ou reduza o período");
         return resultWithProvenance(
-          { count: votacoes.length, votacoes, ...camposDePeriodosNaoLidos(falhas) },
-          provenanceDaVotacao(prov, votacoes),
+          { ...pagina, votacoes: itens, ...camposDePeriodosNaoLidos(falhas) },
+          provenanceDaVotacao(prov, itens),
         );
       } catch (e) {
         return errorFrom(e, "Erro na busca de votações");

@@ -7,6 +7,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { admFetch } from "../throttle/adm.js";
@@ -278,7 +279,7 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
   // R1. senado_suprimento_fundos
   server.tool(
     "senado_suprimento_fundos",
-    "Suprimento de fundos do Senado (adiantamentos a supridos): relação anual de supridos, atos de concessão, empenhos, movimentações ou transações de cartão corporativo, conforme `tipo`. Retorna `{ ano, tipo, count, total, registros }` (snake_case da API administrativa), filtrável por `filtro` textual e limitado por `limite` (padrão 100, máx 500); ao truncar, inclui `aviso`. Para maior/menor/média/mediana/distribuição/ranking ('quem mais recebeu', 'fornecedor com maior gasto', 'valor mediano') use `estatisticas=true` (só nos tipos `transacoes`, `empenhos`, `atos-concessao` — os demais não têm coluna de valor): SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Registros sem valor são excluídos das estatísticas. Em atos de concessão, cada beneficiário é identificado pelo NOME (cruzado com o cadastro de supridos) e pode-se usar `agruparPor='suprido'` para ranquear por beneficiário. Informe o `ano` (a fonte publica de 2013 em diante); use os mesmos códigos administrativos vistos em `senado_contratacoes_lista` ou `senado_execucao_orcamentaria` para cruzar gastos.",
+    "Suprimento de fundos do Senado (adiantamentos a supridos): relação anual de supridos, atos de concessão, empenhos, movimentações ou transações de cartão corporativo, conforme `tipo`. Retorna `{ ano, tipo, total, count, pagina, aviso?, registros }` (snake_case da API administrativa), filtrável por `filtro` textual e paginado por `limite` (padrão 50, máx. 90) e `pagina`; ao truncar, inclui `aviso`. Para maior/menor/média/mediana/distribuição/ranking ('quem mais recebeu', 'fornecedor com maior gasto', 'valor mediano') use `estatisticas=true` (só nos tipos `transacoes`, `empenhos`, `atos-concessao` — os demais não têm coluna de valor): SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Registros sem valor são excluídos das estatísticas. Em atos de concessão, cada beneficiário é identificado pelo NOME (cruzado com o cadastro de supridos) e pode-se usar `agruparPor='suprido'` para ranquear por beneficiário. Informe o `ano` (a fonte publica de 2013 em diante); use os mesmos códigos administrativos vistos em `senado_contratacoes_lista` ou `senado_execucao_orcamentaria` para cruzar gastos.",
     {
       // 2013, e não o 2010 que estava aqui: medido em 24/09/2026, `/supridos/`
       // de 2009 a 2012 responde 404 e 2013 responde 200. Com o
@@ -292,7 +293,8 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
       campo: z.enum(["valor", "valorExecutado", "valorConcedido", "valorTotalTransacoes", "valorTotalEmpenhos", "valorTotalElementosDespesa", "valorTotalMovimentacoes"]).optional().describe("Opcional: força a coluna de valor analisada; por padrão ela é escolhida conforme o tipo. Se a opção não se aplicar ao tipo, o padrão é usado automaticamente."),
       agruparPor: z.enum(["fornecedor", "tipo", "tipoInscricao", "rubricas", "rubrica", "descricao", "elementoDespesa", "regimeEspecial", "suprido"]).optional().describe("Opcional: agrupa e ranqueia os resultados por esta dimensão (as opções válidas dependem do tipo; em atos de concessão, `suprido` agrupa por beneficiário, com o nome)."),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho do top/bottom nas estatísticas (padrão: 10)"),
-      limite: z.number().int().min(1).max(500).optional().default(100).describe("Máximo de resultados (padrão: 100)"),
+      limite: z.number().int().min(1).max(90).optional().default(50).describe("Máximo de registros por página (padrão 50, máx. 90 — uma transação de cartão ocupa ~850 caracteres)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1; ignorado quando estatisticas=true)"),
     },
     async (params) => {
       try {
@@ -309,7 +311,7 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
           const f = params.filtro;
           lista = lista.filter((item: any) => matchesFiltro(JSON.stringify(item), f));
         }
-        const limite = params.limite ?? 100;
+        const pag = paginar(lista, params.limite ?? 50, params.pagina ?? 1, "registros", "ou use `filtro`");
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
           dataset_id: `suprimento; tipo=${tipo}; ano=${params.ano}`,
           reference_period: String(params.ano),
@@ -322,10 +324,11 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
             return resultWithProvenance({
               ano: params.ano,
               tipo,
-              count: Math.min(lista.length, limite),
-              total: lista.length,
-              aviso: `Esta relação não possui valores monetários; estatísticas indisponíveis. Peça as transações de cartão, os empenhos ou os atos de concessão.`,
-              registros: lista.slice(0, limite),
+              total: pag.total,
+              count: pag.count,
+              pagina: pag.pagina,
+              aviso: `Esta relação não possui valores monetários; estatísticas indisponíveis. Peça as transações de cartão, os empenhos ou os atos de concessão.${pag.aviso ? ` ${pag.aviso}` : ""}`,
+              registros: pag.itens,
             }, prov);
           }
           // atos-concessao: join the supridos registry so entries carry the beneficiary's NAME.
@@ -342,10 +345,11 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
         return resultWithProvenance({
           ano: params.ano,
           tipo,
-          count: Math.min(lista.length, limite),
-          total: lista.length,
-          ...(lista.length > limite ? { aviso: `Exibindo ${limite} de ${lista.length} registros.` } : {}),
-          registros: lista.slice(0, limite),
+          total: pag.total,
+          count: pag.count,
+          pagina: pag.pagina,
+          ...(pag.aviso ? { aviso: pag.aviso } : {}),
+          registros: pag.itens,
         }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao consultar suprimento de fundos");

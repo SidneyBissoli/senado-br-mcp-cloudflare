@@ -4,6 +4,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -101,7 +102,7 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
       "`por: comissao` → exige `siglaComissao`; lista as votações daquela comissão. " +
       "`por: senador` → exige `codigoSenador`; lista os votos do senador em comissões (filtro opcional `comissao`). " +
       "`por: materia` → exige `sigla`, `numero` e `ano` (ex.: PL 2630/2020); lista as votações da proposição em comissões (filtro opcional `comissao`). " +
-      "Em todos os casos aceita período opcional `dataInicio`/`dataFim` (YYYYMMDD, filtrado pela data da reunião) e retorna `{ por, ...contexto, count, votacoes }`, cada votação com `codigo`, `data`, `comissao`, `reuniao`, `materia`, `descricao`, totais publicados pela fonte (`totalSim`/`totalNao`/`totalAbstencao`; contados dos votos, com `placarComputado: true`, só quando a fonte não os traz) e `votos` (senador, partido, voto). Sem paginação. Períodos amplos podem estourar o tempo-limite da consulta (erro de timeout): prefira janelas de até 3 meses e divida períodos maiores em chamadas sucessivas. " +
+      "Em todos os casos aceita período opcional `dataInicio`/`dataFim` (YYYYMMDD, filtrado pela data da reunião) e retorna `{ por, ...contexto, total, count, pagina, aviso?, votacoes }` — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 20, máx. 25, `pagina`) —, cada votação com `codigo`, `data`, `comissao`, `reuniao`, `materia`, `descricao`, totais publicados pela fonte (`totalSim`/`totalNao`/`totalAbstencao`; contados dos votos, com `placarComputado: true`, só quando a fonte não os traz) e `votos` (senador, partido, voto). Períodos amplos podem estourar o tempo-limite da consulta (erro de timeout): prefira janelas de até 3 meses e divida períodos maiores em chamadas sucessivas. " +
       "Obtenha siglas via `senado_listar_comissoes`, `codigoSenador` via `senado_listar_senadores`; para votações no plenário use `senado_votos_materia`. Atenção: o `codigo` de cada votação de comissão pertence a um espaço de numeração próprio e NÃO é válido em `senado_obter_votacao` (que é exclusivo de plenário) — podem coincidir numericamente, mas apontam para votações diferentes.",
     {
       por: z.enum(["comissao", "senador", "materia"]).optional().default("comissao").describe("Eixo da consulta: comissao, senador ou materia"),
@@ -113,9 +114,15 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
       comissao: z.string().optional().describe("Sigla da comissão para filtrar (por=senador ou por=materia)"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Data início (YYYYMMDD)"),
       dataFim: z.string().regex(/^\d{8}$/).optional().describe("Data fim (YYYYMMDD)"),
+      limite: z.number().int().min(1).max(25).optional().default(20).describe("Máximo de votações por página (padrão 20, máx. 25 — cada uma traz os votos nominais, ~3 mil caracteres)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
+        const paginarVotacoes = <T>(v: T[]) => {
+          const { itens, ...pagina } = paginar(v, params.limite ?? 20, params.pagina ?? 1, "votações", "ou reduza o período");
+          return { ...pagina, votacoes: itens };
+        };
         const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
         const por = params.por ?? "comissao";
@@ -146,7 +153,7 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
             retrieved_at: fetchedAt,
           });
           return resultWithProvenance(
-            { por, codigoSenador: params.codigoSenador, count: votacoes.length, votacoes },
+            { por, codigoSenador: params.codigoSenador, ...paginarVotacoes(votacoes) },
             provenanceDaVotacaoComissao(prov, votacoes),
           );
         }
@@ -179,7 +186,7 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
             retrieved_at: fetchedAt,
           });
           return resultWithProvenance(
-            { por, materia: `${sigla} ${params.numero}/${params.ano}`, count: votacoes.length, votacoes },
+            { por, materia: `${sigla} ${params.numero}/${params.ano}`, ...paginarVotacoes(votacoes) },
             provenanceDaVotacaoComissao(prov, votacoes),
           );
         }
@@ -209,7 +216,7 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
             ? carimboDaJanela(params.dataInicio, params.dataFim) : undefined,
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({ por, siglaComissao: sigla, count: votacoes.length, votacoes }, provenanceDaVotacaoComissao(prov, votacoes));
+        return resultWithProvenance({ por, siglaComissao: sigla, ...paginarVotacoes(votacoes) }, provenanceDaVotacaoComissao(prov, votacoes));
       } catch (e) {
         return errorFrom(e, "Erro ao obter votações em comissões");
       }

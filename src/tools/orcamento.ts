@@ -134,6 +134,9 @@ export function rankingDeAutores<T extends { autor: string | null; codigoAutor: 
 export const provenanceDasEmendas = (prov: Provenance, agrupou: boolean): Provenance =>
   derivadoSe(prov, agrupou, NOTA_DERIVACAO_SOMAS);
 
+/** Ofícios por página quando cada um leva o detalhe das emendas (`incluirEmendas`). */
+export const LIMITE_OFICIOS_COM_EMENDAS = 15;
+
 export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) {
   // K1. senado_orcamento_parlamentar (tipo: emendas | oficios)
   server.tool(
@@ -141,13 +144,13 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
     "Emendas parlamentares ao orçamento da União, conforme `tipo` (padrão `emendas`). " +
       "`tipo: emendas` (proposição) → `{ tipo, ano, count, total, pagina, aviso?, emendas }`, cada item (lote de emendas de um autor) com `autor`, `codigoAutor`, `quantidadeEmendas`, `anoExecucao`, `materia` (peça orçamentária, p.ex. `LOA 29/2023`, que é o orçamento de 2024), `tipoPl`, `dataOperacao` e `ativo`; a base tem milhares de lotes de vários anos — filtre pelo `ano` do orçamento (= `anoExecucao`) e pagine com `limite`/`pagina`; `total` é quantos lotes passam no filtro. Para \"quem mais apresentou emendas\" use `agruparPor: \"autor\"` (com `ano`; `topN`, padrão 10): o servidor soma `quantidadeEmendas` por autor e devolve `{ tipo, ano, agrupadoPor, totalLotes, totalEmendas, totalAutores, count, ranking }`; a fonte mistura deputados, senadores, comissões e bancadas — para só senadores, cruze os nomes com `senado_listar_senadores`. " +
       "ATENÇÃO: a fonte NÃO publica o VALOR (R$) das emendas — nem nos lotes nem no detalhe dos ofícios; não há como responder \"quanto\" por este servidor (os valores estão no Portal da Transparência do governo federal). " +
-      "`tipo: oficios` (execução — indicação de destino de emendas já aprovadas) → `{ tipo, ano, count, total, aviso?, oficios }`, cada ofício com `id`, `autor`, `protocolo`, `dataInclusao` e `quantidadeEmendas`; filtre pelo `ano` do orçamento da emenda (recomendado — a base cobre vários anos), pagine com `limite`/`pagina`, e use `incluirEmendas: true` para o detalhe de cada emenda (favorecido, CNPJ, órgão, nota de empenho). " +
+      "`tipo: oficios` (execução — indicação de destino de emendas já aprovadas) → `{ tipo, ano, count, total, pagina, aviso?, oficios }`, cada ofício com `id`, `autor`, `protocolo`, `dataInclusao` e `quantidadeEmendas`; filtre pelo `ano` do orçamento da emenda (recomendado — a base cobre vários anos), pagine com `limite`/`pagina` (com `incluirEmendas` a página tem no máximo 15 ofícios), e use `incluirEmendas: true` para o detalhe de cada emenda (favorecido, CNPJ, órgão, nota de empenho). " +
       "Nota: no modo oficios, o ofício é o documento de execução que indica o destino do recurso de uma emenda já aprovada (posterior à proposição); a data do ofício difere do ano do orçamento. " +
       "Para a execução do orçamento interno do próprio Senado (despesas/receitas) use `senado_execucao_orcamentaria`.",
     {
       tipo: z.enum(["emendas", "oficios"]).optional().default("emendas").describe("emendas (lotes de emendas propostas) ou oficios (ofícios de indicação de destino)"),
       ano: z.number().int().min(1990).max(2100).optional().describe("Ano do orçamento da emenda: em tipo=emendas filtra os lotes por `anoExecucao`; em tipo=oficios, os ofícios pelo ano das emendas"),
-      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de lotes (tipo=emendas) ou ofícios (tipo=oficios) por página; padrão 50"),
+      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de lotes (tipo=emendas) ou ofícios (tipo=oficios) por página; padrão 50, máx. 200 (com incluirEmendas, no máximo 15 ofícios)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de lotes ou ofícios (padrão 1)"),
       incluirEmendas: z.boolean().optional().default(false).describe("tipo=oficios: incluir o detalhe das emendas (favorecido, CNPJ, nota de empenho)"),
       agruparPor: z.enum(["autor"]).optional().describe("tipo=emendas: ranking de autores pela soma de emendas apresentadas (use com `ano`)"),
@@ -173,7 +176,11 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
           if (params.ano) {
             todos = todos.filter((o: any) => ensureArray(o.emendas).some((e: any) => String(e.ano) === String(params.ano)));
           }
-          const limite = params.limite ?? 50;
+          // Com o detalhe das emendas cada ofício pesa ~3,7 mil caracteres: 50 davam 183 mil, acima do
+          // que o cliente recebe (varredura de lacunas, 30/11/2026). A página fica em 15 e o corte é avisado.
+          const pedido = params.limite ?? 50;
+          const limite = params.incluirEmendas ? Math.min(pedido, LIMITE_OFICIOS_COM_EMENDAS) : pedido;
+          const reduzido = limite < pedido;
           const offset = ((params.pagina ?? 1) - 1) * limite;
           const oficios = todos
             .slice(offset, offset + limite)
@@ -188,7 +195,14 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
             ano: params.ano ?? null,
             count: oficios.length,
             total: todos.length,
-            ...(todos.length > offset + limite ? { aviso: `Exibindo ${oficios.length} de ${todos.length} ofícios${params.ano ? ` com emendas do orçamento de ${params.ano}` : ""}. Use pagina para navegar.` } : {}),
+            pagina: params.pagina ?? 1,
+            ...(todos.length > offset + limite || reduzido
+              ? {
+                  aviso:
+                    `Exibindo ${oficios.length} de ${todos.length} ofícios${params.ano ? ` com emendas do orçamento de ${params.ano}` : ""}. Use pagina para navegar.` +
+                    (reduzido ? ` Com incluirEmendas a página tem no máximo ${LIMITE_OFICIOS_COM_EMENDAS} ofícios (o limite pedido, ${pedido}, passaria do tamanho que o cliente recebe).` : ""),
+                }
+              : {}),
             oficios,
           }, prov);
         }

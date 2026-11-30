@@ -9,6 +9,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { admFetch, admFetchLarge } from "../throttle/adm.js";
@@ -284,6 +285,27 @@ export function parseHoraExtra(h: any) {
     pagamento: h.mes_ano_pagamento || null, // mês/ano do PAGAMENTO (≈ o {ano}/{mes} pedido)
     horasExtras: h.horas_extras ?? null, // detalhe cru (dia/quantidade/setor) — nunca o valor
   };
+}
+
+/**
+ * Resumo do dia a dia de uma linha de horas extras para a LISTA do mês. Varredura de lacunas de
+ * 30/11/2026: com o detalhe cru por dia (dia, quantidade, setor), 100 linhas de jan/2025 davam 288
+ * mil caracteres — acima do que o cliente recebe. A lista leva `dias`, `horas` (soma, "HHhMM") e
+ * `setores` (siglas distintas); o dia a dia continua vindo quando a pergunta é sobre UMA pessoa
+ * (filtro `nome`).
+ */
+export function resumirDiasDeHoraExtra(detalhe: unknown): { dias: number; horas: string; setores: string[] } {
+  const dias = ensureArray(detalhe as any) as any[];
+  let minutos = 0;
+  const setores = new Set<string>();
+  for (const d of dias) {
+    const m = /^(\d+)h(\d{2})$/.exec(String(d?.quantidade ?? ""));
+    if (m) minutos += Number(m[1]) * 60 + Number(m[2]);
+    const sigla = d?.setor_prestacao?.sigla;
+    if (sigla) setores.add(String(sigla));
+  }
+  const horas = `${String(Math.floor(minutos / 60)).padStart(2, "0")}h${String(minutos % 60).padStart(2, "0")}`;
+  return { dias: dias.length, horas, setores: [...setores] };
 }
 
 /** Group-key extractor per `agruparPor`. Both keys vary within a single paid month (smoke-tested). */
@@ -614,7 +636,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
   // P3. senado_horas_extras
   server.tool(
     "senado_horas_extras",
-    "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, count, total, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês e cada item traz `nome`, `valorTotal`, `horasExtras`, `competencia` e `pagamento`. Filtro opcional por `nome` (busca parcial) e `limite` (padrão 100, máx 500; ignorado quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
+    "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Pagine com `limite` (padrão 100, máx 500) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
     {
       ano: z.number().int().min(2013).max(2100).describe("Ano de referência"),
       mes: z.number().int().min(1).max(12).describe("Mês de referência"),
@@ -622,7 +644,8 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
       agruparPor: z.enum(["nome", "competencia"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = quem mais recebeu): `nome` soma as linhas do mesmo servidor no mês, `competencia` agrupa por mês de prestação. Cada grupo traz sua mini-distribuição"),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true sem agruparPor (padrão: 10, máx: 100)"),
       nome: z.string().optional().describe("Nome do servidor (busca parcial)"),
-      limite: z.number().int().min(1).max(500).optional().default(100).describe("Máximo de resultados (padrão: 100; ignorado quando estatisticas=true)"),
+      limite: z.number().int().min(1).max(500).optional().default(100).describe("Máximo de servidores por página (padrão: 100; ignorado quando estatisticas=true)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1; ignorado quando estatisticas=true)"),
     },
     async (params) => {
       try {
@@ -651,13 +674,16 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
             ...estatisticasHorasExtras(itens, { agruparPor: params.agruparPor, topN: params.topN ?? 10 }),
           }, derivadoDeEstatisticas(prov));
         }
+        const { itens: daPagina, ...pagina } = paginar(itens, limite, params.pagina ?? 1, "servidores", "ou filtre por `nome`");
+        const comDetalhe = Boolean(params.nome);
         return resultWithProvenance({
           ano: params.ano,
           mes: params.mes,
-          count: Math.min(itens.length, limite),
-          total: itens.length,
+          ...pagina,
           valorTotal,
-          horasExtras: itens.slice(0, limite),
+          horasExtras: comDetalhe
+            ? daPagina
+            : daPagina.map(({ horasExtras, ...h }) => ({ ...h, ...resumirDiasDeHoraExtra(horasExtras) })),
         }, provenanceDasHorasExtras(prov));
       } catch (e) {
         return errorFrom(e, "Erro ao consultar horas extras");

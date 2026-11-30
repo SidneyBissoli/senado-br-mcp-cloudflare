@@ -6,6 +6,33 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.31.0] - 2026-11-30
+
+### Changed
+
+- **Doze tools deixam de devolver respostas maiores do que o cliente recebe** (varredura de lacunas de
+  30/11/2026, padrão (b)). Medido ao vivo com argumentos plausíveis, antes → depois (caracteres):
+  `senado_encontro_plenario` `secao: resultado` 722 mil → 16 mil (os usos da palavra, 127 falas repetidas
+  em cada item da pauta, saem e vêm contados em `usosDaPalavraOmitidos`, com `aviso` apontando
+  `senado_discursos_plenario`); `senado_horas_extras` 288 mil → abaixo de 80 mil (na lista, o dia a dia
+  vira `dias`/`horas`/`setores`; com o filtro `nome` continua o detalhe); `senado_liderancas`,
+  `senado_buscar_legislacao`, `senado_search_votacoes`, `senado_votacao_comissao`, `senado_agenda_plenario`,
+  `senado_resultado_plenario` e `senado_discursos_senador` passam a paginar (`limite`/`pagina`, com `total`
+  e `aviso`); `senado_licitacoes` (padrão 20, máx. 30), `senado_suprimento_fundos` (padrão 50, máx. 90) e
+  `senado_orcamento_parlamentar` (máx. 200; ofícios com `incluirEmendas` em páginas de até 15) ganham
+  tetos que cabem. Em todas, `count` é o tamanho da PÁGINA e `total`, o da lista filtrada.
+- **`senado_discursos_plenario`: página padrão 20 (máx. 35), não 50.** A 3.28.0 paginou em 50, e o portão
+  de tamanho novo mostrou que 50 discursos de um dia cheio ainda davam 106 mil caracteres.
+
+### Internal
+
+- **Portão de tamanho.** Toda resposta da reprodução (`npm test`) tem de ficar abaixo de 80 mil caracteres;
+  e `tests/support/casos-amplos.ts` guarda o pior caso plausível de CADA tool, medido ao vivo no cron
+  semanal (`tests/live/tamanho.live.test.ts`) — o guarda de cobertura exige a entrada para toda tool.
+- **Queda da fonte não pinta o cron de vermelho.** O erro transitório de uma tool (`retryable: true`) chega
+  ao teste sem a causa da origem; o helper de chamada a reconstrói (`UpstreamError`) e o
+  `@sbissoli/mcp-live-source` passa a ler tempo-limite/5xx/429 do Senado como fonte indisponível (aviso).
+
 ## [3.30.0] - 2026-11-30
 
 ### Added

@@ -5,6 +5,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -194,12 +195,14 @@ export function registerComposicaoTools(server: SenadoToolHost, baseUrl: string)
   // J3. senado_liderancas
   server.tool(
     "senado_liderancas",
-    "Lista as lideranças do Senado, da Câmara e do Congresso Nacional (líderes, vice-líderes etc.). Retorna `{ count, liderancas }`, cada item com `tipo`, `descricao`, `unidadeLideranca`, `casa`, `dataDesignacao`, `dataTermino`, `numeroOrdemViceLider`, `bloco` (`codigo`/`nome`/`sigla` — preenchido quando a liderança é de bloco; o `codigo` serve em `senado_obter_bloco`), `partido` (`codigo`/`sigla`/`nome` — a unidade liderada, quando liderança de partido) e `parlamentar` (`codigo`, `nome`, `partido` de filiação, `uf`). A fonte NÃO publica a UF do parlamentar (vem sempre `null`) — obtenha-a via `senado_obter_senador` pelo `codigo`. Filtre por `casa` (SF/CN/CD), `codigoParlamentar`, `vigente` (S/N) ou `siglaTipoLideranca`; sem filtros retorna todas as casas. Para a composição de blocos use `senado_listar_blocos`.",
+    "Lista as lideranças do Senado, da Câmara e do Congresso Nacional (líderes, vice-líderes etc.). Retorna `{ total, count, pagina, aviso?, liderancas }` — `total` é o nº de lideranças que passam nos filtros, `count` o da página (`limite` padrão 50, `pagina`) —, cada item com `tipo`, `descricao`, `unidadeLideranca`, `casa`, `dataDesignacao`, `dataTermino`, `numeroOrdemViceLider`, `bloco` (`codigo`/`nome`/`sigla` — preenchido quando a liderança é de bloco; o `codigo` serve em `senado_obter_bloco`), `partido` (`codigo`/`sigla`/`nome` — a unidade liderada, quando liderança de partido) e `parlamentar` (`codigo`, `nome`, `partido` de filiação, `uf`). A fonte NÃO publica a UF do parlamentar (vem sempre `null`) — obtenha-a via `senado_obter_senador` pelo `codigo`. Filtre por `casa` (SF/CN/CD), `codigoParlamentar`, `vigente` (S/N) ou `siglaTipoLideranca`; sem filtros traz todas as casas (centenas de lideranças, em páginas). Para a composição de blocos use `senado_listar_blocos`.",
     {
       casa: z.string().optional().describe("Casa legislativa (SF=Senado, CN=Congresso, CD=Câmara dos Deputados)"),
       codigoParlamentar: z.number().int().optional().describe("Código do parlamentar"),
       vigente: z.string().optional().describe("Apenas vigentes (S/N)"),
       siglaTipoLideranca: z.string().optional().describe("Tipo de liderança (ex: LIDER, VICE-LIDER)"),
+      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de lideranças por página (padrão 50, máx. 200)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -221,7 +224,8 @@ export function registerComposicaoTools(server: SenadoToolHost, baseUrl: string)
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/composicao/lideranca", {
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({ count: liderancas.length, liderancas }, prov);
+        const { itens, ...pagina } = paginar(liderancas, params.limite ?? 50, params.pagina ?? 1, "lideranças", "ou filtre por `casa`/`vigente`");
+        return resultWithProvenance({ ...pagina, liderancas: itens }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter lideranças");
       }

@@ -26,6 +26,7 @@ import * as tokenBucket from "../../src/throttle/token-bucket.js";
 import { chamarTool, fecharCliente } from "../support/chamar-tool.js";
 import { lerGravacao, reproduzirFetch } from "../support/gravacao.js";
 import { TOOL_CASES } from "../support/tool-cases.js";
+import { LIMITE_RESPOSTA_CARACTERES } from "../support/casos-amplos.js";
 
 const DIR = join(process.cwd(), "tests", "fixtures", "tools");
 
@@ -56,6 +57,8 @@ describe("Camada 3 — toda tool reproduzida contra a resposta gravada da fonte"
       try {
         const res = await chamarTool(c.tool, c.args);
         c.check(res.structured, res.texto);
+        // Portão de tamanho no PR: nenhuma resposta reproduzida passa do que o cliente recebe.
+        expect(res.texto.length, "resposta maior do que o cliente recebe — pagine, filtre ou pode").toBeLessThan(LIMITE_RESPOSTA_CARACTERES);
       } finally {
         r.parar();
       }

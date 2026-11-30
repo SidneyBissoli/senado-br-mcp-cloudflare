@@ -9,6 +9,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -166,15 +167,46 @@ export function parseVeto(v: any) {
   };
 }
 
+/**
+ * Tira os `usosPalavra` (quem falou, com resumo) de um encontro, em qualquer profundidade, e conta
+ * as falas DISTINTAS (as dos itens de pauta repetem as do encontro). Varredura de lacunas de
+ * 30/11/2026: `secao: resultado` da sessão de 08/11/2023 dava 722 mil caracteres — 127 falas, de
+ * novo dentro de cada item —, acima do que o cliente recebe; sem elas, 16 mil. As falas têm tool
+ * própria, paginada: `senado_discursos_plenario`.
+ */
+export function podarUsosPalavra(o: unknown, codigos: Set<string> = new Set()): { podado: unknown; codigos: Set<string> } {
+  const podar = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(podar);
+    if (x && typeof x === "object") {
+      const r: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(x)) {
+        if (k === "usosPalavra") {
+          for (const u of ensureArray((v as any)?.usoPalavra ?? v)) {
+            const c = (u as any)?.codigo;
+            if (c != null) codigos.add(String(c));
+          }
+          continue;
+        }
+        r[k] = podar(v);
+      }
+      return r;
+    }
+    return x;
+  };
+  return { podado: podar(o), codigos };
+}
+
 export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F1. senado_agenda_plenario
   server.tool(
     "senado_agenda_plenario",
-    "Obtém a agenda de sessões de plenário (Senado ou Congresso Nacional), por dia ou mês, com a pauta de matérias a votar. Retorna `{ data, escopo, count, sessoes }`, onde cada sessão traz `codigo`, `data`, `hora`, `tipo`, `situacao` e `pauta` (matéria, ementa, autor, parecer). Use `escopo` dia/mes/cn; sem `data` assume hoje. Para o resultado já apreciado use `senado_resultado_plenario`; detalhes de uma sessão via `senado_encontro_plenario`.",
+    "Obtém a agenda de sessões de plenário (Senado ou Congresso Nacional), por dia ou mês, com a pauta de matérias a votar. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` é o nº de sessões do período, `count` o da página (`limite` padrão 10, `pagina`) —, onde cada sessão traz `codigo`, `data`, `hora`, `tipo`, `situacao` e `pauta` (matéria, ementa, autor, parecer). Use `escopo` dia/mes/cn; sem `data` assume hoje. Para o resultado já apreciado use `senado_resultado_plenario`; detalhes de uma sessão via `senado_encontro_plenario`.",
     {
       data: z.string().regex(/^\d{8}$/).optional().describe("Data específica (YYYYMMDD; padrão: hoje)"),
       escopo: z.enum(["dia", "mes", "cn"]).optional().default("dia").describe("dia = SF+CN no dia; mes = mês inteiro; cn = plenário do Congresso"),
       dataFim: z.string().regex(/^\d{8}$/).optional().describe("Data fim para período do CN (YYYYMMDD; apenas escopo=cn)"),
+      limite: z.number().int().min(1).max(50).optional().default(10).describe("Máximo de sessões por página (padrão 10, máx. 50) — um mês passa de 20 sessões"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1)"),
     },
     async (params) => {
       try {
@@ -211,7 +243,8 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
             : escopo === "cn" && params.dataFim ? `${paraISO(data)}/${paraISO(params.dataFim)}` : carimboDoDia(data),
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({ data, escopo, count: sessoes.length, sessoes }, prov);
+        const { itens, ...pagina } = paginar(sessoes, params.limite ?? 10, params.pagina ?? 1, "sessões");
+        return resultWithProvenance({ data, escopo, ...pagina, sessoes: itens }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter agenda do plenário");
       }
@@ -221,10 +254,12 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F2. senado_resultado_plenario
   server.tool(
     "senado_resultado_plenario",
-    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, count, sessoes }` (todas as sessões da data, sem paginação), com cada sessão trazendo `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `count` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
+    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` é o nº de sessões, `count` o da página (`limite` padrão 10, `pagina`; um mês passa de 20) —, com cada sessão trazendo `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
     {
       data: z.string().regex(/^\d{8}$/).describe("Data da sessão (YYYYMMDD); para escopo=mes, qualquer dia do mês"),
       escopo: z.enum(["sf", "cn", "mes"]).optional().default("sf").describe("sf = Senado no dia; cn = Congresso no dia; mes = resumo do mês"),
+      limite: z.number().int().min(1).max(50).optional().default(10).describe("Máximo de sessões por página (padrão 10, máx. 50) — um mês passa de 20 sessões"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1)"),
     },
     async (params) => {
       try {
@@ -243,7 +278,8 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           reference_period: escopo === "mes" ? carimboDoMes(params.data) : carimboDoDia(params.data),
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({ data: params.data, escopo, count: sessoes.length, sessoes }, prov);
+        const { itens, ...pagina } = paginar(sessoes, params.limite ?? 10, params.pagina ?? 1, "sessões");
+        return resultWithProvenance({ data: params.data, escopo, ...pagina, sessoes: itens }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter resultado do plenário");
       }
@@ -369,7 +405,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F6. senado_encontro_plenario
   server.tool(
     "senado_encontro_plenario",
-    "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
+    "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e se listam paginados em `senado_discursos_plenario`. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
     {
       codigo: z.number().int().positive().describe("Código do encontro/sessão"),
       secao: z.enum(["detalhes", "pauta", "resultado", "resumo"]).optional().default("detalhes").describe("Qual seção do encontro consultar"),
@@ -397,10 +433,20 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `encontro=${params.codigo}; secao=${secao}`, retrieved_at: fetchedAt,
         });
+        const { podado, codigos } = podarUsosPalavra(encontros);
+        const lista = podado as unknown[];
         return resultWithProvenance({
           codigo: params.codigo,
           secao,
-          encontro: encontros.length === 1 ? encontros[0] : encontros,
+          encontro: lista.length === 1 ? lista[0] : lista,
+          ...(codigos.size > 0
+            ? {
+                usosDaPalavraOmitidos: codigos.size,
+                aviso:
+                  `${codigos.size} usos da palavra (quem falou e o resumo) foram omitidos — passavam do tamanho que o cliente recebe. ` +
+                  "Liste-os, paginados, em senado_discursos_plenario com a data da sessão; o texto integral de cada um sai em senado_discurso_texto.",
+              }
+            : {}),
         }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter encontro do plenário");
