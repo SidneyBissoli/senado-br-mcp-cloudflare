@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "3.27.0",
+  "version": "3.28.0",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -5431,7 +5431,7 @@
         "readOnlyHint": true,
         "title": "Discursos no plenário"
       },
-      "description": "Lista todos os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, count, discursos }`, cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
+      "description": "Lista os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, total, count, pagina, aviso?, discursos }`: `total` é quantos pronunciamentos o período teve (a contagem que responde \"quantos discursos houve\"), `count` quantos vieram nesta página; pagine com `limite` (padrão 50, máx. 200) e `pagina` — um único dia de plenário cheio passa de 100 pronunciamentos. Cada item traz `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5445,6 +5445,20 @@
             "description": "Data início (YYYYMMDD)",
             "pattern": "^\\d{8}$",
             "type": "string"
+          },
+          "limite": {
+            "default": 50,
+            "description": "Máximo de discursos por página (padrão 50, máx. 200)",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pagina": {
+            "default": 1,
+            "description": "Página de discursos (padrão 1)",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [

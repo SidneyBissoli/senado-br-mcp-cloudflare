@@ -6,6 +6,24 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.28.0] - 2026-11-30
+
+### Changed
+
+- **`senado_discursos_plenario` pagina (`limite`, padrão 50, máx. 200; `pagina`) e informa o `total` do
+  período.** Até a 3.27.0 a tool devolvia o período inteiro: um único dia de plenário cheio (08/11/2023,
+  118 pronunciamentos) dava 228 mil caracteres, o cliente recusava a resposta e o modelo não conseguia
+  dizer nem quantos discursos houve. `count` passa a ser o tamanho da PÁGINA; o número de discursos do
+  período está no campo novo `total`, e `aviso` aponta a próxima página quando há mais. Achado da
+  avaliação de respostas (camada 4b) do plano de quatro camadas de teste.
+
+### Internal
+
+- **Quatro camadas de teste por tool (#198).** Guarda de cobertura, 69 casos com conteúdo conferido ao vivo
+  (no cron semanal) e reproduzidos offline contra respostas gravadas das fontes (no `npm test`), 22
+  consultas novas de escolha de tool (71, todas as tools) e avaliação de respostas contra a produção
+  (`npm run eval:answers`, 68/69 na 1ª rodada; a falha é a corrigida acima).
+
 ## [3.27.0] - 2026-11-26
 
 Primeira versão publicada no npm desde a 3.25.3. As versões 3.25.4, 3.26.0 e 3.26.1 foram numeradas

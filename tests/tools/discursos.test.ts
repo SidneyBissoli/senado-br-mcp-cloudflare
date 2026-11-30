@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  paginarDiscursos,
   parseDiscursoResumo,
   parseDiscursoPlenario,
   buildDiscursosSenadorResult,
@@ -192,5 +193,30 @@ describe("parseDiscursoResumo", () => {
     };
     const result = parseDiscursoResumo(d);
     expect(result.tipoUsoPalavra).toBe("Apartes");
+  });
+});
+
+describe("paginarDiscursos (achado da camada 4b, 30/11/2026)", () => {
+  const dia = Array.from({ length: 118 }, (_, i) => i + 1);
+
+  it("primeira página: total do período, count da página e aviso apontando a próxima", () => {
+    const p = paginarDiscursos(dia, 50, 1);
+    expect(p.total).toBe(118);
+    expect(p.count).toBe(50);
+    expect(p.discursos[0]).toBe(1);
+    expect(p.aviso).toContain("pagina=2");
+  });
+
+  it("última página traz o resto e não avisa", () => {
+    const p = paginarDiscursos(dia, 50, 3);
+    expect(p.count).toBe(18);
+    expect(p.discursos[0]).toBe(101);
+    expect(p).not.toHaveProperty("aviso");
+  });
+
+  it("página além do fim volta vazia, com o total intacto", () => {
+    const p = paginarDiscursos(dia, 50, 9);
+    expect(p).toMatchObject({ total: 118, count: 0, discursos: [] });
+    expect(p).not.toHaveProperty("aviso");
   });
 });

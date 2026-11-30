@@ -74,6 +74,29 @@ export function discursosDoPlenario(response: unknown) {
   return sessoes.flatMap((s: any) => ensureArray(s?.Pronunciamentos?.Pronunciamento).map(parseDiscursoPlenario));
 }
 
+/**
+ * Página de `senado_discursos_plenario`. Até a 3.27.0 a tool devolvia o período
+ * inteiro: um único dia de plenário cheio (08/11/2023, 118 pronunciamentos)
+ * dava 228 mil caracteres, o cliente recusava a resposta e o modelo não
+ * conseguia dizer nem QUANTOS discursos houve (achado da avaliação de
+ * respostas, camada 4b, 30/11/2026). `total` responde a contagem sem precisar
+ * de todas as páginas; `aviso` só quando há mais do que veio.
+ */
+export function paginarDiscursos<T>(todos: T[], limite: number, pagina: number) {
+  const inicio = (pagina - 1) * limite;
+  const discursos = todos.slice(inicio, inicio + limite);
+  const resto = todos.length - (inicio + discursos.length);
+  return {
+    total: todos.length,
+    count: discursos.length,
+    pagina,
+    ...(resto > 0
+      ? { aviso: `Exibindo ${discursos.length} de ${todos.length} discursos (página ${pagina}). Use pagina=${pagina + 1} para os próximos.` }
+      : {}),
+    discursos,
+  };
+}
+
 /** Parse a speech summary from the senator or plenary speeches endpoint. */
 export function parseDiscursoResumo(d: any) {
   const pronunciamento = d.Pronunciamento || d;
@@ -185,10 +208,12 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I2. senado_discursos_plenario
   server.tool(
     "senado_discursos_plenario",
-    "Lista todos os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, count, discursos }`, cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
+    "Lista os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, total, count, pagina, aviso?, discursos }`: `total` é quantos pronunciamentos o período teve (a contagem que responde \"quantos discursos houve\"), `count` quantos vieram nesta página; pagine com `limite` (padrão 50, máx. 200) e `pagina` — um único dia de plenário cheio passa de 100 pronunciamentos. Cada item traz `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
     {
       dataInicio: z.string().regex(/^\d{8}$/).describe("Data início (YYYYMMDD)"),
       dataFim: z.string().regex(/^\d{8}$/).describe("Data fim (YYYYMMDD)"),
+      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de discursos por página (padrão 50, máx. 200)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página de discursos (padrão 1)"),
     },
     async (params) => {
       try {
@@ -207,7 +232,8 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           ),
         );
         if (lidas.length === 0 && falhas.length > 0) throw falhas[0].erro;
-        const discursos = lidas.flatMap(({ valor }) => discursosDoPlenario(valor.value));
+        const todos = lidas.flatMap(({ valor }) => discursosDoPlenario(valor.value));
+        const { discursos, ...pagina } = paginarDiscursos(todos, params.limite ?? 50, params.pagina ?? 1);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, caminho(fatias[0]), {
           ...(fatias.length > 1 ? { dataset_id: `discursos do plenário lidos mês a mês (${fatias.length} meses)` } : {}),
           reference_period: carimboDaJanela(params.dataInicio, params.dataFim),
@@ -216,7 +242,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
         return resultWithProvenance(
           {
             periodo: { dataInicio: params.dataInicio, dataFim: params.dataFim },
-            count: discursos.length,
+            ...pagina,
             discursos,
             ...camposDePeriodosNaoLidos(falhas),
           },
