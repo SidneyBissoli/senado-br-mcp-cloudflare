@@ -216,21 +216,29 @@ describe("avisoDeCorte (decisão 5)", () => {
 
   it("list in descending date order: says the most recent and the delivered period", () => {
     expect(avisoDeCorte(datas(["2026-10-29", "2026-08-01", "2026-04-23", "2026-01-02"]), 3, d, "resultados")).toBe(
-      "Exibindo 3 de 4 resultados: os mais recentes, de 23/04/2026 a 29/10/2026. Os demais ficaram de fora: reduza o período ou aumente o limite.",
+      "Exibindo 3 de 4 resultados: os mais recentes, de 23/04/2026 a 29/10/2026. Para os demais, use pagina=2 ou reduza o período.",
     );
   });
 
   it("ascending order says the oldest; a boundary day cut in the middle is flagged", () => {
     expect(avisoDeCorte(datas(["2026-01-02", "2026-02-01", "2026-02-01", "2026-03-01"]), 2, d, "processos")).toBe(
-      "Exibindo 2 de 4 processos: os mais antigos, de 02/01/2026 a 01/02/2026 (o dia 01/02/2026 só em parte). Os demais ficaram de fora: reduza o período ou aumente o limite.",
+      "Exibindo 2 de 4 processos: os mais antigos, de 02/01/2026 a 01/02/2026 (o dia 01/02/2026 só em parte). Para os demais, use pagina=2 ou reduza o período.",
     );
   });
 
   it("out of date order (or no date): never claims a delivered period", () => {
     const fora = avisoDeCorte(datas(["2026-03-01", "2026-01-01", "2026-05-01"]), 2, d, "registros")!;
     expect(fora).toBe(
-      "Exibindo 2 de 3 registros, fora de ordem de data: as entregues não cobrem um trecho contínuo do período. Reduza o período ou aumente o limite.",
+      "Exibindo 2 de 3 registros, fora de ordem de data: as entregues não cobrem um trecho contínuo do período. Para os demais, use pagina=2 ou reduza o período.",
     );
     expect(avisoDeCorte([{}, {}, {}], 2, () => undefined, "registros")).toMatch(/fora de ordem de data/);
+  });
+
+  it("a later page describes its own slice and points to the next; the last page has no warning", () => {
+    const l = datas(["2026-10-29", "2026-08-01", "2026-04-23", "2026-01-02", "2025-12-01"]);
+    expect(avisoDeCorte(l, 2, d, "resultados", 2)).toBe(
+      "Exibindo 2 de 5 resultados (página 2): de 02/01/2026 a 23/04/2026. Para os demais, use pagina=3 ou reduza o período.",
+    );
+    expect(avisoDeCorte(l, 2, d, "resultados", 3)).toBeUndefined();
   });
 });

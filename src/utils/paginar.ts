@@ -27,18 +27,32 @@ export interface Pagina<T> {
 export function paginar<T>(todos: readonly T[], limite: number, pagina: number, rotulo: string, dica?: string): Pagina<T> {
   const inicio = (pagina - 1) * limite;
   const itens = todos.slice(inicio, inicio + limite);
-  const resto = todos.length - (inicio + itens.length);
+  return { ...cabecalhoDePagina(todos.length, itens.length, limite, pagina, rotulo, dica), itens };
+}
+
+/**
+ * O cabeçalho da página para quem já recebe a fatia cortada (ex.: a página feita no banco, com o
+ * `total` de um COUNT): mesmas regras e mesmo aviso de `paginar`.
+ */
+export function cabecalhoDePagina(
+  total: number,
+  count: number,
+  limite: number,
+  pagina: number,
+  rotulo: string,
+  dica?: string,
+): Omit<Pagina<never>, "itens"> {
+  const resto = total - ((pagina - 1) * limite + count);
   return {
-    total: todos.length,
-    count: itens.length,
+    total,
+    count,
     pagina,
-    ...(resto > 0
+    ...(resto > 0 && count > 0
       ? {
           aviso:
-            `Exibindo ${itens.length} de ${todos.length} ${rotulo} (página ${pagina}). ` +
+            `Exibindo ${count} de ${total} ${rotulo} (página ${pagina}). ` +
             `Use pagina=${pagina + 1} para os próximos${dica ? `, ${dica}` : ""}.`,
         }
       : {}),
-    itens,
   };
 }

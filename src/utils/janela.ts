@@ -239,29 +239,31 @@ export function filtrarPeriodo<T>(itens: T[], dataDe: (x: T) => string | null | 
  * o total); o aviso diz o que foi entregue. O período entregue só é afirmado quando a lista
  * INTEIRA está em ordem de data — aí o corte é um trecho contínuo; fora de ordem, as entregues
  * podem estar espalhadas e "de X a Y" afirmaria o que não veio. A ordem é medida na lista, não
- * presumida da fonte.
+ * presumida da fonte. `pagina` (desde 3.33.0) descreve a página pedida e aponta a seguinte.
  */
 export function avisoDeCorte<T>(
   todos: T[],
   limite: number,
   dataDe: (x: T) => string | null | undefined,
   rotulo: string,
+  pagina = 1,
 ): string | undefined {
-  if (todos.length <= limite) return undefined;
-  const cabeca = `Exibindo ${limite} de ${todos.length} ${rotulo}`;
+  const inicio = (pagina - 1) * limite;
+  const fim = Math.min(inicio + limite, todos.length);
+  if (todos.length <= fim) return undefined;
+  const cabeca = `Exibindo ${fim - inicio} de ${todos.length} ${rotulo}${pagina > 1 ? ` (página ${pagina})` : ""}`;
+  const proxima = `use pagina=${pagina + 1} ou reduza o período`;
   const datas = todos.map((x) => String(dataDe(x) ?? "").slice(0, 10));
   const todasValidas = datas.every((d) => ISO.test(d));
   const desc = todasValidas && datas.every((d, i) => i === 0 || datas[i - 1] >= d);
   const asc = todasValidas && datas.every((d, i) => i === 0 || datas[i - 1] <= d);
-  if (!desc && !asc) {
-    return `${cabeca}, fora de ordem de data: as entregues não cobrem um trecho contínuo do período. Reduza o período ou aumente o limite.`;
+  if (!desc && !asc || fim <= inicio) {
+    return `${cabeca}, fora de ordem de data: as entregues não cobrem um trecho contínuo do período. Para os demais, ${proxima}.`;
   }
-  const primeira = datas[0];
-  const ultima = datas[limite - 1];
+  const primeira = datas[inicio];
+  const ultima = datas[fim - 1];
   const [de, ate] = desc ? [ultima, primeira] : [primeira, ultima];
-  const parcial = datas[limite] === ultima ? ` (o dia ${dataBR(ultima)} só em parte)` : "";
-  return (
-    `${cabeca}: ${desc ? "os mais recentes" : "os mais antigos"}, de ${dataBR(de)} a ${dataBR(ate)}${parcial}. ` +
-    `Os demais ficaram de fora: reduza o período ou aumente o limite.`
-  );
+  const parcial = datas[fim] === ultima ? ` (o dia ${dataBR(ultima)} só em parte)` : "";
+  const quais = pagina === 1 ? `${desc ? "os mais recentes" : "os mais antigos"}, ` : "";
+  return `${cabeca}: ${quais}de ${dataBR(de)} a ${dataBR(ate)}${parcial}. Para os demais, ${proxima}.`;
 }

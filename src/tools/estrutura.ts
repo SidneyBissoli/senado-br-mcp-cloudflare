@@ -57,7 +57,7 @@ export function registerEstruturaTools(server: SenadoToolHost) {
     "Estrutura organizacional (organograma) do Senado Federal até o nível de serviço. Dada uma `unidade` (sigla como 'DGER' ou nome como 'Diretoria-Geral'), retorna `{ unidade, caminho[], totalSubordinadas, subordinadas[] }`: `caminho` são os órgãos superiores (da cúpula até o superior imediato) e `subordinadas` são TODAS as unidades da subárvore (secretarias, coordenações, serviços e núcleos), cada uma com `sigla`, `nome` e `nivel` (profundidade relativa). Use para responder 'o que está sob a DGER', 'quais secretarias/serviços pertencem a X' ou para entender a hierarquia administrativa. Para CONTAR ou LISTAR servidores sob uma unidade, use `senado_servidores` com `subordinadasA`. Fonte: portal institucional (a API de dados abertos não publica a árvore completa).",
     {
       unidade: z.string().describe("Sigla (ex.: 'DGER', 'SEGRAF') ou nome (ex.: 'Diretoria-Geral') da unidade"),
-      limite: z.number().int().min(1).max(1000).optional().default(200).describe("Máximo de subordinadas listadas (padrão: 200)"),
+      limite: z.number().int().min(1).max(500).optional().default(200).describe("Máximo de subordinadas listadas (padrão 200, máx. 500)"),
     },
     async (params) => {
       try {

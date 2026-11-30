@@ -271,7 +271,7 @@ describe("decisões 4, 5 e 7 — selo cortado em hoje, em ISO; aviso de corte co
     expect(vintage(r)).toBe("2026-01-01/2026-10-30 (pedido até 2027-12-31)");
     expect(r.structuredContent.total).toBe(4);
     expect(r.structuredContent.aviso).toBe(
-      "Exibindo 3 de 4 resultados: os mais recentes, de 23/04/2026 a 29/10/2026. Os demais ficaram de fora: reduza o período ou aumente o limite.",
+      "Exibindo 3 de 4 resultados: os mais recentes, de 23/04/2026 a 29/10/2026. Para os demais, use pagina=2 ou reduza o período.",
     );
   });
 

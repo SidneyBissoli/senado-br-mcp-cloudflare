@@ -105,6 +105,35 @@ export async function nomesDasTools(): Promise<string[]> {
   return tools.map((t) => t.name).sort();
 }
 
+/** Parâmetros que levam ao resto de uma lista cortada por `limite`. */
+export const PAGINADORES = ["pagina", "offset", "sequenciaInicio"] as const;
+
+export interface LimiteDaTool {
+  maximo: number;
+  padrao?: number;
+  /** O parâmetro que alcança os itens além do `limite`, se a tool tiver um. */
+  paginador?: (typeof PAGINADORES)[number];
+}
+
+/**
+ * O `limite` que cada tool anuncia em `tools/list` (máximo e padrão do JSON Schema) e o parâmetro de
+ * página, se houver — base do portão de TETO: o pior caso amplo pedido com o `limite` máximo também
+ * tem de caber no cliente, e o que o teto corta tem de ser alcançável.
+ */
+export async function limitesDasTools(): Promise<Map<string, LimiteDaTool>> {
+  const c = await conectar();
+  const { tools } = await c.listTools();
+  const out = new Map<string, LimiteDaTool>();
+  for (const t of tools) {
+    const props = (t.inputSchema?.properties ?? {}) as Record<string, { maximum?: number; default?: number }>;
+    const lim = props.limite;
+    if (typeof lim?.maximum !== "number") continue;
+    const paginador = PAGINADORES.find((p) => p in props);
+    out.set(t.name, { maximo: lim.maximum, padrao: lim.default, ...(paginador ? { paginador } : {}) });
+  }
+  return out;
+}
+
 export async function fecharCliente(): Promise<void> {
   await cliente?.close();
   cliente = undefined;

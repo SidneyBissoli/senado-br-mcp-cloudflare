@@ -6,6 +6,46 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.33.0] - 2026-11-30
+
+### Changed
+
+- **Tetos de `limite` medidos, e página onde o teto corta.** O portão de tamanho da 3.31.0 media o `limite`
+  PADRÃO; pedido o máximo (o que o modelo faz quando quer "todos"), 22 tools passavam dos ~80 mil caracteres
+  que o cliente recebe — `senado_pessoal_tabelas` com 2000 dava 1,1 milhão; `senado_contratos`, 423 mil;
+  `senado_ceaps` em detalhe, 410 mil. Cada teto agora sai do tamanho medido por item (≈ 65 mil no pior caso):
+  agenda/resultado do plenário 15; autores 400; legislação 120; matérias 80 (padrão 100 → 50); detalhe de
+  contratação 300; atas/empenhos 100; contratos 80; apartes/discursos do senador 60; horas extras 250;
+  lideranças 120; tramitação/textos da matéria 120; tabelas de pessoal 120; detalhe do processo 100;
+  remunerações 180; busca de processos 100; servidores 100; tabelas do plenário 50 (padrão 100 → 50); tabelas
+  do processo 240; terceirizados 200; vetos 80 (padrão 100 → 50); vídeos 110; CEAPS 150; execução
+  orçamentária 120; organograma 500.
+- **`pagina` em toda lista com `limite`.** Teto menor sem página deixaria dado inalcançável: ganharam `pagina`
+  (página comum `{ total, count, pagina, aviso? }`) autores, matérias, tramitação/textos (na tramitação a
+  página 1 traz os eventos mais recentes), contratos, detalhe de contratação, terceirizados, empresas,
+  servidores (inclusive `subordinadasA`), remunerações em detalhe, tabelas de pessoal, do plenário e do
+  processo, vetos, vídeos, busca e detalhe de processos, CEAPS e execução orçamentária (detalhe e modos
+  agregados) e os eventos, as análises e o acervo de votos do e-Cidadania. O aviso de corte por data
+  (matérias, processos) descreve a página pedida e aponta a seguinte.
+
+### Fixed
+
+- **Lista cortada sem `total`.** Cinco listas diziam só quantos itens vieram (`count`), nunca quantos havia:
+  `senado_ecidadania_listar_eventos`, `_listar_consultas`, `_listar_ideias`, `_consultas_analise` e
+  `_consultas_votos` — "quantas consultas têm consenso acima de 85%?" era respondido com o tamanho da página
+  (10). Nos modos agregados de `senado_ceaps` e `senado_execucao_orcamentaria` a lista de grupos era cortada no
+  `limite` sem aviso ("quantos fornecedores" lia o corte como o universo). Todas trazem `total` agora (nas
+  ideias, um COUNT na camada 3); o ranking de autores de emendas ganhou `total` ao lado de `totalAutores`.
+
+### Tests
+
+- **Portão de TETO** (`tests/live/tamanho.live.test.ts`, semanal): o caso amplo de cada tool pedido com o
+  `limite` máximo que ela anuncia em `tools/list` — derivado do schema, tool nova entra sozinha.
+- **Guarda de página** (`tests/tool-coverage.test.ts`): tool com `limite` tem `pagina`, `offset` ou
+  `sequenciaInicio`, ou uma exceção com motivo medido (só o organograma).
+- **Guarda de `total`** (`tests/tools/tool-replay.test.ts`): no replay, tool com `limite` que responde `count`
+  responde `total` — pegou o ranking de autores.
+
 ## [3.32.0] - 2026-11-30
 
 ### Changed

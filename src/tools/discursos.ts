@@ -156,7 +156,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
       casa: z.string().optional().describe("Restringe à casa: SF (Senado Federal) ou CN (Congresso Nacional); vazio traz ambas"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Início do período (YYYYMMDD); use junto com dataFim. Para tipo=discursos, sem período a fonte retorna só os últimos 30 dias"),
       dataFim: z.string().regex(/^\d{8}$/).optional().describe("Fim do período (YYYYMMDD); para tipo=discursos, omitir o período limita a resposta aos últimos 30 dias"),
-      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de itens por página (padrão 50, máx. 200)"),
+      limite: z.number().int().min(1).max(60).optional().default(50).describe("Máximo de itens por página (padrão 50, máx. 60)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {

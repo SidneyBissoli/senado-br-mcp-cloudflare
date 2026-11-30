@@ -8,6 +8,7 @@
  * summary mode and exposes the full text in paginated blocks ("quartos").
  */
 
+import { paginar } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -168,12 +169,13 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
   // N2. senado_videos_taquigrafia
   server.tool(
     "senado_videos_taquigrafia",
-    "Lista os vídeos e áudios (unidades descritivas) de uma sessão plenária ou reunião de comissão. Retorna `{ id, tipo, count, total, aviso?, videos }` (sessão sem mídia no acervo → `count`/`total` 0 com `aviso`; ao passar de `limite` inclui `aviso`). A cobertura de mídia é mais ampla que a das notas: sessões conjuntas do Congresso costumam ter vídeos mesmo sem transcrição, cada item com `codigo`, `data`, `descricao`, `orador`, `duracaoSegundos` e os links `urlVideo`, `urlAudio`, `urlThumbnail`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião). Para a transcrição textual correspondente use `senado_notas_taquigraficas`, não esta.",
+    "Lista os vídeos e áudios (unidades descritivas) de uma sessão plenária ou reunião de comissão. Retorna `{ id, tipo, total, count, pagina, aviso?, videos }` (sessão sem mídia no acervo → `count`/`total` 0 com `aviso`; pagina por `limite` (padrão 50, máx. 110) e `pagina`, com `aviso` quando há mais). A cobertura de mídia é mais ampla que a das notas: sessões conjuntas do Congresso costumam ter vídeos mesmo sem transcrição, cada item com `codigo`, `data`, `descricao`, `orador`, `duracaoSegundos` e os links `urlVideo`, `urlAudio`, `urlThumbnail`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião). Para a transcrição textual correspondente use `senado_notas_taquigraficas`, não esta.",
     {
       id: z.number().int().positive().describe("Código da sessão plenária ou da reunião de comissão, conforme `tipo`"),
       tipo: z.enum(["sessao", "reuniao"]).optional().default("sessao").describe("sessao = plenário (padrão); reuniao = comissão"),
       orador: z.string().optional().describe("Retorna só unidades cujo orador contém este nome (busca parcial)"),
-      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de unidades (padrão 50, máx 200); o excedente é sinalizado em aviso"),
+      limite: z.number().int().min(1).max(110).optional().default(50).describe("Máximo de unidades por página (padrão 50, máx. 110); o excedente é sinalizado em aviso"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -193,20 +195,17 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
           const alvo = params.orador.toLowerCase();
           videos = videos.filter((v) => v.orador?.toLowerCase().includes(alvo));
         }
-        const limite = params.limite ?? 50;
-        const total = videos.length;
-        const selecionados = videos.slice(0, limite);
+        const { itens: selecionados, aviso: avisoPagina, ...pagina } = paginar(videos, params.limite ?? 50, params.pagina ?? 1, "unidades");
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `${tipo}=${params.id}`, retrieved_at: fetchedAt,
         });
         return resultWithProvenance({
           id: params.id,
           tipo,
-          count: selecionados.length,
-          total,
+          ...pagina,
           ...(videosTodos.length === 0
             ? { aviso: VIDEOS_TAQUIGRAFIA_AVISO_VAZIO }
-            : total > limite ? { aviso: `Exibindo ${limite} de ${total} unidades.` } : {}),
+            : avisoPagina ? { aviso: avisoPagina } : {}),
           videos: selecionados,
         }, prov);
       } catch (e) {

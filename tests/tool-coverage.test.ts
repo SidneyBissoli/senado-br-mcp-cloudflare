@@ -12,7 +12,9 @@
  *     (`tests/fixtures/tools/<id>.json[.gz]`, por `npm run fixtures:record`);
  *  3. uma consulta de escolha de tool (`evals/fixtures/queries.ts`, 4a);
  *  4. uma pergunta de avaliação de resposta (`evals/answers.ts`, 4b);
- *  5. um caso AMPLO (pior caso plausível) no portão de tamanho (`tests/support/casos-amplos.ts`).
+ *  5. um caso AMPLO (pior caso plausível) no portão de tamanho (`tests/support/casos-amplos.ts`);
+ *  6. se anuncia `limite`, um parâmetro que alcance o que o teto corta (`pagina`, `offset` ou
+ *     `sequenciaInicio`) — teto sem página deixa dado inalcançável (varredura de 30/11/2026).
  *
  * O caminho inverso também é guardado: caso, gravação ou pergunta que cita
  * tool que não existe mais é erro, para as tabelas não apodrecerem caladas.
@@ -23,7 +25,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ANSWER_QUESTIONS } from "../evals/answers.js";
 import { FIXTURES } from "../evals/fixtures/queries.js";
-import { fecharCliente, nomesDasTools } from "./support/chamar-tool.js";
+import { fecharCliente, limitesDasTools, nomesDasTools, type LimiteDaTool } from "./support/chamar-tool.js";
 import { lerGravacao } from "./support/gravacao.js";
 import { TOOL_CASES } from "./support/tool-cases.js";
 import { CASOS_AMPLOS } from "./support/casos-amplos.js";
@@ -31,10 +33,19 @@ import { CASOS_AMPLOS } from "./support/casos-amplos.js";
 const DIR = join(process.cwd(), "tests", "fixtures", "tools");
 
 let tools: string[] = [];
+let limites = new Map<string, LimiteDaTool>();
 
 beforeAll(async () => {
   tools = await nomesDasTools();
+  limites = await limitesDasTools();
 });
+
+/** Tools com `limite` e SEM página, cada uma com o motivo medido. Exceção que deixa de valer reprova. */
+const SEM_PAGINA: Record<string, string> = {
+  senado_estrutura_organizacional:
+    "o organograma é um retrato embutido (820 unidades); a maior subárvore, a da Diretoria-Geral (295 unidades, " +
+    "33 mil caracteres em 30/11/2026), cabe no teto de 500, e o aviso de corte manda consultar uma subunidade",
+};
 
 afterAll(async () => {
   await fecharCliente();
@@ -89,6 +100,12 @@ describe("Camada 1 — toda tool é coberta por todas as camadas", () => {
   it("portão de tamanho: toda tool tem um caso amplo (pior caso plausível), e nenhum cita tool inexistente", () => {
     expect(faltando(CASOS_AMPLOS.map((c) => c.tool)), "tools sem caso em tests/support/casos-amplos.ts").toEqual([]);
     expect(inexistentes(CASOS_AMPLOS.map((c) => c.tool))).toEqual([]);
+  });
+
+  it("teto: toda tool com `limite` alcança o que o teto corta (pagina/offset/sequenciaInicio)", () => {
+    const sem = [...limites].filter(([, l]) => !l.paginador).map(([n]) => n);
+    expect(sem.filter((n) => !(n in SEM_PAGINA)), "tools com `limite` sem página — acrescente `pagina` (src/utils/paginar.ts)").toEqual([]);
+    expect(Object.keys(SEM_PAGINA).filter((n) => !sem.includes(n)), "exceção vencida em SEM_PAGINA — apagar").toEqual([]);
   });
 
   it("camada 4a: toda tool é a escolha esperada de alguma consulta", () => {

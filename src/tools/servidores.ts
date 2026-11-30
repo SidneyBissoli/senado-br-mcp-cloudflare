@@ -9,7 +9,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
-import { paginar } from "../utils/paginar.js";
+import { paginar, type Pagina } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { admFetch, admFetchLarge } from "../throttle/adm.js";
@@ -46,6 +46,12 @@ import {
 import { withFieldSources, type Provenance } from "../utils/provenance.js";
 
 /** Parse a civil-servant list item (snake_case). */
+/** A página comum sem a lista: a tool devolve os itens no campo de nome próprio (`servidores`). */
+function paginaSemItens<T>(p: Pagina<T>): Omit<Pagina<T>, "itens"> {
+  const { itens: _itens, ...resto } = p;
+  return resto;
+}
+
 export function parseServidor(s: any) {
   return {
     nome: s.nome || "",
@@ -501,14 +507,15 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
   // P1. senado_servidores
   server.tool(
     "senado_servidores",
-    "Lista servidores do Senado por `situacao` (ativos, efetivos, comissionados ou inativos), com filtros opcionais por `nome`, `lotacao` e `cargo`. Retorna `{ situacao, count, total, servidores[] }`, cada item com `nome`, `vinculo`, `situacao`, `cargo`, `funcao`, `lotacao`, `anoAdmissao` etc. Aplica `limite` (padrão 50, máx 500) e inclui `aviso` quando há truncamento — refine os filtros. Também conta e lista TODOS os servidores de TODA a estrutura subordinada a uma diretoria/secretaria (não só a lotação direta), cruzando a lotação de cada servidor com o organograma até o nível de serviço: informe a unidade (sigla ou nome, ex.: 'DGER') em `subordinadasA` — use isso para 'quantas pessoas estão sob a Diretoria-Geral', pois filtrar `lotacao` pela sigla-mãe retorna 0 (os servidores ficam em serviços/núcleos subordinados). Nesse modo o retorno traz a unidade resolvida, o total (um piso), os servidores, as unidades não reconhecidas no organograma (`naoClassificados`, com nota explicativa) e os afastados/em trânsito (`afastadosOuEmTransito`); ao responder, verbalize esses conceitos em português corrente — não cite nomes de parâmetros ou campos. Para o organograma em si use `senado_estrutura_organizacional`; para remuneração use `senado_remuneracoes_servidores`.",
+    "Lista servidores do Senado por `situacao` (ativos, efetivos, comissionados ou inativos), com filtros opcionais por `nome`, `lotacao` e `cargo`. Retorna `{ situacao, total, count, pagina, aviso?, servidores[] }`, cada item com `nome`, `vinculo`, `situacao`, `cargo`, `funcao`, `lotacao`, `anoAdmissao` etc. Pagina por `limite` (padrão 50, máx. 100) e `pagina`, com `aviso` quando há mais — ou refine os filtros. Também conta e lista TODOS os servidores de TODA a estrutura subordinada a uma diretoria/secretaria (não só a lotação direta), cruzando a lotação de cada servidor com o organograma até o nível de serviço: informe a unidade (sigla ou nome, ex.: 'DGER') em `subordinadasA` — use isso para 'quantas pessoas estão sob a Diretoria-Geral', pois filtrar `lotacao` pela sigla-mãe retorna 0 (os servidores ficam em serviços/núcleos subordinados). Nesse modo o retorno traz a unidade resolvida, o total (um piso), os servidores, as unidades não reconhecidas no organograma (`naoClassificados`, com nota explicativa) e os afastados/em trânsito (`afastadosOuEmTransito`); ao responder, verbalize esses conceitos em português corrente — não cite nomes de parâmetros ou campos. Para o organograma em si use `senado_estrutura_organizacional`; para remuneração use `senado_remuneracoes_servidores`.",
     {
       situacao: z.enum(["ativos", "efetivos", "comissionados", "inativos"]).optional().default("ativos").describe("Qual lista consultar (padrão: ativos)"),
       nome: z.string().optional().describe("Nome do servidor (busca parcial)"),
       lotacao: z.string().optional().describe("Lotação/setor imediato (busca parcial, ex: SEGRAF). Para toda a estrutura subordinada a uma diretoria/secretaria, use `subordinadasA`."),
       subordinadasA: z.string().optional().describe("Sigla ou nome de uma unidade (ex.: 'DGER', 'Diretoria-Geral'): conta/lista servidores de TODA a estrutura subordinada a ela (organograma até o nível de serviço), não só a lotação direta."),
       cargo: z.string().optional().describe("Cargo, carreira ou especialidade (busca parcial, sem acento): casa `cargo` (a especialidade, ex.: \"analista de processo legislativo\"), `categoria` (a carreira, ex.: \"tecnico legislativo\", \"consultor legislativo\") ou `especialidade`"),
-      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de resultados (padrão: 50)"),
+      limite: z.number().int().min(1).max(100).optional().default(50).describe("Máximo de servidores por página (padrão 50, máx. 100)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -529,6 +536,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
           ? avisoCargoSemResultado(params.cargo, antesDoCargo)
           : undefined;
         const limite = params.limite ?? 50;
+        const numPagina = params.pagina ?? 1;
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1/servidores/servidores/${situacao}`, {
           dataset_id: `servidores; situacao=${situacao}`, retrieved_at: fetchedAt,
         });
@@ -549,11 +557,9 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
           return resultWithProvenance({
             situacao,
             subordinadasA: { sigla: alvo.sigla, nome: alvo.nome },
-            total: sob.length,
-            count: Math.min(sob.length, limite),
-            ...(sob.length > limite ? { aviso: `Exibindo ${limite} de ${sob.length} servidores sob ${alvo.sigla ?? alvo.nome}. Refine com nome/cargo.` } : {}),
+            ...paginaSemItens(paginar(sob, limite, numPagina, `servidores sob ${alvo.sigla ?? alvo.nome}`, "ou refine com nome/cargo")),
             ...(avisoCargo ? { avisoCargo } : {}),
-            servidores: sob.slice(0, limite),
+            servidores: sob.slice((numPagina - 1) * limite, numPagina * limite),
             naoClassificados: {
               total: naoClassificados.total,
               nota: `Servidores em unidades administrativas cujo nome não foi reconhecido no organograma publicado (estrutura de ${ESTRUTURA_VINTAGE.slice(0, 10)}); podem ou não pertencer a esta unidade e NÃO entram na contagem 'total', que é portanto um piso.`,
@@ -572,11 +578,9 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
 
         return resultWithProvenance({
           situacao,
-          count: Math.min(lista.length, limite),
-          total: lista.length,
-          ...(lista.length > limite ? { aviso: `Exibindo ${limite} de ${lista.length} servidores. Refine os filtros.` } : {}),
+          ...paginaSemItens(paginar(lista, limite, numPagina, "servidores", "ou refine os filtros")),
           ...(avisoCargo ? { aviso: avisoCargo } : {}),
-          servidores: lista.slice(0, limite),
+          servidores: lista.slice((numPagina - 1) * limite, numPagina * limite),
         }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao listar servidores");
@@ -587,7 +591,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
   // P2. senado_remuneracoes_servidores
   server.tool(
     "senado_remuneracoes_servidores",
-    "Remunerações dos servidores do Senado em `ano`/`mes` de referência (a partir de 2013). Para perguntas de **maior/menor/média/mediana/ranking** ('quem ganhou mais em junho/2026', 'remuneração média') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre a folha INTEIRA e devolve `top`/`bottom` (padrão 10) identificados por `nome` (com `idInternoFolha` só para desambiguar homônimos, não para citar) — o modo `resumo`/`detalhe` só vê uma fatia e não acha o extremo real. Cada percentil vem com um `rotulo` legível e a coluna analisada tem rótulo legível em `campoAnalisado`. `campo` escolhe a verba analisada (padrão: remuneração bruta); `consolidarPorServidor` (padrão true) soma as linhas Normal+Suplementar da mesma pessoa antes das estatísticas; `agruparPor='tipoFolha'` devolve estatísticas por grupo (implica não-consolidado). Sem `estatisticas`: `modo=resumo` (padrão) retorna `{ ano, mes, totalRegistros, resumo[] }` agregado por `tipoFolha`; `modo=detalhe` retorna `{ count, total, remuneracoes[] }` com a composição individual, limitada por `limite` (padrão 50, máx 500). Filtros `nome`/`tipoFolha` aplicam antes de tudo. Para o cadastro de servidores use `senado_servidores`.",
+    "Remunerações dos servidores do Senado em `ano`/`mes` de referência (a partir de 2013). Para perguntas de **maior/menor/média/mediana/ranking** ('quem ganhou mais em junho/2026', 'remuneração média') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre a folha INTEIRA e devolve `top`/`bottom` (padrão 10) identificados por `nome` (com `idInternoFolha` só para desambiguar homônimos, não para citar) — o modo `resumo`/`detalhe` só vê uma fatia e não acha o extremo real. Cada percentil vem com um `rotulo` legível e a coluna analisada tem rótulo legível em `campoAnalisado`. `campo` escolhe a verba analisada (padrão: remuneração bruta); `consolidarPorServidor` (padrão true) soma as linhas Normal+Suplementar da mesma pessoa antes das estatísticas; `agruparPor='tipoFolha'` devolve estatísticas por grupo (implica não-consolidado). Sem `estatisticas`: `modo=resumo` (padrão) retorna `{ ano, mes, totalRegistros, resumo[] }` agregado por `tipoFolha`; `modo=detalhe` retorna `{ total, count, pagina, aviso?, remuneracoes[] }` com a composição individual, paginada por `limite` (padrão 50, máx. 180) e `pagina`. Filtros `nome`/`tipoFolha` aplicam antes de tudo. Para o cadastro de servidores use `senado_servidores`.",
     {
       ano: z.number().int().min(2013).max(2100).describe("Ano de referência"),
       mes: z.number().int().min(1).max(12).describe("Mês de referência"),
@@ -599,7 +603,8 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true (padrão: 10, máx: 100)"),
       nome: z.string().optional().describe("Nome do servidor (busca parcial)"),
       tipoFolha: z.string().optional().describe("Filtrar por tipo de folha (busca parcial)"),
-      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de linhas no modo detalhe (padrão: 50)"),
+      limite: z.number().int().min(1).max(180).optional().default(50).describe("Máximo de linhas por página no modo detalhe (padrão 50, máx. 180)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página no modo detalhe (padrão 1)"),
     },
     async (params) => {
       try {
@@ -633,14 +638,12 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
         }
 
         if ((params.modo ?? "resumo") === "detalhe") {
-          const limite = params.limite ?? 50;
+          const { itens: daPagina, ...pagina } = paginar(itens, params.limite ?? 50, params.pagina ?? 1, "registros", "filtre por nome ou use modo=resumo");
           return resultWithProvenance({
             ano: params.ano,
             mes: params.mes,
-            count: Math.min(itens.length, limite),
-            total: itens.length,
-            ...(itens.length > limite ? { aviso: `Exibindo ${limite} de ${itens.length} registros. Filtre por nome ou use modo=resumo.` } : {}),
-            remuneracoes: itens.slice(0, limite).map(resumoRemuneracao),
+            ...pagina,
+            remuneracoes: daPagina.map(resumoRemuneracao),
           }, provenanceDaRemuneracao(prov, "detalhe"));
         }
 
@@ -671,7 +674,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
   // P3. senado_horas_extras
   server.tool(
     "senado_horas_extras",
-    "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Pagine com `limite` (padrão 100, máx 500) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
+    "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
     {
       ano: z.number().int().min(2013).max(2100).describe("Ano de referência"),
       mes: z.number().int().min(1).max(12).describe("Mês de referência"),
@@ -679,7 +682,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
       agruparPor: z.enum(["nome", "competencia"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = quem mais recebeu): `nome` soma as linhas do mesmo servidor no mês, `competencia` agrupa por mês de prestação. Cada grupo traz sua mini-distribuição"),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true sem agruparPor (padrão: 10, máx: 100)"),
       nome: z.string().optional().describe("Nome do servidor (busca parcial)"),
-      limite: z.number().int().min(1).max(500).optional().default(100).describe("Máximo de servidores por página (padrão: 100; ignorado quando estatisticas=true)"),
+      limite: z.number().int().min(1).max(250).optional().default(100).describe("Máximo de servidores por página (padrão: 100, máx. 250; ignorado quando estatisticas=true)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1; ignorado quando estatisticas=true)"),
     },
     async (params) => {
@@ -729,14 +732,15 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
   // P4. senado_pessoal_tabelas (quantitativos agregados + listas nominais sob um só enum)
   server.tool(
     "senado_pessoal_tabelas",
-    "Tabelas de pessoal do Senado conforme o parâmetro `tabela`. Quantitativos agregados: `pessoal` (força de trabalho por classe/escolaridade), `cargos-funcoes` (cargos em comissão e funções de confiança), `previsao-aposentadoria`, `senadores`. Listas nominais: `estagiarios` (ativos), `pensionistas`, `lotacoes` (setores), `cargos` (nomes de cargos). Retorna `{ tabela, count, total, aviso?, registros[] }` — registros agregados (nos quantitativos) ou nominais (nas listas), conforme a `tabela`, limitados por `limite` (padrão 100, máx 2000); `count` 0 e lista vazia quando a tabela não tem registros. O `filtro` textual opcional casa contra qualquer campo do registro. Para o cadastro nominal de servidores efetivos/comissionados use `senado_servidores`.",
+    "Tabelas de pessoal do Senado conforme o parâmetro `tabela`. Quantitativos agregados: `pessoal` (força de trabalho por classe/escolaridade), `cargos-funcoes` (cargos em comissão e funções de confiança), `previsao-aposentadoria`, `senadores`. Listas nominais: `estagiarios` (ativos), `pensionistas`, `lotacoes` (setores), `cargos` (nomes de cargos). Retorna `{ tabela, total, count, pagina, aviso?, registros[] }` — registros agregados (nos quantitativos) ou nominais (nas listas), conforme a `tabela`, paginados por `limite` (padrão 100, máx. 120) e `pagina`; `count` 0 e lista vazia quando a tabela não tem registros. O `filtro` textual opcional casa contra qualquer campo do registro. Para o cadastro nominal de servidores efetivos/comissionados use `senado_servidores`.",
     {
       tabela: z.enum([
         "pessoal", "cargos-funcoes", "previsao-aposentadoria", "senadores",
         "estagiarios", "pensionistas", "lotacoes", "cargos",
       ]).describe("Qual tabela de pessoal consultar (quantitativo agregado ou lista nominal)"),
       filtro: z.string().optional().describe("Filtro textual (nome, curso, setor...)"),
-      limite: z.number().int().min(1).max(2000).optional().default(100).describe("Máximo de registros (padrão: 100)"),
+      limite: z.number().int().min(1).max(120).optional().default(100).describe("Máximo de registros por página (padrão 100, máx. 120)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -768,17 +772,11 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
           const f = params.filtro;
           registros = registros.filter((item: any) => matchesFiltro(JSON.stringify(item), f));
         }
-        const limite = params.limite ?? 100;
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
           dataset_id: `tabela=${params.tabela}`, retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({
-          tabela: params.tabela,
-          count: Math.min(registros.length, limite),
-          total: registros.length,
-          ...(registros.length > limite ? { aviso: `Exibindo ${limite} de ${registros.length} registros.` } : {}),
-          registros: registros.slice(0, limite),
-        }, prov);
+        const { itens: daPagina, ...pagina } = paginar(registros, params.limite ?? 100, params.pagina ?? 1, "registros", "ou use `filtro`");
+        return resultWithProvenance({ tabela: params.tabela, ...pagina, registros: daPagina }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao consultar tabela de pessoal");
       }

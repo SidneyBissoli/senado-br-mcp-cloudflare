@@ -10,6 +10,7 @@
  * nos respectivos listar_*.
  */
 
+import { cabecalhoDePagina, paginar } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -450,7 +451,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G1. senado_ecidadania_listar_consultas
   server.tool(
     "senado_ecidadania_listar_consultas",
-    "Lista consultas públicas do e-Cidadania (conjunto completo das **abertas** — toda matéria em tramitação, ~7,7 mil), em que cidadãos votam sim/não. Retorna `{ count, consultas }`, cada consulta com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status` e `url`. Toda consulta entra como `aberta`; quando a matéria sai de tramitação ela passa a `encerrada` (o conjunto `encerrada`/`todas` cresce com o tempo). Consultas encerradas antes da 1ª ingestão não são capturadas. Aceita `limite` (padrão 20). Para o detalhe de uma consulta chame `senado_ecidadania_obter_consulta` com o `id`; para recortes analíticos (consenso/polarização) use `senado_ecidadania_consultas_analise`. Percentuais com uma casa decimal. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
+    "Lista consultas públicas do e-Cidadania (conjunto completo das **abertas** — toda matéria em tramitação, ~7,7 mil), em que cidadãos votam sim/não. Retorna `{ total, count, pagina, aviso?, consultas }` (`total` = consultas no status pedido), cada consulta com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status` e `url`. Toda consulta entra como `aberta`; quando a matéria sai de tramitação ela passa a `encerrada` (o conjunto `encerrada`/`todas` cresce com o tempo). Consultas encerradas antes da 1ª ingestão não são capturadas. Aceita `limite` (padrão 20). Para o detalhe de uma consulta chame `senado_ecidadania_obter_consulta` com o `id`; para recortes analíticos (consenso/polarização) use `senado_ecidadania_consultas_analise`. Percentuais com uma casa decimal. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
     {
       status: z.enum(["aberta", "encerrada", "todas"]).optional().default("aberta").describe("Filtrar por status (padrão: aberta). encerrada lista consultas cuja matéria saiu de tramitação desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas."),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
@@ -466,7 +467,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const offset = ((params.pagina ?? 1) - 1) * limite;
         const out = filtered.slice(offset, offset + limite);
         return resultWithProvenance(
-          { count: out.length, consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
+          { ...cabecalhoDePagina(filtered.length, out.length, limite, params.pagina ?? 1, "consultas"), consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
           provenanceDasConsultas(provLista("/principalmateria", "consultas", meta)),
         );
       } catch (e) { return ecidadaniaError(e); }
@@ -515,7 +516,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
       "`consenso` → consultas com alta concentração de votos numa direção, ordenadas da maior para a menor concentração; usa `percentualMinimo` (padrão 85%). " +
       "`polarizada` → consultas com votação equilibrada (~50/50), ordenadas da menor para a maior diferença sim/não; usa `margemPolarizacao` (padrão 15 pontos). " +
       "Analisa por padrão consultas `aberta` (opinião pública atual). Quando a matéria sai de tramitação a consulta passa a `encerrada`, então `status: \"encerrada\"`/`\"todas\"` cobrem o conjunto que foi encerrado desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas. " +
-      "Todos os modos aceitam `minimoVotos` (padrão 1000) e `limite` (padrão 10). Retorna `{ modo, criterio, count, consultas }`. " +
+      "Todos os modos aceitam `minimoVotos` (padrão 1000), `limite` (padrão 10) e `pagina`. Retorna `{ modo, criterio, total, count, pagina, aviso?, consultas }` — `total` é quantas consultas atendem ao critério. " +
       "É esta a ferramenta para 'consultas mais votadas', ranking ou panorama ATUAL da votação das consultas em tramitação — não confundir com `senado_ecidadania_consultas_votos`, que é o acervo HISTÓRICO (matérias já arquivadas) com quebra por UF. " +
       "Para o detalhe de uma consulta use `senado_ecidadania_obter_consulta`.",
     {
@@ -525,6 +526,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
       margemPolarizacao: z.number().int().min(0).max(50).optional().default(15).describe("Modo polarizada: considera polarizado se diferença ≤ este percentual"),
       minimoVotos: z.number().int().min(0).optional().default(1000).describe("Mínimo de votos para considerar"),
       limite: z.number().int().min(1).max(50).optional().default(10).describe("Número máximo de resultados"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página de resultados"),
     },
     async (params) => {
       try {
@@ -542,19 +544,22 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           const margem = params.margemPolarizacao ?? 15;
           filtered = (all as ConsultaResumo[])
             .filter((c) => c.totalVotos >= minimoVotos && Math.abs(c.percentualSim - c.percentualNao) <= margem)
-            .sort((a, b) => Math.abs(a.percentualSim - a.percentualNao) - Math.abs(b.percentualSim - b.percentualNao))
-            .slice(0, limite);
+            .sort((a, b) => Math.abs(a.percentualSim - a.percentualNao) - Math.abs(b.percentualSim - b.percentualNao));
           criterio = `Diferença sim/não ≤ ${margem}%, mínimo ${minimoVotos} votos`;
         } else {
           const percentualMinimo = params.percentualMinimo ?? 85;
           filtered = (all as ConsultaResumo[])
             .filter((c) => c.totalVotos >= minimoVotos && Math.max(c.percentualSim, c.percentualNao) >= percentualMinimo)
-            .sort((a, b) => Math.max(b.percentualSim, b.percentualNao) - Math.max(a.percentualSim, a.percentualNao))
-            .slice(0, limite);
+            .sort((a, b) => Math.max(b.percentualSim, b.percentualNao) - Math.max(a.percentualSim, a.percentualNao));
           criterio = `≥${percentualMinimo}% numa direção, mínimo ${minimoVotos} votos`;
         }
         return resultWithProvenance(
-          { modo, criterio, count: filtered.length, consultas: tagUntrustedList("consultas", filtered as unknown as Record<string, unknown>[]), meta },
+          // `total` = todas as que atendem ao critério: até a 3.32.0 só vinha `count` (≤ limite), e
+          // 'quantas consultas têm consenso' era respondido com o tamanho da página.
+          (() => {
+            const { itens, ...pagina } = paginar(filtered, limite, params.pagina ?? 1, "consultas", "ou aperte o critério");
+            return { modo, criterio, ...pagina, consultas: tagUntrustedList("consultas", itens as unknown as Record<string, unknown>[]), meta };
+          })(),
           provenanceDaAnaliseDeConsultas(provLista("/principalmateria", "consultas", meta)),
         );
       } catch (e) { return ecidadaniaError(e); }
@@ -564,7 +569,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G5. senado_ecidadania_listar_ideias
   server.tool(
     "senado_ecidadania_listar_ideias",
-    "Lista ideias legislativas propostas por cidadãos no e-Cidadania — **conjunto completo** (corpus persistido em D1; ideias em andamento atualizadas diariamente; ~118 mil ideias, incluindo encerradas e convertidas em proposição). Retorna `{ count, ideias, avisoDatas }`, cada ideia com `id`, `titulo`, `apoios`, `status` (a categoria da listagem do portal em que a ideia aparece: `aberta` = \"Aberta\", \"Na comissão\" ou \"Aguardando envio à CDH\"; `encerrada` = \"Encerrada – sem apoio suficiente\" ou \"Não acatada\" pela CDH; `convertida` = \"Transformada em proposição\"; `removida` = retirada do portal, que não a publica mais — o corpus guarda o último estado conhecido), `url` e os campos lidos do detalhe quando o backfill já passou por ela (`dataPublicacao`, `autorUf`, `descricao`, `plConvertido`; `null` até lá; `autorUf` traz a sigla da UF ou \"Exterior\", como o portal publica, e `null` quando o portal não publica a localidade; `plConvertido`, apesar do nome, é a Sugestão gerada na CDH, \"SUG N/AAAA\", não o projeto de lei). `proposicoes` (desde a 3.21.0, ausente até o backfill ler a ideia; `[]` = lida sem proposição) lista os projetos em que a ideia foi transformada, pela CDH ou adotada por parlamentar: tipo, número, ano, quem transformou, data e link. **Datas:** `dataPublicacao` é a DATA LIMITE para receber os 20.000 apoios — a única data que o corpus guarda; o nome do campo é histórico — e por isso cai no futuro em ideia aberta; `dataCriacaoEstimada` (= data limite − 120 dias, a regra dos 4 meses do portal) é calculada pelo servidor e é estimativa, não dado da fonte; a data REAL da proposição sai em `senado_ecidadania_obter_ideia` (`dataProposta`); `avisoDatas` repete isso na resposta. Aceita filtro por `status` e `limite` (padrão 20). Para um ranking das mais apoiadas, ordene por apoios (`ordenarPor: \"apoios\"`, `ordem: \"desc\"`). Para o detalhe completo de uma ideia (texto, autor, linha do tempo, Sugestão, decisão da CDH, proposições em que virou, apoios e situação no tempo) chame `senado_ecidadania_obter_ideia` com o `id`. Sem `ordenarPor`, as mais novas primeiro. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
+    "Lista ideias legislativas propostas por cidadãos no e-Cidadania — **conjunto completo** (corpus persistido em D1; ideias em andamento atualizadas diariamente; ~118 mil ideias, incluindo encerradas e convertidas em proposição). Retorna `{ total, count, pagina, aviso?, ideias, avisoDatas }` (`total` = ideias no status pedido), cada ideia com `id`, `titulo`, `apoios`, `status` (a categoria da listagem do portal em que a ideia aparece: `aberta` = \"Aberta\", \"Na comissão\" ou \"Aguardando envio à CDH\"; `encerrada` = \"Encerrada – sem apoio suficiente\" ou \"Não acatada\" pela CDH; `convertida` = \"Transformada em proposição\"; `removida` = retirada do portal, que não a publica mais — o corpus guarda o último estado conhecido), `url` e os campos lidos do detalhe quando o backfill já passou por ela (`dataPublicacao`, `autorUf`, `descricao`, `plConvertido`; `null` até lá; `autorUf` traz a sigla da UF ou \"Exterior\", como o portal publica, e `null` quando o portal não publica a localidade; `plConvertido`, apesar do nome, é a Sugestão gerada na CDH, \"SUG N/AAAA\", não o projeto de lei). `proposicoes` (desde a 3.21.0, ausente até o backfill ler a ideia; `[]` = lida sem proposição) lista os projetos em que a ideia foi transformada, pela CDH ou adotada por parlamentar: tipo, número, ano, quem transformou, data e link. **Datas:** `dataPublicacao` é a DATA LIMITE para receber os 20.000 apoios — a única data que o corpus guarda; o nome do campo é histórico — e por isso cai no futuro em ideia aberta; `dataCriacaoEstimada` (= data limite − 120 dias, a regra dos 4 meses do portal) é calculada pelo servidor e é estimativa, não dado da fonte; a data REAL da proposição sai em `senado_ecidadania_obter_ideia` (`dataProposta`); `avisoDatas` repete isso na resposta. Aceita filtro por `status` e `limite` (padrão 20). Para um ranking das mais apoiadas, ordene por apoios (`ordenarPor: \"apoios\"`, `ordem: \"desc\"`). Para o detalhe completo de uma ideia (texto, autor, linha do tempo, Sugestão, decisão da CDH, proposições em que virou, apoios e situação no tempo) chame `senado_ecidadania_obter_ideia` com o `id`. Sem `ordenarPor`, as mais novas primeiro. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
     {
       status: z.enum(["aberta", "encerrada", "convertida", "removida", "todas"]).optional().describe("Filtrar por status (`removida` = retirada do portal)"),
       ordenarPor: z.enum(["apoios", "data", "comentarios"]).optional().describe("Campo para ordenação (apoios é o disponível no corpus; data/comentarios só no detalhe)"),
@@ -581,9 +586,11 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         // D3: filtro, ordem e página no banco (camada 3); sem ela, o corpus inteiro filtrado aqui.
         const c3 = await paginaDeIdeiasDaC3(db, corpusStaleMaxMin(), { status, ordenarPorApoios, limite, offset });
         let arr: IdeiaResumo[];
+        let total: number;
         let meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"];
         if (c3) {
           arr = c3.items;
+          total = c3.total ?? c3.items.length;
           meta = c3.meta;
         } else {
           const r = await resolveList(
@@ -595,13 +602,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           arr = r.items as IdeiaResumo[];
           if (status) arr = arr.filter((i) => i.status === status);
           if (ordenarPorApoios) arr = [...arr].sort((a, b) => (ordenarPorApoios === "asc" ? a.apoios - b.apoios : b.apoios - a.apoios));
+          total = arr.length;
           arr = arr.slice(offset, offset + limite);
         }
         // Derivado na SAÍDA, nunca no corpus: `IdeiaResumo` é o payload persistido (hash estável).
         const ideias = arr.map((i) => ({ ...i, dataCriacaoEstimada: estimarCriacaoIdeia(i.dataPublicacao) }));
         return resultWithProvenance(
           {
-            count: ideias.length,
+            ...cabecalhoDePagina(total, ideias.length, limite, params.pagina ?? 1, "ideias"),
             ideias: tagUntrustedList("ideias", ideias as unknown as Record<string, unknown>[]),
             avisoDatas: AVISO_DATAS_IDEIA,
             meta,
@@ -688,13 +696,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G7. senado_ecidadania_listar_eventos
   server.tool(
     "senado_ecidadania_listar_eventos",
-    "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — conjunto completo (corpus persistido em D1, atualizado semanalmente; ~milhares de eventos, incluindo encerrados). Retorna `{ count, eventos }`, cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`agendado`/`encerrado`/`cancelado`) e `url`; aceita filtro por `status`, por `comissao` (sigla) e `limite` (padrão 20). Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
+    "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — conjunto completo (corpus persistido em D1, atualizado semanalmente; ~milhares de eventos, incluindo encerrados). Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos que casam com os filtros), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`agendado`/`encerrado`/`cancelado`) e `url`; aceita filtro por `status`, por `comissao` (sigla) `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
     {
       status: z.enum(["agendado", "encerrado", "todos"]).optional().describe("Filtrar por status"),
       comissao: z.string().optional().describe("Sigla da comissão"),
       ordenarPor: z.enum(["data", "comentarios"]).optional().describe("Ordenar por data ou número de comentários"),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Ordem (padrão desc)"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página de resultados"),
     },
     async (params) => {
       try {
@@ -719,7 +728,8 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             return ordem === "asc" ? da.localeCompare(dbb) : dbb.localeCompare(da);
           });
         }
-        eventos = eventos.slice(0, limite);
+        const { itens: daPagina, ...pagina } = paginar(eventos, limite, params.pagina ?? 1, "eventos", "ou filtre por `status`/`comissao`");
+        eventos = daPagina;
         // OBS-10: the corpus carries the detail-enriched fields (descricao, pauta, convidados,
         // local, videoUrl, comissaoNomeCompleto). The listing should stay compact — reserve those
         // for senado_ecidadania_obter_evento.
@@ -735,7 +745,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           ...origensDa(e),
         }));
         return resultWithProvenance(
-          { count: compactos.length, eventos: tagUntrustedList("eventos", compactos as unknown as Record<string, unknown>[]), meta },
+          { ...pagina, eventos: tagUntrustedList("eventos", compactos as unknown as Record<string, unknown>[]), meta },
           provLista("/principalaudiencia", "eventos", meta),
         );
       } catch (e) { return ecidadaniaError(e); }
@@ -894,13 +904,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G10. senado_ecidadania_consultas_votos (acervo histórico de votos por UF — CSV Arquimedes)
   server.tool(
     "senado_ecidadania_consultas_votos",
-    "Acervo **histórico** de votos das consultas públicas do e-Cidadania, com **quebra por UF** (fonte: CSV Arquimedes; ~15 mil matérias, atualizado semanalmente). Use apenas quando o pedido for pelo acervo/arquivo histórico ou por votos por estado (UF); para 'consultas mais votadas', ranking ou opinião ATUAL das consultas em tramitação use `senado_ecidadania_consultas_analise`. Diferente de `senado_ecidadania_listar_consultas` (consultas em tramitação): aqui o conjunto é o **arquivo** de matérias já consultadas — `status` vem como `Descontinuado` no arquivo de origem, por isso é tratado como acervo, não como opinião atual. Retorna `{ count, referencePeriod, consultas }`, cada item com `id`, `materia`, `ementa`, `autoria`, `votosSim`/`votosNao`/`totalVotos`, `votosPorUf` (`{ UF: { sim, nao } }`) e `url`. Use `ordenarPor` (`total`/`sim`/`nao`, padrão `total`) e `ordem` para ranking; `uf` para recortar e **ranquear por aquele estado** (só matérias com votos na UF, e cada item ganha `recorteUf`); `materia` para filtrar por código (numérico) ou trecho do nome/ementa; `limite` (padrão 20). Cada matéria traz `origem` (`csv` = versão do CSV guardada no arquivo do projeto; `corpus`) e `coletadoEm` (quando aquela versão foi baixada).",
+    "Acervo **histórico** de votos das consultas públicas do e-Cidadania, com **quebra por UF** (fonte: CSV Arquimedes; ~15 mil matérias, atualizado semanalmente). Use apenas quando o pedido for pelo acervo/arquivo histórico ou por votos por estado (UF); para 'consultas mais votadas', ranking ou opinião ATUAL das consultas em tramitação use `senado_ecidadania_consultas_analise`. Diferente de `senado_ecidadania_listar_consultas` (consultas em tramitação): aqui o conjunto é o **arquivo** de matérias já consultadas — `status` vem como `Descontinuado` no arquivo de origem, por isso é tratado como acervo, não como opinião atual. Retorna `{ total, count, pagina, aviso?, referencePeriod, consultas }` (`total` = matérias que casam com os filtros), cada item com `id`, `materia`, `ementa`, `autoria`, `votosSim`/`votosNao`/`totalVotos`, `votosPorUf` (`{ UF: { sim, nao } }`) e `url`. Use `ordenarPor` (`total`/`sim`/`nao`, padrão `total`) e `ordem` para ranking; `uf` para recortar e **ranquear por aquele estado** (só matérias com votos na UF, e cada item ganha `recorteUf`); `materia` para filtrar por código (numérico) ou trecho do nome/ementa; `limite` (padrão 20) e `pagina`. Cada matéria traz `origem` (`csv` = versão do CSV guardada no arquivo do projeto; `corpus`) e `coletadoEm` (quando aquela versão foi baixada).",
     {
       ordenarPor: z.enum(["total", "sim", "nao"]).optional().default("total").describe("Métrica do ranking (padrão: total de votos)"),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Ordem (padrão desc)"),
       uf: z.string().length(2).optional().describe("Sigla da UF (ex.: SP) — filtra e ranqueia por votos daquele estado"),
       materia: z.string().optional().describe("Filtro por código da matéria (numérico) ou trecho do nome/ementa"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página de resultados"),
     },
     async (params) => {
       try {
@@ -940,8 +951,10 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         if (uf) arr = arr.filter((v) => v.votosPorUf[uf]);
         arr = [...arr].sort((a, b) => (ordem === "asc" ? valueOf(a) - valueOf(b) : valueOf(b) - valueOf(a)));
 
-        const pagina = c3 ? await c3.completar(arr.slice(0, limite) as Parameters<typeof c3.completar>[0]) : arr.slice(0, limite);
-        const out = pagina.map((v) => {
+        const numPagina = params.pagina ?? 1;
+        const fatia = arr.slice((numPagina - 1) * limite, numPagina * limite);
+        const daPagina = c3 ? await c3.completar(fatia as Parameters<typeof c3.completar>[0]) : fatia;
+        const out = daPagina.map((v) => {
           if (!uf) return v;
           const u = v.votosPorUf[uf]!;
           return { ...v, recorteUf: { uf, votosSim: u.sim, votosNao: u.nao, totalVotos: u.sim + u.nao } };
@@ -949,7 +962,12 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
 
         const referencePeriod = (items[0] as ConsultaVotoResumo | undefined)?.referencePeriod ?? null;
         const consultasTagged = tagUntrustedList("consultas_votos", out as unknown as Record<string, unknown>[]);
-        const payload: Record<string, unknown> = { count: out.length, referencePeriod, consultas: consultasTagged, meta };
+        const payload: Record<string, unknown> = {
+          ...cabecalhoDePagina(arr.length, out.length, limite, numPagina, "matérias", "ou filtre por `materia`/`uf`"),
+          referencePeriod,
+          consultas: consultasTagged,
+          meta,
+        };
         const motivoVotos = (meta as { motivo?: string }).motivo;
         if (out.length === 0 && motivoVotos === "d1-indisponivel") {
           // Canal stdio: o acervo de votos por UF só existe no D1 (vem de um CSV de ~33 MB que o

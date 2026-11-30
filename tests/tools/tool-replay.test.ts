@@ -18,12 +18,17 @@
  * o esvazia — a própria tool recusa por "taxa excedida". Por isso os casos
  * usam datas explícitas; um caso que derive URL de "hoje" aparece aqui como
  * pedido sem gravação.
+ *
+ * Lista cortada diz quantas há (varredura de lacunas de 30/11/2026): tool que
+ * anuncia `limite` e responde `count` responde também `total`. Sem ele, "quantos
+ * eventos teve a CCJ" saía com o tamanho da página — cinco tools do e-Cidadania e
+ * dos agregados respondiam assim até a 3.32.0.
  */
 
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as tokenBucket from "../../src/throttle/token-bucket.js";
-import { chamarTool, fecharCliente } from "../support/chamar-tool.js";
+import { chamarTool, fecharCliente, limitesDasTools, type LimiteDaTool } from "../support/chamar-tool.js";
 import { lerGravacao, reproduzirFetch } from "../support/gravacao.js";
 import { TOOL_CASES } from "../support/tool-cases.js";
 import { LIMITE_RESPOSTA_CARACTERES } from "../support/casos-amplos.js";
@@ -33,7 +38,10 @@ const DIR = join(process.cwd(), "tests", "fixtures", "tools");
 // A CEAPS de um ano e a folha de um mês são lidas inteiras e agregadas.
 vi.setConfig({ testTimeout: 30_000 });
 
-beforeAll(() => {
+let limites = new Map<string, LimiteDaTool>();
+
+beforeAll(async () => {
+  limites = await limitesDasTools();
   // As idas reproduzidas são instantâneas: o balde global (12 de rajada, 8/s)
   // esvazia em poucos casos e a tool recusa por "taxa excedida" — na gravação,
   // a latência da rede fazia esse compasso. O balde tem testes próprios
@@ -59,6 +67,10 @@ describe("Camada 3 — toda tool reproduzida contra a resposta gravada da fonte"
         c.check(res.structured, res.texto);
         // Portão de tamanho no PR: nenhuma resposta reproduzida passa do que o cliente recebe.
         expect(res.texto.length, "resposta maior do que o cliente recebe — pagine, filtre ou pode").toBeLessThan(LIMITE_RESPOSTA_CARACTERES);
+        const s = res.structured as Record<string, unknown> | undefined;
+        if (limites.has(c.tool) && typeof s?.count === "number") {
+          expect(typeof s.total, "lista cortada por `limite` sem `total`: o modelo lê o tamanho da página como a contagem").toBe("number");
+        }
       } finally {
         r.parar();
       }

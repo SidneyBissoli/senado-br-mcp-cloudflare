@@ -201,7 +201,7 @@ export function registerComposicaoTools(server: SenadoToolHost, baseUrl: string)
       codigoParlamentar: z.number().int().optional().describe("Código do parlamentar"),
       vigente: z.string().optional().describe("Apenas vigentes (S/N)"),
       siglaTipoLideranca: z.string().optional().describe("Tipo de liderança (ex: LIDER, VICE-LIDER)"),
-      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de lideranças por página (padrão 50, máx. 200)"),
+      limite: z.number().int().min(1).max(120).optional().default(50).describe("Máximo de lideranças por página (padrão 50, máx. 120)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
