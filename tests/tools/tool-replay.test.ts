@@ -22,7 +22,8 @@
  * Lista cortada diz quantas há (varredura de lacunas de 30/11/2026): tool que
  * anuncia `limite` e responde `count` responde também `total`. Sem ele, "quantos
  * eventos teve a CCJ" saía com o tamanho da página — cinco tools do e-Cidadania e
- * dos agregados respondiam assim até a 3.32.0.
+ * dos agregados respondiam assim até a 3.32.0. Exceção: na amostra ao vivo do
+ * e-Cidadania (`meta.amostraParcial`) o `total` vai `null` e o aviso sobe ao topo.
  */
 
 import { join } from "node:path";
@@ -69,7 +70,14 @@ describe("Camada 3 — toda tool reproduzida contra a resposta gravada da fonte"
         expect(res.texto.length, "resposta maior do que o cliente recebe — pagine, filtre ou pode").toBeLessThan(LIMITE_RESPOSTA_CARACTERES);
         const s = res.structured as Record<string, unknown> | undefined;
         if (limites.has(c.tool) && typeof s?.count === "number") {
-          expect(typeof s.total, "lista cortada por `limite` sem `total`: o modelo lê o tamanho da página como a contagem").toBe("number");
+          const meta = s.meta as { amostraParcial?: boolean } | undefined;
+          if (meta?.amostraParcial) {
+            // Amostra ao vivo: o total da amostra não é o do conjunto — `null`, com o aviso no TOPO.
+            expect(s.total, "amostra parcial com `total` numérico: passa por universo").toBeNull();
+            expect(typeof s.aviso === "string" && s.aviso.length > 0, "amostra parcial sem `aviso` no topo da resposta").toBe(true);
+          } else {
+            expect(typeof s.total, "lista cortada por `limite` sem `total`: o modelo lê o tamanho da página como a contagem").toBe("number");
+          }
         }
       } finally {
         r.parar();

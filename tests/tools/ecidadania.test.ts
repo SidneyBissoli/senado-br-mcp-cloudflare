@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { cabecalhoDaLista } from "../../src/tools/ecidadania.js";
 import { errorFrom } from "../../src/utils/validation.js";
 
 describe("obter_evento comentarios splice (BUG-020)", () => {
@@ -714,5 +715,21 @@ describe("consensus/polarization math", () => {
     const pctNao = Math.round((votosNao / total) * 100);
     expect(pctSim).toBe(75);
     expect(pctNao).toBe(25);
+  });
+});
+
+describe("cabecalhoDaLista — amostra ao vivo não passa por universo (3.33.1)", () => {
+  it("acervo lido: total do conjunto e aviso de página", () => {
+    expect(cabecalhoDaLista({ fonte: "camada3" }, 7776, 3, 3, 1, "consultas")).toEqual({
+      total: 7776,
+      count: 3,
+      pagina: 1,
+      aviso: "Exibindo 3 de 7776 consultas (página 1). Use pagina=2 para os próximos.",
+    });
+  });
+
+  it("amostra parcial: total null e o aviso DA AMOSTRA no topo, nunca 'Exibindo 3 de 5'", () => {
+    const meta = { fonte: "ao-vivo", amostraParcial: true, aviso: "Lista PARCIAL: ..." };
+    expect(cabecalhoDaLista(meta, 5, 3, 3, 1, "consultas")).toEqual({ total: null, count: 3, pagina: 1, aviso: "Lista PARCIAL: ..." });
   });
 });

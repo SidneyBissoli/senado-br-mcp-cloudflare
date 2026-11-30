@@ -10,7 +10,7 @@
  * nos respectivos listar_*.
  */
 
-import { cabecalhoDePagina, paginar } from "../utils/paginar.js";
+import { cabecalhoDePagina } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -400,6 +400,26 @@ export function provenanceSugestaoEnquete(consultasMeta: unknown, ideiasMeta: un
 // Tool registration
 // ══════════════════════════════════════════════════════════════════════════
 
+/**
+ * O cabeçalho de página das listas do e-Cidadania. Na amostra ao vivo (`meta.amostraParcial`: o acervo não
+ * pôde ser lido) o `total` é o da AMOSTRA, não o do conjunto: vai `null`, e o aviso da amostra sobe para o
+ * topo da resposta. Logo depois do deploy da 3.33.0 (30/11/2026) uma falha do D1 fez consultas e ideias
+ * responderem "Exibindo 3 de 5" — com o aviso enterrado em `meta`, "5" passava por universo.
+ */
+export function cabecalhoDaLista(
+  meta: unknown,
+  total: number,
+  count: number,
+  limite: number,
+  pagina: number,
+  rotulo: string,
+  dica?: string,
+): { total: number | null; count: number; pagina: number; aviso?: string } {
+  const m = meta as { amostraParcial?: boolean; aviso?: string } | null;
+  if (m?.amostraParcial) return { total: null, count, pagina, ...(m.aviso ? { aviso: m.aviso } : {}) };
+  return cabecalhoDePagina(total, count, limite, pagina, rotulo, dica);
+}
+
 export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string, env: Env, ctx?: ExecutionContext) {
   const db = env.ECIDADANIA_DB;
   // All three e-Cidadania entities are now weekly full corpora, not 2h highlight sets, so they get a
@@ -467,7 +487,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const offset = ((params.pagina ?? 1) - 1) * limite;
         const out = filtered.slice(offset, offset + limite);
         return resultWithProvenance(
-          { ...cabecalhoDePagina(filtered.length, out.length, limite, params.pagina ?? 1, "consultas"), consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
+          { ...cabecalhoDaLista(meta, filtered.length, out.length, limite, params.pagina ?? 1, "consultas"), consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
           provenanceDasConsultas(provLista("/principalmateria", "consultas", meta)),
         );
       } catch (e) { return ecidadaniaError(e); }
@@ -557,7 +577,9 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           // `total` = todas as que atendem ao critério: até a 3.32.0 só vinha `count` (≤ limite), e
           // 'quantas consultas têm consenso' era respondido com o tamanho da página.
           (() => {
-            const { itens, ...pagina } = paginar(filtered, limite, params.pagina ?? 1, "consultas", "ou aperte o critério");
+            const numPagina = params.pagina ?? 1;
+            const itens = filtered.slice((numPagina - 1) * limite, numPagina * limite);
+            const pagina = cabecalhoDaLista(meta, filtered.length, itens.length, limite, numPagina, "consultas", "ou aperte o critério");
             return { modo, criterio, ...pagina, consultas: tagUntrustedList("consultas", itens as unknown as Record<string, unknown>[]), meta };
           })(),
           provenanceDaAnaliseDeConsultas(provLista("/principalmateria", "consultas", meta)),
@@ -609,7 +631,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const ideias = arr.map((i) => ({ ...i, dataCriacaoEstimada: estimarCriacaoIdeia(i.dataPublicacao) }));
         return resultWithProvenance(
           {
-            ...cabecalhoDePagina(total, ideias.length, limite, params.pagina ?? 1, "ideias"),
+            ...cabecalhoDaLista(meta, total, ideias.length, limite, params.pagina ?? 1, "ideias"),
             ideias: tagUntrustedList("ideias", ideias as unknown as Record<string, unknown>[]),
             avisoDatas: AVISO_DATAS_IDEIA,
             meta,
@@ -728,8 +750,10 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             return ordem === "asc" ? da.localeCompare(dbb) : dbb.localeCompare(da);
           });
         }
-        const { itens: daPagina, ...pagina } = paginar(eventos, limite, params.pagina ?? 1, "eventos", "ou filtre por `status`/`comissao`");
-        eventos = daPagina;
+        const numPagina = params.pagina ?? 1;
+        const totalEventos = eventos.length;
+        eventos = eventos.slice((numPagina - 1) * limite, numPagina * limite);
+        const pagina = cabecalhoDaLista(meta, totalEventos, eventos.length, limite, numPagina, "eventos", "ou filtre por `status`/`comissao`");
         // OBS-10: the corpus carries the detail-enriched fields (descricao, pauta, convidados,
         // local, videoUrl, comissaoNomeCompleto). The listing should stay compact — reserve those
         // for senado_ecidadania_obter_evento.
@@ -963,7 +987,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const referencePeriod = (items[0] as ConsultaVotoResumo | undefined)?.referencePeriod ?? null;
         const consultasTagged = tagUntrustedList("consultas_votos", out as unknown as Record<string, unknown>[]);
         const payload: Record<string, unknown> = {
-          ...cabecalhoDePagina(arr.length, out.length, limite, numPagina, "matérias", "ou filtre por `materia`/`uf`"),
+          ...cabecalhoDaLista(meta, arr.length, out.length, limite, numPagina, "matérias", "ou filtre por `materia`/`uf`"),
           referencePeriod,
           consultas: consultasTagged,
           meta,

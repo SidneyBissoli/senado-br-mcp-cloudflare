@@ -263,3 +263,46 @@ describe("resolveList — amostra ao vivo não passa por conjunto (achado de 30/
     expect(meta).not.toHaveProperty("aviso");
   });
 });
+
+describe("resolveList — falha do D1 (deploy da 3.33.0, 30/11/2026)", () => {
+  /** D1 cujas `falhas` primeiras leituras de ecidadania_current lançam. */
+  function d1QueFalha(falhas: number, rows: Array<{ scraped_at: string; payload_json: string }>) {
+    let n = 0;
+    return {
+      prepare: (sql: string) => ({
+        bind: () => ({
+          async all() {
+            if (sql.includes("ecidadania_current") && n++ < falhas) throw new Error("D1_ERROR: Network connection lost.");
+            return sql.includes("ecidadania_current") ? { results: rows } : { results: [] };
+          },
+          async first() {
+            return null;
+          },
+        }),
+      }),
+    } as unknown as D1Database;
+  }
+
+  it("falha passageira: a retentativa lê o acervo, sem cair para a amostra ao vivo — e a falha fica no log", async () => {
+    const live = vi.fn(async () => [{ id: 99 }]);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { items, meta } = await resolveList(d1QueFalha(1, [row(FRESH, { id: 1 }), row(FRESH, { id: 2 })]), "consultas", 360, live, NOW);
+    expect(items).toHaveLength(2);
+    expect(meta.fonte).toBe("d1");
+    expect(live).not.toHaveBeenCalled();
+    expect(log.mock.calls.map((c) => String(c[0])).join("\n")).toMatch(/d1_leitura_falhou.*readCurrent:consultas.*Network connection lost/);
+    log.mockRestore();
+  });
+
+  it("falha persistente: amostra ao vivo com motivo d1-falhou (não 'd1-vazio') e o aviso manda repetir", async () => {
+    const live = vi.fn(async () => [{ id: 99 }]);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { items, meta } = await resolveList(d1QueFalha(9, [row(FRESH, { id: 1 })]), "consultas", 360, live, NOW, { fallbackOnStale: false });
+    expect(items).toEqual([{ id: 99 }]);
+    expect(meta.motivo).toBe("d1-falhou");
+    expect(meta.amostraParcial).toBe(true);
+    expect(meta.aviso).toMatch(/Lista PARCIAL/);
+    expect(meta.aviso).toMatch(/repita a chamada/);
+    log.mockRestore();
+  });
+});
