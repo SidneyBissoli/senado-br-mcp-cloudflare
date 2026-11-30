@@ -205,7 +205,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
       data: z.string().regex(/^\d{8}$/).optional().describe("Data específica (YYYYMMDD; padrão: hoje)"),
       escopo: z.enum(["dia", "mes", "cn"]).optional().default("dia").describe("dia = SF+CN no dia; mes = mês inteiro; cn = plenário do Congresso"),
       dataFim: z.string().regex(/^\d{8}$/).optional().describe("Data fim para período do CN (YYYYMMDD; apenas escopo=cn)"),
-      limite: z.number().int().min(1).max(50).optional().default(10).describe("Máximo de sessões por página (padrão 10, máx. 50) — um mês passa de 20 sessões"),
+      limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1)"),
     },
     async (params) => {
@@ -258,7 +258,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
     {
       data: z.string().regex(/^\d{8}$/).describe("Data da sessão (YYYYMMDD); para escopo=mes, qualquer dia do mês"),
       escopo: z.enum(["sf", "cn", "mes"]).optional().default("sf").describe("sf = Senado no dia; cn = Congresso no dia; mes = resumo do mês"),
-      limite: z.number().int().min(1).max(50).optional().default(10).describe("Máximo de sessões por página (padrão 10, máx. 50) — um mês passa de 20 sessões"),
+      limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1)"),
     },
     async (params) => {
@@ -333,11 +333,12 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F4. senado_vetos
   server.tool(
     "senado_vetos",
-    "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ count, total, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). `limite` controla o corte (padrão 100; `aviso` indica truncagem). Informe `ano` OU `status` (tramitando/antes-rcn/encerrados). Para o resultado da votação de um veto use `senado_resultado_veto`.",
+    "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Paginado por `limite` (padrão 50, máx. 80) e `pagina` (`aviso` indica que há mais). Informe `ano` OU `status` (tramitando/antes-rcn/encerrados). Para o resultado da votação de um veto use `senado_resultado_veto`.",
     {
       ano: z.number().int().min(1990).max(2100).optional().describe("Vetos do ano informado"),
       status: z.enum(["tramitando", "antes-rcn", "encerrados"]).optional().describe("tramitando = pós-RCN 1/2013 em tramitação (padrão); antes-rcn = anteriores à RCN; encerrados = tramitação encerrada"),
-      limite: z.number().int().min(1).max(500).optional().default(100).describe("Máximo de resultados (padrão: 100)"),
+      limite: z.number().int().min(1).max(80).optional().default(50).describe("Máximo de vetos por página (padrão 50, máx. 80)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -354,16 +355,13 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         );
         const body = stripWrapper(response);
         const todos = ensureArray((body as any)?.Vetos?.Veto ?? firstArrayDeep(body)).map(parseVeto);
-        const limite = params.limite ?? 100;
-        const vetos = todos.slice(0, limite);
+        const { itens: vetos, ...pagina } = paginar(todos, params.limite ?? 50, params.pagina ?? 1, "vetos");
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           reference_period: params.ano ? String(params.ano) : undefined,
           retrieved_at: fetchedAt,
         });
         return resultWithProvenance({
-          count: vetos.length,
-          total: todos.length,
-          ...(todos.length > limite ? { aviso: `Exibindo ${limite} de ${todos.length} vetos.` } : {}),
+          ...pagina,
           vetos,
         }, prov);
       } catch (e) {
@@ -457,11 +455,12 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F7. senado_tabelas_plenario
   server.tool(
     "senado_tabelas_plenario",
-    "Consulta tabelas de referência do plenário para resolver códigos/domínios, conforme `tabela`: `tipos-sessao` (espécies de sessão plenária), `tipos-comparecimento` (situações de presença) ou `legislaturas` (períodos legislativos com datas). Retorna `{ tabela, count, total, linhas }` — `count` é o nº após o corte por `limite` e `total` o disponível; `count < total` indica truncagem (aumente `limite`); `count` 0 quando o `filtro` não casa. Cada linha traz o código/sigla e a descrição do domínio (campos conforme a API). Use para interpretar campos como `tipo` de `senado_agenda_plenario`/`senado_resultado_plenario`. Para tabelas do processo legislativo (assuntos, classes, situações) use `senado_tabelas_processo`. Ex.: `{ tabela: 'legislaturas' }` ou `{ tabela: 'tipos-sessao', filtro: 'deliberativa' }`.",
+    "Consulta tabelas de referência do plenário para resolver códigos/domínios, conforme `tabela`: `tipos-sessao` (espécies de sessão plenária), `tipos-comparecimento` (situações de presença) ou `legislaturas` (períodos legislativos com datas). Retorna `{ tabela, total, count, pagina, aviso?, linhas }` — `count` é o nº da página e `total` o disponível; `count < total` indica corte (`pagina` seguinte; `legislaturas` passa de 50 linhas); `count` 0 quando o `filtro` não casa. Cada linha traz o código/sigla e a descrição do domínio (campos conforme a API). Use para interpretar campos como `tipo` de `senado_agenda_plenario`/`senado_resultado_plenario`. Para tabelas do processo legislativo (assuntos, classes, situações) use `senado_tabelas_processo`. Ex.: `{ tabela: 'legislaturas' }` ou `{ tabela: 'tipos-sessao', filtro: 'deliberativa' }`.",
     {
       tabela: z.enum(["tipos-sessao", "tipos-comparecimento", "legislaturas"]).describe("Domínio a consultar: tipos-sessao (espécies de sessão); tipos-comparecimento (situações de presença); legislaturas (períodos com datas)"),
       filtro: z.string().optional().describe("Busca textual sobre qualquer campo da linha; count 0 se nada casar"),
-      limite: z.number().int().min(1).max(500).optional().default(100).describe("Máximo de linhas (padrão 100, máx 500); count < total sinaliza corte"),
+      limite: z.number().int().min(1).max(50).optional().default(50).describe("Máximo de linhas por página (padrão e máx. 50); count < total sinaliza corte"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -481,16 +480,11 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           const f = params.filtro.toLowerCase();
           linhas = linhas.filter((l: any) => JSON.stringify(l).toLowerCase().includes(f));
         }
-        const limite = params.limite ?? 100;
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `tabela=${params.tabela}`, retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({
-          tabela: params.tabela,
-          count: Math.min(linhas.length, limite),
-          total: linhas.length,
-          linhas: linhas.slice(0, limite),
-        }, prov);
+        const { itens: daPagina, ...pagina } = paginar(linhas, params.limite ?? 50, params.pagina ?? 1, "linhas", "ou use `filtro`");
+        return resultWithProvenance({ tabela: params.tabela, ...pagina, linhas: daPagina }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao consultar tabela do plenário");
       }

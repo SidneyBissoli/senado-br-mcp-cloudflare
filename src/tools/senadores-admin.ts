@@ -8,6 +8,7 @@
  * and filters/aggregates in the Worker — never returning the raw dump.
  */
 
+import { paginar } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -152,7 +153,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
   // O1. senado_ceaps
   server.tool(
     "senado_ceaps",
-    "Despesas da Cota para Exercício da Atividade Parlamentar (CEAPS) dos senadores em um ano. A fonte também publica lançamentos NEGATIVOS, sem rótulo próprio (a maioria em passagens aéreas, com jeito de crédito ou estorno): eles entram nas somas e totais como desconto e, nas estatísticas, aparecem como mínimo e no `bottom` — não leia um valor negativo como erro nem como 'a menor despesa'. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem gastou mais CEAPS', 'gasto mediano', 'distribuição das despesas') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as despesas filtradas e devolve `top`/`bottom` (padrão 10) com identificadores — os modos agregados só somam por grupo e não revelam a distribuição nem o extremo individual. Sem `agruparPor` → `distribuicao` das despesas individuais + `top`/`bottom`; com `agruparPor` (`senador`/`tipo`/`mes`/`fornecedor`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = maior gastador), cada um com sua mini-distribuição. Sem `estatisticas`: nos modos agregados (`por-senador`/`por-tipo`/`por-mes`/`por-fornecedor`, padrão `por-senador`) traz `agregado[]` ordenado por `total` desc com `chave`, `total` e `despesas` (contagem); em `modo='detalhe'` traz `despesas[]` (mês, data, senador, tipoDespesa, fornecedor, cnpjCpf, valor). Filtre por `mes`, `codSenador`, `nomeSenador`, `tipoDespesa` ou `fornecedor` (busca parcial); `limite` cap 100 com `aviso` ao truncar. Obtenha `codSenador` via `senado_listar_senadores`.",
+    "Despesas da Cota para Exercício da Atividade Parlamentar (CEAPS) dos senadores em um ano. A fonte também publica lançamentos NEGATIVOS, sem rótulo próprio (a maioria em passagens aéreas, com jeito de crédito ou estorno): eles entram nas somas e totais como desconto e, nas estatísticas, aparecem como mínimo e no `bottom` — não leia um valor negativo como erro nem como 'a menor despesa'. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem gastou mais CEAPS', 'gasto mediano', 'distribuição das despesas') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as despesas filtradas e devolve `top`/`bottom` (padrão 10) com identificadores — os modos agregados só somam por grupo e não revelam a distribuição nem o extremo individual. Sem `agruparPor` → `distribuicao` das despesas individuais + `top`/`bottom`; com `agruparPor` (`senador`/`tipo`/`mes`/`fornecedor`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = maior gastador), cada um com sua mini-distribuição. Sem `estatisticas`: nos modos agregados (`por-senador`/`por-tipo`/`por-mes`/`por-fornecedor`, padrão `por-senador`) traz `agregado[]` ordenado por `total` desc com `chave`, `total` e `despesas` (contagem); em `modo='detalhe'` traz `despesas[]` (mês, data, senador, tipoDespesa, fornecedor, cnpjCpf, valor). Filtre por `mes`, `codSenador`, `nomeSenador`, `tipoDespesa` ou `fornecedor` (busca parcial); detalhe e modos agregados paginam por `limite` (padrão 100, máx. 150) e `pagina` — `total` é o nº de despesas (detalhe) ou de grupos (agregados), com `aviso` quando há mais. Obtenha `codSenador` via `senado_listar_senadores`.",
     {
       ano: z.number().int().min(2008).max(2100).describe("Ano das despesas"),
       modo: z.enum(["por-senador", "por-tipo", "por-mes", "por-fornecedor", "detalhe"]).optional().default("por-senador").describe("Agregação ou detalhe (padrão: por-senador). Ignorado quando estatisticas=true"),
@@ -164,7 +165,8 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
       nomeSenador: z.string().optional().describe("Filtrar por nome do senador (busca parcial)"),
       tipoDespesa: z.string().optional().describe("Filtrar por tipo de despesa (busca parcial)"),
       fornecedor: z.string().optional().describe("Filtrar por fornecedor (busca parcial)"),
-      limite: z.number().int().min(1).max(1000).optional().default(100).describe("Máximo de linhas no resultado (padrão: 100)"),
+      limite: z.number().int().min(1).max(150).optional().default(100).describe("Máximo de linhas (detalhe) ou grupos (modos agregados) por página (padrão 100, máx. 150)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1; ignorada quando estatisticas=true)"),
     },
     async (params) => {
       try {
@@ -201,22 +203,23 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
         }
 
         const limite = params.limite ?? 100;
+        const numPagina = params.pagina ?? 1;
         const modo = params.modo ?? "por-senador";
 
+        // Detalhe E agregados passam pela página comum: até a 3.32.0 os agregados cortavam no `limite`
+        // sem aviso nem total de grupos — 'quantos fornecedores' lia o corte como o universo.
         let resultado: any;
         if (modo === "detalhe") {
-          resultado = {
-            despesas: filtrado.slice(0, limite).map(parseCeapsItem),
-            ...(filtrado.length > limite ? { aviso: `Exibindo ${limite} de ${filtrado.length} despesas. Refine os filtros ou use um modo agregado.` } : {}),
-          };
-        } else if (modo === "por-tipo") {
-          resultado = { agregado: agregarCeaps(filtrado, (d) => d.tipoDespesa || "(sem tipo)").slice(0, limite) };
-        } else if (modo === "por-mes") {
-          resultado = { agregado: agregarCeaps(filtrado, (d) => d.mes ?? 0).sort((a: any, b: any) => Number(a.chave) - Number(b.chave)) };
-        } else if (modo === "por-fornecedor") {
-          resultado = { agregado: agregarCeaps(filtrado, (d) => d.cpfCnpj || d.fornecedor || "(sem fornecedor)", (d) => ({ fornecedor: d.fornecedor || null })).slice(0, limite) };
+          const { itens, ...pagina } = paginar(filtrado, limite, numPagina, "despesas", "refine os filtros ou use um modo agregado");
+          resultado = { ...pagina, despesas: itens.map(parseCeapsItem) };
         } else {
-          resultado = { agregado: agregarCeaps(filtrado, (d) => d.codSenador ?? 0, (d) => ({ senador: d.nomeSenador || null })).slice(0, limite) };
+          const agregado =
+            modo === "por-tipo" ? agregarCeaps(filtrado, (d) => d.tipoDespesa || "(sem tipo)")
+            : modo === "por-mes" ? agregarCeaps(filtrado, (d) => d.mes ?? 0).sort((a: any, b: any) => Number(a.chave) - Number(b.chave))
+            : modo === "por-fornecedor" ? agregarCeaps(filtrado, (d) => d.cpfCnpj || d.fornecedor || "(sem fornecedor)", (d) => ({ fornecedor: d.fornecedor || null }))
+            : agregarCeaps(filtrado, (d) => d.codSenador ?? 0, (d) => ({ senador: d.nomeSenador || null }));
+          const { itens, ...pagina } = paginar(agregado, limite, numPagina, "grupos");
+          resultado = { ...pagina, agregado: itens };
         }
 
         return resultWithProvenance({

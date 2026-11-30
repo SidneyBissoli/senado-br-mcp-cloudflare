@@ -159,7 +159,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q1. senado_contratos
   server.tool(
     "senado_contratos",
-    "Busca contratos administrativos do Senado por fornecedor, CNPJ, ano, número, objeto ou mão de obra (base completa baixada e filtrada no Worker; busca parcial sem acento em objeto/fornecedor/número). Retorna `{ count, total, contratos }`, onde cada item traz `id`, `numero`, `objeto`, `empresa {nome, cnpj}`, `subEspecie`, `dataAssinatura`, `vigencia` e `unidadeGestora`. Atenção: a fonte NÃO publica o valor do contrato (nenhum campo monetário aqui nem nas seções de detalhe; apenas a seção `aditivos` de `senado_contratacao_detalhe` traz `valor`, referente ao termo aditivo) — não gaste chamadas procurando valor. A lista mistura subespécies (CT = contratos, AC = acordos de cooperação, TD = termos de doação etc.); distinga pelo campo `subEspecie` retornado. Limitado a `limite` itens (padrão 50, máx 500), com `aviso` quando há truncamento. Use o `id` retornado em `senado_contratacao_detalhe` para itens, pagamentos, garantias ou aditivos.",
+    "Busca contratos administrativos do Senado por fornecedor, CNPJ, ano, número, objeto ou mão de obra (base completa baixada e filtrada no Worker; busca parcial sem acento em objeto/fornecedor/número). Retorna `{ total, count, pagina, aviso?, contratos }`, onde cada item traz `id`, `numero`, `objeto`, `empresa {nome, cnpj}`, `subEspecie`, `dataAssinatura`, `vigencia` e `unidadeGestora`. Atenção: a fonte NÃO publica o valor do contrato (nenhum campo monetário aqui nem nas seções de detalhe; apenas a seção `aditivos` de `senado_contratacao_detalhe` traz `valor`, referente ao termo aditivo) — não gaste chamadas procurando valor. A lista mistura subespécies (CT = contratos, AC = acordos de cooperação, TD = termos de doação etc.); distinga pelo campo `subEspecie` retornado. Paginado por `limite` (padrão 50, máx. 80) e `pagina`, com `aviso` quando há mais. Use o `id` retornado em `senado_contratacao_detalhe` para itens, pagamentos, garantias ou aditivos.",
     {
       fornecedor: z.string().optional().describe("Nome do fornecedor (busca parcial)"),
       cnpj: z.string().optional().describe("CNPJ/CPF exato do fornecedor"),
@@ -167,7 +167,8 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
       numero: z.string().optional().describe("Número do contrato (busca parcial)"),
       objeto: z.string().optional().describe("Texto no objeto do contrato"),
       maoDeObra: z.boolean().optional().describe("Apenas contratos com mão de obra residente"),
-      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de resultados (padrão: 50)"),
+      limite: z.number().int().min(1).max(80).optional().default(50).describe("Máximo de contratos por página (padrão 50, máx. 80)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -188,8 +189,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         }
         if (params.ano) filtrados = filtrados.filter((c) => String(c.dataAssinatura || "").startsWith(String(params.ano)));
         if (params.maoDeObra !== undefined) filtrados = filtrados.filter((c) => c.maoDeObra === params.maoDeObra);
-        const limite = params.limite ?? 50;
-        const contratos = filtrados.slice(0, limite);
+        const { itens: contratos, ...pagina } = paginar(filtrados, params.limite ?? 50, params.pagina ?? 1, "contratos", "ou refine os filtros");
         const filtrosContrato = [
           params.ano ? `ano=${params.ano}` : null,
           params.objeto ? `objeto=${params.objeto}` : null,
@@ -204,9 +204,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           retrieved_at: fetchedAt,
         });
         return resultWithProvenance({
-          count: contratos.length,
-          total: filtrados.length,
-          ...(filtrados.length > limite ? { aviso: `Exibindo ${limite} de ${filtrados.length} contratos. Refine os filtros.` } : {}),
+          ...pagina,
           contratos,
         }, prov);
       } catch (e) {
@@ -218,12 +216,13 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q2. senado_contratacao_detalhe
   server.tool(
     "senado_contratacao_detalhe",
-    "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, count, total, itens }` com os registros brutos da seção (campos conforme a API administrativa), limitados a `limite` (padrão 100, máx 500) — `count < total` indica truncagem; seção sem registros retorna `count` 0 e `itens` vazio (o `id` é conferido na lista-pai antes, então `count` 0 significa mesmo seção vazia, não contratação inexistente); `id` que não existe e combinações `secao`×`tipo` inválidas (ex.: `aditivos` fora de contratos) retornam erro. Atenção: a fonte NÃO publica o valor do contrato em nenhuma seção; apenas `aditivos` traz `valor`, referente ao termo aditivo (às vezes nulo) — não procure valor monetário em itens/pagamentos/garantias. Obtenha o `id` via `senado_contratos` ou `senado_contratacoes_lista` — para localizar a contratação (não detalhá-la) use aquelas ferramentas.",
+    "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, total, count, pagina, aviso?, itens }` com os registros brutos da seção (campos conforme a API administrativa), paginados por `limite` (padrão 100, máx. 300) e `pagina` — `count < total` indica truncagem; seção sem registros retorna `count` 0 e `itens` vazio (o `id` é conferido na lista-pai antes, então `count` 0 significa mesmo seção vazia, não contratação inexistente); `id` que não existe e combinações `secao`×`tipo` inválidas (ex.: `aditivos` fora de contratos) retornam erro. Atenção: a fonte NÃO publica o valor do contrato em nenhuma seção; apenas `aditivos` traz `valor`, referente ao termo aditivo (às vezes nulo) — não procure valor monetário em itens/pagamentos/garantias. Obtenha o `id` via `senado_contratos` ou `senado_contratacoes_lista` — para localizar a contratação (não detalhá-la) use aquelas ferramentas.",
       {
         id: z.number().int().positive().describe("ID da contratação (campo 'id' das listas de contratos/atas/empenhos)"),
         tipo: z.enum(["contratos", "atas_registro_preco", "notas_empenho"]).optional().default("contratos").describe("contratos = contrato firmado (padrão); atas_registro_preco = compromisso de preços p/ compras futuras; notas_empenho = reserva orçamentária do gasto"),
         secao: z.enum(["itens", "pagamentos", "garantias", "aditivos", "acionamentos"]).describe("Aspecto a detalhar: itens/pagamentos/garantias (qualquer tipo); aditivos (só contratos); acionamentos (só atas_registro_preco)"),
-        limite: z.number().int().min(1).max(500).optional().default(100).describe("Máximo de itens (padrão 100, máx 500); count < total sinaliza corte"),
+        limite: z.number().int().min(1).max(300).optional().default(100).describe("Máximo de itens por página (padrão 100, máx. 300); count < total sinaliza corte"),
+        pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
       },
     async (params) => {
       try {
@@ -261,7 +260,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
             );
           }
         }
-        const limite = params.limite ?? 100;
+        const { itens: daPagina, ...pagina } = paginar(todos, params.limite ?? 100, params.pagina ?? 1, "registros");
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
           dataset_id: `${tipo}=${params.id}; secao=${params.secao}`, retrieved_at: fetchedAt,
         });
@@ -269,9 +268,8 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           id: params.id,
           tipo,
           secao: params.secao,
-          count: Math.min(todos.length, limite),
-          total: todos.length,
-          itens: todos.slice(0, limite),
+          ...pagina,
+          itens: daPagina,
         }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter detalhe da contratação");
@@ -322,12 +320,13 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q4. senado_terceirizados
   server.tool(
     "senado_terceirizados",
-    "Lista colaboradores terceirizados do Senado, filtráveis (busca parcial, sem acento) por nome, empresa contratada ou lotação. Retorna `{ count, total, terceirizados }`, cada item com `nome`, `cpf`, `situacao`, `empresa`, `lotacao` e `numeroContrato`. A lista completa é baixada e filtrada no Worker; resultados limitados a `limite` (padrão 50, máx 500), com `aviso` ao truncar. Para a empresa contratante e seus contratos, use `senado_empresas_contratadas`.",
+    "Lista colaboradores terceirizados do Senado, filtráveis (busca parcial, sem acento) por nome, empresa contratada ou lotação. Retorna `{ total, count, pagina, aviso?, terceirizados }`, cada item com `nome`, `cpf`, `situacao`, `empresa`, `lotacao` e `numeroContrato`. A lista completa é baixada e filtrada no Worker; resultados paginados por `limite` (padrão 50, máx. 200) e `pagina`, com `aviso` quando há mais. Para a empresa contratante e seus contratos, use `senado_empresas_contratadas`.",
     {
       nome: z.string().optional().describe("Nome do colaborador (busca parcial)"),
       empresa: z.string().optional().describe("Nome da empresa contratada (busca parcial)"),
       lotacao: z.string().optional().describe("Lotação/setor (busca parcial)"),
-      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de resultados (padrão: 50)"),
+      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de terceirizados por página (padrão 50, máx. 200)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -339,7 +338,6 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         if (params.nome) lista = lista.filter((t) => matchesFiltro(t.nome, params.nome!));
         if (params.empresa) lista = lista.filter((t) => matchesFiltro(t.empresa || "", params.empresa!));
         if (params.lotacao) lista = lista.filter((t) => matchesFiltroCampo(t.lotacao, params.lotacao!));
-        const limite = params.limite ?? 50;
         const filtrosTerceirizado = [
           params.nome ? `nome=${params.nome}` : null,
           params.empresa ? `empresa=${params.empresa}` : null,
@@ -349,12 +347,8 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           dataset_id: ["terceirizados", ...filtrosTerceirizado].join("; "),
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({
-          count: Math.min(lista.length, limite),
-          total: lista.length,
-          ...(lista.length > limite ? { aviso: `Exibindo ${limite} de ${lista.length} terceirizados. Refine os filtros.` } : {}),
-          terceirizados: lista.slice(0, limite),
-        }, prov);
+        const { itens: daPagina, ...pagina } = paginar(lista, params.limite ?? 50, params.pagina ?? 1, "terceirizados", "ou refine os filtros");
+        return resultWithProvenance({ ...pagina, terceirizados: daPagina }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao listar terceirizados");
       }
@@ -364,11 +358,12 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q5. senado_empresas_contratadas
   server.tool(
     "senado_empresas_contratadas",
-    "Busca empresas que contratam com o Senado por nome (mín. 3 caracteres) ou CNPJ/CPF (busca parcial). Retorna `{ count, total, empresas }`, cada item com `id`, `nome`, `cnpj`, `contratos` (até 30 números) e `totalContratos`. Exige `nome` ou `cnpj` (a base completa é grande); limitado a `limite` (padrão 20, máx 100). Use o `id`/número de contrato em `senado_contratos` ou `senado_contratacao_detalhe` para o detalhamento.",
+    "Busca empresas que contratam com o Senado por nome (mín. 3 caracteres) ou CNPJ/CPF (busca parcial). Retorna `{ total, count, pagina, aviso?, empresas }`, cada item com `id`, `nome`, `cnpj`, `contratos` (até 30 números) e `totalContratos`. Exige `nome` ou `cnpj` (a base completa é grande); paginado por `limite` (padrão 20, máx. 100) e `pagina`. Use o `id`/número de contrato em `senado_contratos` ou `senado_contratacao_detalhe` para o detalhamento.",
     {
       nome: z.string().min(3).optional().describe("Nome da empresa (busca parcial, mín. 3 caracteres)"),
       cnpj: z.string().optional().describe("CNPJ/CPF (busca parcial)"),
-      limite: z.number().int().min(1).max(100).optional().default(20).describe("Máximo de empresas (padrão: 20)"),
+      limite: z.number().int().min(1).max(100).optional().default(20).describe("Máximo de empresas por página (padrão 20, máx. 100)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -386,11 +381,11 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           empresas = empresas.filter((e: any) =>
             typeof e.cpf_cnpj === "string" && e.cpf_cnpj.replace(/\D/g, "").includes(alvo));
         }
-        const limite = params.limite ?? 20;
+        const { itens: daPagina, ...pagina } = paginar(empresas, params.limite ?? 20, params.pagina ?? 1, "empresas", "ou refine `nome`/`cnpj`");
         // OBS-19: upstream serves identical lists in contratos/atas_registro_preco/notas_empenho
         // for every empresa (degenerate data), so totalAtas/totalNotasEmpenho were always equal to
         // totalContratos and semantically empty — dropped.
-        const resultado = empresas.slice(0, limite).map((e: any) => ({
+        const resultado = daPagina.map((e: any) => ({
           id: e.id ?? null,
           nome: e.nome || "",
           cnpj: e.cpf_cnpj || null,
@@ -406,8 +401,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           retrieved_at: fetchedAt,
         });
         return resultWithProvenance({
-          count: resultado.length,
-          total: empresas.length,
+          ...pagina,
           empresas: resultado,
         }, prov);
       } catch (e) {
@@ -419,13 +413,13 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q6. senado_contratacoes_lista
   server.tool(
     "senado_contratacoes_lista",
-    "Lista, conforme `tipo`, atas de registro de preço, notas de empenho ou menores aprendizes do Senado, com filtro textual opcional aplicado no Worker sobre todos os campos. Retorna `{ tipo, count, total, registros }`; para `atas_registro_preco`/`notas_empenho` cada registro segue o formato de contrato (`id`, `numero`, `objeto`, `empresa`, `subEspecie`, `vigencia`...), enquanto `menores_aprendizes` vêm como registros brutos da API (campos não normalizados). Ordenação por `ordem` sobre a sequência de id do upstream: `desc` (padrão) = mais recentes primeiro, `asc` = mais antigos primeiro; `offset` pula registros para paginar a cauda. Limitado a `limite` (padrão 50, máx 500), com `aviso` ao truncar; `tipo` sem registros retorna lista vazia. Para aprofundar uma ata/empenho, use o `id` em `senado_contratacao_detalhe`.",
+    "Lista, conforme `tipo`, atas de registro de preço, notas de empenho ou menores aprendizes do Senado, com filtro textual opcional aplicado no Worker sobre todos os campos. Retorna `{ tipo, count, total, registros }`; para `atas_registro_preco`/`notas_empenho` cada registro segue o formato de contrato (`id`, `numero`, `objeto`, `empresa`, `subEspecie`, `vigencia`...), enquanto `menores_aprendizes` vêm como registros brutos da API (campos não normalizados). Ordenação por `ordem` sobre a sequência de id do upstream: `desc` (padrão) = mais recentes primeiro, `asc` = mais antigos primeiro; `offset` pula registros para paginar a cauda. Limitado a `limite` (padrão 50, máx. 100), com `aviso` ao truncar; `tipo` sem registros retorna lista vazia. Para aprofundar uma ata/empenho, use o `id` em `senado_contratacao_detalhe`.",
     {
       tipo: z.enum(["atas_registro_preco", "notas_empenho", "menores_aprendizes"]).describe("Qual lista consultar"),
       filtro: z.string().optional().describe("Filtro textual (empresa, objeto, etc.)"),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("desc = mais recentes primeiro (padrão); asc = mais antigos primeiro (ordem de id do upstream)"),
       offset: z.number().int().min(0).optional().default(0).describe("Registros a pular após a ordenação (paginação; padrão: 0)"),
-      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de resultados (padrão: 50)"),
+      limite: z.number().int().min(1).max(100).optional().default(50).describe("Máximo de resultados (padrão 50, máx. 100; pagine com `offset`)"),
     },
     async (params) => {
       try {

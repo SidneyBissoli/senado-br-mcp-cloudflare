@@ -391,6 +391,8 @@ async function doCorpusForaDaC3(db: D1Database, entidade: string, tabela: string
 export interface ListaC3<T> {
   items: T[];
   meta: MetaC3;
+  /** Só na lista paginada no banco (ideias): o total depois do filtro, para a página dizer quantas há. */
+  total?: number;
 }
 
 /** Todas as consultas: camada 3 + as do corpus que ainda não entraram (origem marcada). */
@@ -547,7 +549,9 @@ export async function paginaDeIdeiasDaC3(
     const fatia = todas.sort(cmp).slice(p.offset, ate);
     const props = await proposicoesDe(db, fatia.flatMap((c) => (c.linha ? [c.linha] : [])));
     const items = fatia.map((c) => (c.linha ? ideiaDaC3(c.linha, props.get(c.linha.id)) : c.item));
-    return { items, meta: { ...meta, itensDoCorpus: extras.length } };
+    const contagem = db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`);
+    const n = (await (p.status ? contagem.bind(p.status) : contagem).first<{ n: number }>())?.n ?? 0;
+    return { items, total: Number(n) + extras.length, meta: { ...meta, itensDoCorpus: extras.length } };
   } catch {
     return null;
   }

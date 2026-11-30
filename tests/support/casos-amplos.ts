@@ -15,6 +15,11 @@ export interface CasoAmplo {
   args: Record<string, unknown>;
   /** Caracteres da resposta medidos em 30/11/2026, antes da paginação. */
   antes?: number;
+  /**
+   * Args do portão de TETO quando o caso amplo não exercita o `limite` (ex.: um modo de estatísticas);
+   * sem isto, o portão usa `args`. O portão acrescenta `limite` = o máximo que a tool anuncia.
+   */
+  teto?: Record<string, unknown>;
 }
 
 export const CASOS_AMPLOS: CasoAmplo[] = [
@@ -25,7 +30,7 @@ export const CASOS_AMPLOS: CasoAmplo[] = [
   { tool: "senado_autores_atuais", args: {}, antes: 7783 },
   { tool: "senado_buscar_legislacao", args: {"tipo":"LEI","ano":2023}, antes: 137052 },
   { tool: "senado_buscar_materias", args: {"palavraChave":"saúde"}, antes: 74775 },
-  { tool: "senado_ceaps", args: {"ano":2023,"estatisticas":true,"agruparPor":"senador"}, antes: 58675 },
+  { tool: "senado_ceaps", args: {"ano":2023,"estatisticas":true,"agruparPor":"senador"}, antes: 58675, teto: {"ano":2023,"modo":"detalhe"} },
   { tool: "senado_contratacao_detalhe", args: {"id":7900,"tipo":"contratos","secao":"itens"}, antes: 1882 },
   { tool: "senado_contratacoes_lista", args: {"tipo":"atas_registro_preco"}, antes: 28880 },
   { tool: "senado_contratos", args: {"objeto":"serviço"}, antes: 47732 },

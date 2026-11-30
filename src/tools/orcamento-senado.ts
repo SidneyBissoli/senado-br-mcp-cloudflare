@@ -10,6 +10,7 @@
  * normalized to numbers; aggregation happens in-Worker.
  */
 
+import { paginar } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -237,7 +238,7 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
   // S1. senado_execucao_orcamentaria
   server.tool(
     "senado_execucao_orcamentaria",
-    "Execução orçamentária do Senado: despesas (dotação, empenhado, liquidado, pago; desde 2013) ou receitas próprias (previstas e arrecadadas; desde 2012). Para maior/menor/média/mediana/distribuição/ranking ('quanto o Senado pagou/arrecadou com X', 'maior grupo de despesa') use `estatisticas=true`: SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Retorna `{ tipo, modo, ano, totalLinhas, ... }`: nos modos agregados, `agregado[]` com `{ chave, ...valores }` ordenado por valor; em `detalhe`, `despesas[]`/`receitas[]` limitado por `limite` (padrão 100, com `aviso` ao truncar). Use `tipo=despesas` com `modo` por-ano/por-acao/por-grupo/por-fonte e `tipo=receitas` com por-origem; filtre por `ano` para reduzir o volume antes de pedir `detalhe`. O que cada número é: nas despesas, dotação/empenhado/liquidado/pago são ACUMULADOS no exercício até a data de posição do arquivo (o `data_vintage` da proveniência diz qual) — o exercício corrente é parcial e cresce; nas receitas, `arrecadada` é o valor do mês e `prevista` vem lançada inteira no mês 1. São os valores que o Senado publica na data de posição; lançamentos podem ser corrigidos depois. Única ferramenta de orçamento interno do Senado; não confundir com `senado_orcamento_parlamentar` (emendas/ofícios parlamentares ao orçamento da União).",
+    "Execução orçamentária do Senado: despesas (dotação, empenhado, liquidado, pago; desde 2013) ou receitas próprias (previstas e arrecadadas; desde 2012). Para maior/menor/média/mediana/distribuição/ranking ('quanto o Senado pagou/arrecadou com X', 'maior grupo de despesa') use `estatisticas=true`: SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Retorna `{ tipo, modo, ano, totalLinhas, ... }`: nos modos agregados, `agregado[]` com `{ chave, ...valores }` ordenado por valor; em `detalhe`, `despesas[]`/`receitas[]`; os dois paginam por `limite` (padrão 100, máx. 120) e `pagina`, com `total` de linhas ou de grupos e `aviso` quando há mais. Use `tipo=despesas` com `modo` por-ano/por-acao/por-grupo/por-fonte e `tipo=receitas` com por-origem; filtre por `ano` para reduzir o volume antes de pedir `detalhe`. O que cada número é: nas despesas, dotação/empenhado/liquidado/pago são ACUMULADOS no exercício até a data de posição do arquivo (o `data_vintage` da proveniência diz qual) — o exercício corrente é parcial e cresce; nas receitas, `arrecadada` é o valor do mês e `prevista` vem lançada inteira no mês 1. São os valores que o Senado publica na data de posição; lançamentos podem ser corrigidos depois. Única ferramenta de orçamento interno do Senado; não confundir com `senado_orcamento_parlamentar` (emendas/ofícios parlamentares ao orçamento da União).",
     {
       tipo: z.enum(["despesas", "receitas"]).optional().default("despesas").describe("despesas = dotação e execução; receitas = receitas próprias"),
       ano: z.number().int().min(2012).max(2100).optional().describe("Filtrar por exercício financeiro"),
@@ -246,13 +247,15 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
       campo: z.enum(["pago", "liquidado", "empenhado", "dotacaoInicial", "dotacaoAtualizada", "arrecadada", "prevista"]).optional().describe("Opcional: força a coluna de valor analisada; por padrão ela é escolhida conforme o tipo. Se a opção não se aplicar ao tipo, o padrão é usado automaticamente."),
       agruparPor: z.enum(["ano", "acao", "grupo", "fonte", "modalidade", "resultadoLei", "plano", "origem", "categoria", "especie", "natureza"]).optional().describe("Opcional: agrupa e ranqueia os resultados por esta dimensão (as opções válidas dependem do tipo)."),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho do top/bottom nas estatísticas (padrão: 10)"),
-      limite: z.number().int().min(1).max(1000).optional().default(100).describe("Máximo de linhas (padrão: 100)"),
+      limite: z.number().int().min(1).max(120).optional().default(100).describe("Máximo de linhas (detalhe) ou grupos (modos agregados) por página (padrão 100, máx. 120)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1; ignorada quando estatisticas=true)"),
     },
     async (params) => {
       try {
         const tipo = params.tipo ?? "despesas";
         const modo = params.modo ?? "por-ano";
         const limite = params.limite ?? 100;
+        const numPagina = params.pagina ?? 1;
         const feedPath = tipo === "despesas" ? PATH_DESPESAS : PATH_RECEITAS;
         // O valor em cache leva o corpo E o Last-Modified; `v: 2` na chave para
         // não ler uma entrada antiga, que guardava só o corpo.
@@ -297,10 +300,8 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
           if (params.ano) itens = itens.filter((d) => d.exercicio === params.ano);
           let resultado: any;
           if (modo === "detalhe") {
-            resultado = {
-              despesas: itens.slice(0, limite),
-              ...(itens.length > limite ? { aviso: `Exibindo ${limite} de ${itens.length} linhas. Filtre por ano ou use um modo agregado.` } : {}),
-            };
+            const { itens: daPagina, ...pagina } = paginar(itens, limite, numPagina, "linhas", "filtre por ano ou use um modo agregado");
+            resultado = { ...pagina, despesas: daPagina };
           } else {
             const chave = modo === "por-acao" ? (d: any) => d.acao
               : modo === "por-grupo" ? (d: any) => d.grupoDespesa
@@ -308,7 +309,8 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
               : (d: any) => String(d.exercicio ?? "?");
             let agregado = agregarDespesas(itens, chave);
             if (modo === "por-ano") agregado = agregado.sort((a, b) => String(a.chave).localeCompare(String(b.chave)));
-            resultado = { agregado: agregado.slice(0, limite) };
+            const { itens: daPagina, ...pagina } = paginar(agregado, limite, numPagina, "grupos");
+            resultado = { ...pagina, agregado: daPagina };
           }
           return resultWithProvenance({ tipo, modo, ano: params.ano ?? null, totalLinhas: itens.length, ...resultado }, provenanceDaExecucao(prov, modo));
         }
@@ -318,10 +320,8 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
         if (params.ano) itens = itens.filter((r) => r.ano === params.ano);
         let resultado: any;
         if (modo === "detalhe") {
-          resultado = {
-            receitas: itens.slice(0, limite),
-            ...(itens.length > limite ? { aviso: `Exibindo ${limite} de ${itens.length} linhas. Filtre por ano ou use um modo agregado.` } : {}),
-          };
+          const { itens: daPagina, ...pagina } = paginar(itens, limite, numPagina, "linhas", "filtre por ano ou use um modo agregado");
+          resultado = { ...pagina, receitas: daPagina };
         } else {
           const chave = modo === "por-origem" ? (r: any) => r.origem || "(sem origem)" : (r: any) => String(r.ano);
           const grupos = new Map<string, { chave: string; prevista: number; arrecadada: number; lancamentos: number }>();
@@ -338,7 +338,8 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
           agregado = modo === "por-origem"
             ? agregado.sort((a, b) => b.arrecadada - a.arrecadada)
             : agregado.sort((a, b) => a.chave.localeCompare(b.chave));
-          resultado = { agregado: agregado.slice(0, limite) };
+          const { itens: daPagina, ...pagina } = paginar(agregado, limite, numPagina, "grupos");
+          resultado = { ...pagina, agregado: daPagina };
         }
         return resultWithProvenance({ tipo, modo, ano: params.ano ?? null, totalLinhas: itens.length, ...resultado }, provenanceDaExecucao(prov, modo));
       } catch (e) {
