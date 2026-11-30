@@ -6,6 +6,18 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.29.0] - 2026-11-30
+
+### Changed
+
+- **`senado_orcamento_parlamentar` com `tipo: emendas` filtra por `ano` e pagina.** Até a 3.28.1 `ano`,
+  `limite` e `pagina` só valiam para `tipo: oficios` (estava no schema), e "emendas de 2023" devolvia os
+  7.513 lotes da base, de oito anos de orçamento, numa resposta só. Agora `ano` filtra os lotes pelo ano
+  do ORÇAMENTO (`anoExecucao` — o mesmo sentido que já tinha em `oficios`; a `LOA 29/2023` é o orçamento
+  de 2024), `limite` (padrão 50) e `pagina` paginam, e a resposta passa a ser
+  `{ tipo, ano, count, total, pagina, aviso?, emendas }`: `count` é o tamanho da PÁGINA e `total`, os
+  lotes que passam no filtro. Achado da calibração do plano de quatro camadas de teste.
+
 ## [3.28.1] - 2026-11-30
 
 ### Fixed

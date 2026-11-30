@@ -578,6 +578,20 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "orcamento_parlamentar-emendas-2024",
+    tool: "senado_orcamento_parlamentar",
+    args: { tipo: "emendas", ano: 2024, limite: 3 },
+    fontes: ["legis"],
+    protege: "lotes de emendas filtrados pelo orçamento de 2024 e paginados (antes vinham os 7.513 de todos os anos)",
+    check: (s) => {
+      assert.equal(s.ano, 2024);
+      assert.equal(s.count, 3);
+      assert.ok(s.total > 3 && s.total < 7_000, `total ${s.total}`);
+      todos(s.emendas, (e: Json) => e.anoExecucao === "2024", "emendas");
+      contem(s.aviso, "orçamento de 2024", "aviso");
+    },
+  },
+  {
     id: "buscar_legislacao-lei-14133-2021",
     tool: "senado_buscar_legislacao",
     args: { tipo: "LEI", numero: 14133, ano: 2021 },
