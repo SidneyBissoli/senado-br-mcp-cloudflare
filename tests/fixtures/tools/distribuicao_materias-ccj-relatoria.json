@@ -1,0 +1,859 @@
+{
+  "caso": "distribuicao_materias-ccj-relatoria",
+  "tool": "senado_distribuicao_materias",
+  "args": {
+    "siglaComissao": "CCJ",
+    "tipo": "relatoria"
+  },
+  "gravadoEm": "2026-11-30T14:06:05.831Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/materia/distribuicao/relatoria/CCJ.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "DistribuicaodeRelatoria": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/DistribuicaodeRelatoriav2.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 10:58:56",
+            "VersaoServico": "2",
+            "DataVersaoServico": "2017-05-02"
+          },
+          "Totais": {
+            "Parlamentares": [
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5411",
+                "Parlamentar": "Senador Weverton",
+                "Partido": "PDT",
+                "Uf": [
+                  "MA",
+                  "MA"
+                ],
+                "Quantidade": "7",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5411",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5411.jpg",
+                "QTD": "7"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5973",
+                "Parlamentar": "Senador Cid Gomes",
+                "Partido": "PSB",
+                "Uf": [
+                  "CE",
+                  "CE"
+                ],
+                "Quantidade": "4",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5973",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5973.jpg",
+                "QTD": "4"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5748",
+                "Parlamentar": "Senador Veneziano Vital do Rêgo",
+                "Partido": "MDB",
+                "Uf": [
+                  "PB",
+                  "PB"
+                ],
+                "Quantidade": "18",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5748",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5748.jpg",
+                "QTD": "18"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "6025",
+                "Parlamentar": "Senadora Roberta Acioly",
+                "Partido": "REPUBLICANOS",
+                "Uf": [
+                  "RR",
+                  "RR"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/6025",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador6025.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5906",
+                "Parlamentar": "Senadora Dra. Eudócia",
+                "Partido": "PSDB",
+                "Uf": [
+                  "AL",
+                  "AL"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5906",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5906.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "742",
+                "Parlamentar": "Senador Marcelo Castro",
+                "Partido": "MDB",
+                "Uf": [
+                  "PI",
+                  "PI"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/742",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador742.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5953",
+                "Parlamentar": "Senador Fabiano Contarato",
+                "Partido": "PT",
+                "Uf": [
+                  "ES",
+                  "ES"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "PLEN",
+                "UnidadeTramitacaoAtual": "Plenário do Senado Federal",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5953",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5953.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5352",
+                "Parlamentar": "Senador Rogério Carvalho",
+                "Partido": "PT",
+                "Uf": [
+                  "SE",
+                  "SE"
+                ],
+                "Quantidade": "9",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5352",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5352.jpg",
+                "QTD": "9"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "4642",
+                "Parlamentar": "Senador Efraim Filho",
+                "Partido": "PL",
+                "Uf": [
+                  "PB",
+                  "PB"
+                ],
+                "Quantidade": "8",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/4642",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador4642.jpg",
+                "QTD": "8"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5525",
+                "Parlamentar": "Senador Omar Aziz",
+                "Partido": "PSD",
+                "Uf": [
+                  "AM",
+                  "AM"
+                ],
+                "Quantidade": "3",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5525",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5525.jpg",
+                "QTD": "3"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5899",
+                "Parlamentar": "Senador Vanderlan Cardoso",
+                "Partido": "PSD",
+                "Uf": [
+                  "GO",
+                  "GO"
+                ],
+                "Quantidade": "5",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5899",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5899.jpg",
+                "QTD": "5"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5977",
+                "Parlamentar": "Senadora Leany Lemos",
+                "Partido": "PSB",
+                "Uf": [
+                  "DF",
+                  "DF"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5977",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5977.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "22",
+                "Parlamentar": "Senador Esperidião Amin",
+                "Partido": "PP",
+                "Uf": [
+                  "SC",
+                  "SC"
+                ],
+                "Quantidade": "5",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/22",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador22.jpg",
+                "QTD": "5"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5422",
+                "Parlamentar": "Senador Marcos Rogério",
+                "Partido": "PL",
+                "Uf": [
+                  "RO",
+                  "RO"
+                ],
+                "Quantidade": "7",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5422",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5422.jpg",
+                "QTD": "7"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "6336",
+                "Parlamentar": "Senador Camilo Santana",
+                "Partido": "PT",
+                "Uf": [
+                  "CE",
+                  "CE"
+                ],
+                "Quantidade": "2",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/6336",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador6336.jpg",
+                "QTD": "2"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "6340",
+                "Parlamentar": "Senador Jaime Bagattoli",
+                "Partido": "PL",
+                "Uf": [
+                  "RO",
+                  "RO"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/6340",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador6340.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "6341",
+                "Parlamentar": "Senador Hamilton Mourão",
+                "Partido": "REPUBLICANOS",
+                "Uf": [
+                  "RS",
+                  "RS"
+                ],
+                "Quantidade": "3",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/6341",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador6341.jpg",
+                "QTD": "3"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5386",
+                "Parlamentar": "Senadora Professora Dorinha Seabra",
+                "Partido": "UNIÃO",
+                "Uf": [
+                  "TO",
+                  "TO"
+                ],
+                "Quantidade": "6",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5386",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5386.jpg",
+                "QTD": "6"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5783",
+                "Parlamentar": "Senadora Zenaide Maia",
+                "Partido": "PSD",
+                "Uf": [
+                  "RN",
+                  "RN"
+                ],
+                "Quantidade": "2",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5783",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5783.jpg",
+                "QTD": "2"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "3806",
+                "Parlamentar": "Senador Zequinha Marinho",
+                "Partido": "PODE",
+                "Uf": [
+                  "PA",
+                  "PA"
+                ],
+                "Quantidade": "3",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/3806",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador3806.jpg",
+                "QTD": "3"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "3777",
+                "Parlamentar": "Senador Eduardo Gomes",
+                "Partido": "PL",
+                "Uf": [
+                  "TO",
+                  "TO"
+                ],
+                "Quantidade": "8",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/3777",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador3777.jpg",
+                "QTD": "8"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5376",
+                "Parlamentar": "Senadora Mara Gabrilli",
+                "Partido": "PSD",
+                "Uf": [
+                  "SP",
+                  "SP"
+                ],
+                "Quantidade": "2",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5376",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5376.jpg",
+                "QTD": "2"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5672",
+                "Parlamentar": "Senador Alan Rick",
+                "Partido": "REPUBLICANOS",
+                "Uf": [
+                  "AC",
+                  "AC"
+                ],
+                "Quantidade": "4",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5672",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5672.jpg",
+                "QTD": "4"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "4811",
+                "Parlamentar": "Senador Laércio Oliveira",
+                "Partido": "PP",
+                "Uf": [
+                  "SE",
+                  "SE"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/4811",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador4811.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5936",
+                "Parlamentar": "Senador Carlos Portinho",
+                "Partido": "PL",
+                "Uf": [
+                  "RJ",
+                  "RJ"
+                ],
+                "Quantidade": "2",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5936",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5936.jpg",
+                "QTD": "2"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5783",
+                "Parlamentar": "Senadora Zenaide Maia",
+                "Partido": "PSD",
+                "Uf": [
+                  "RN",
+                  "RN"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "PLEN",
+                "UnidadeTramitacaoAtual": "Plenário do Senado Federal",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5783",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5783.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "581",
+                "Parlamentar": "Senador Jaques Wagner",
+                "Partido": "PT",
+                "Uf": [
+                  "BA",
+                  "BA"
+                ],
+                "Quantidade": "4",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/581",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador581.jpg",
+                "QTD": "4"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5982",
+                "Parlamentar": "Senador Alessandro Vieira",
+                "Partido": "MDB",
+                "Uf": [
+                  "SE",
+                  "SE"
+                ],
+                "Quantidade": "8",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5982",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5982.jpg",
+                "QTD": "8"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5502",
+                "Parlamentar": "Senador Plínio Valério",
+                "Partido": "PSDB",
+                "Uf": [
+                  "AM",
+                  "AM"
+                ],
+                "Quantidade": "4",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5502",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5502.jpg",
+                "QTD": "4"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "631",
+                "Parlamentar": "Senador Magno Malta",
+                "Partido": "PL",
+                "Uf": [
+                  "ES",
+                  "ES"
+                ],
+                "Quantidade": "3",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/631",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador631.jpg",
+                "QTD": "3"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "6358",
+                "Parlamentar": "Senadora Ana Paula Lobato",
+                "Partido": "PSB",
+                "Uf": [
+                  "MA",
+                  "MA"
+                ],
+                "Quantidade": "3",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/6358",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador6358.jpg",
+                "QTD": "3"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "4694",
+                "Parlamentar": "Senador Rogerio Marinho",
+                "Partido": "PL",
+                "Uf": [
+                  "RN",
+                  "RN"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/4694",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador4694.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "4560",
+                "Parlamentar": "Senador Sérgio Petecão",
+                "Partido": "PSD",
+                "Uf": [
+                  "AC",
+                  "AC"
+                ],
+                "Quantidade": "2",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/4560",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador4560.jpg",
+                "QTD": "2"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5008",
+                "Parlamentar": "Senador Humberto Costa",
+                "Partido": "PT",
+                "Uf": [
+                  "PE",
+                  "PE"
+                ],
+                "Quantidade": "2",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5008",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5008.jpg",
+                "QTD": "2"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5953",
+                "Parlamentar": "Senador Fabiano Contarato",
+                "Partido": "PT",
+                "Uf": [
+                  "ES",
+                  "ES"
+                ],
+                "Quantidade": "17",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5953",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5953.jpg",
+                "QTD": "17"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5385",
+                "Parlamentar": "Senador Irajá",
+                "Partido": "PSD",
+                "Uf": [
+                  "TO",
+                  "TO"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "PLEN",
+                "UnidadeTramitacaoAtual": "Plenário do Senado Federal",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5385",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5385.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5385",
+                "Parlamentar": "Senador Irajá",
+                "Partido": "PSD",
+                "Uf": [
+                  "TO",
+                  "TO"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5385",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5385.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "285",
+                "Parlamentar": "Senador Marcio Bittar",
+                "Partido": "PL",
+                "Uf": [
+                  "AC",
+                  "AC"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/285",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador285.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "4770",
+                "Parlamentar": "Senador Izalci Lucas",
+                "Partido": "PL",
+                "Uf": [
+                  "DF",
+                  "DF"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/4770",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador4770.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "4531",
+                "Parlamentar": "Senador Jayme Campos",
+                "Partido": "UNIÃO",
+                "Uf": [
+                  "MT",
+                  "MT"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/4531",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador4531.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "6335",
+                "Parlamentar": "Senadora Damares Alves",
+                "Partido": "REPUBLICANOS",
+                "Uf": [
+                  "DF",
+                  "DF"
+                ],
+                "Quantidade": "3",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/6335",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador6335.jpg",
+                "QTD": "3"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5523",
+                "Parlamentar": "Senador Otto Alencar",
+                "Partido": "PSD",
+                "Uf": [
+                  "BA",
+                  "BA"
+                ],
+                "Quantidade": "7",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5523",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5523.jpg",
+                "QTD": "7"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "4994",
+                "Parlamentar": "Senador Eduardo Braga",
+                "Partido": "MDB",
+                "Uf": [
+                  "AM",
+                  "AM"
+                ],
+                "Quantidade": "8",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/4994",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador4994.jpg",
+                "QTD": "8"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5012",
+                "Parlamentar": "Senador Randolfe Rodrigues",
+                "Partido": "PT",
+                "Uf": [
+                  "AP",
+                  "AP"
+                ],
+                "Quantidade": "2",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5012",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5012.jpg",
+                "QTD": "2"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5924",
+                "Parlamentar": "Senador Oriovisto Guimarães",
+                "Partido": "PSDB",
+                "Uf": [
+                  "PR",
+                  "PR"
+                ],
+                "Quantidade": "1",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5924",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5924.jpg",
+                "QTD": "1"
+              },
+              {
+                "versao": "30/11/2026 10:58:56",
+                "Comissao": "Comissão de Constituição, Justiça e Cidadania",
+                "SiglaComissao": "CCJ",
+                "CodigoParlamentar": "5718",
+                "Parlamentar": "Senadora Eliziane Gama",
+                "Partido": "PSD",
+                "Uf": [
+                  "MA",
+                  "MA"
+                ],
+                "Quantidade": "4",
+                "SiglaUnidadeTramitacaoAtual": "CCJ",
+                "UnidadeTramitacaoAtual": "Comissão de Constituição, Justiça e Cidadania",
+                "URL": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5718",
+                "Foto": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5718.jpg",
+                "QTD": "4"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1319 @@
+{
+  "caso": "senadores_admin-escritorios-ac",
+  "tool": "senado_senadores_admin",
+  "args": {
+    "tipo": "escritorios-apoio",
+    "uf": "AC"
+  },
+  "gravadoEm": "2026-11-30T14:06:06.486Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://adm.senado.gov.br/adm-dadosabertos/api/v1/senadores/escritorios-apoio",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "json": {
+        "statusCode": 200,
+        "msg": "Dados gerados com sucesso",
+        "data": [
+          {
+            "parlamentar": {
+              "nome": "ALAN RICK",
+              "partido": null,
+              "estado": "AC"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Alan Rick",
+              "telefone": null,
+              "endereco": "RIO BRANCO.",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ALESSANDRO VIEIRA",
+              "partido": null,
+              "estado": "SE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Alessandro Vieira",
+              "telefone": "(79) 3303-4349",
+              "endereco": "RUA FREI PAULO, 444. SUISSA, ARACAJU, SE. CEP:49052-270",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ANA PAULA LOBATO",
+              "partido": null,
+              "estado": "MA"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 da Senadora Ana Paula Lobato",
+              "telefone": null,
+              "endereco": "RUA DAS SUCUPIRAS, 30. QUADRA 39. RENASCENÇA II, SÃO LUIS, MA. CEP:65075400",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ASTRONAUTA MARCOS PONTES",
+              "partido": null,
+              "estado": "SP"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Astronauta Marcos Pontes",
+              "telefone": null,
+              "endereco": "RUA RIO AZUL, 192. VILA SÔNIA, SÃO PAULO, SP. CEP:05519120",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CAMILO SANTANA",
+              "partido": null,
+              "estado": "CE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Camilo Santana",
+              "telefone": null,
+              "endereco": "RUA DESEMBARGADOR LEITE ALBUQUERQUE, 635. SALA 201 - ED. METROPOLITAN EMPRESARIAL. ALDEOTA, FORTALEZA, CE. CEP:60150150",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CARLOS FÁVARO",
+              "partido": null,
+              "estado": "MT"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Carlos Fávaro",
+              "telefone": null,
+              "endereco": "RUA ALEMANHA, 750. SANTA ROSA, CUIABA, MT. CEP:78040010",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CARLOS PORTINHO",
+              "partido": null,
+              "estado": "RJ"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº1 do Senador Carlos Portinho",
+              "telefone": null,
+              "endereco": null,
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CARLOS VIANA",
+              "partido": null,
+              "estado": "MG"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Carlos Viana",
+              "telefone": "(31) 3327-6613",
+              "endereco": "RUA ESPÍRITO SANTO, 1203. SALA 314 - EDIFÍCIO METRÓPOLIS. CENTRO, BELO HORIZONTE, MG. CEP:30160033",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CHICO RODRIGUES",
+              "partido": null,
+              "estado": "RR"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Chico Rodrigues",
+              "telefone": null,
+              "endereco": "AVENIDA SURUMU, 776. TEL. (95) 3623-7475. SÃO VICENTE, BOA VISTA, RR. CEP:69303-455",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CID GOMES",
+              "partido": null,
+              "estado": "CE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Cid Gomes",
+              "telefone": null,
+              "endereco": "AVENIDA DOM JOSÉ TUPINAMBÁ DA FROTA, 445. SALA 2. SOBRAL, CE. CEP:62010-290",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CID GOMES",
+              "partido": null,
+              "estado": "CE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 02 do Senador Cid Gomes",
+              "telefone": null,
+              "endereco": "AVENIDA DESEMBARGADOR MOREIRA, 1300. ED. BS DESIGN CORPORATE TOWERS, SALAS 317 E 319. ALDEOTA, FORTALEZA, CE. CEP:60170-002",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CIRO NOGUEIRA",
+              "partido": null,
+              "estado": "PI"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Ciro Nogueira",
+              "telefone": "(86) 3221-6654",
+              "endereco": "RUA ANTÔNIO TITO, 345. JÓQUEI, TERESINA, PI. CEP:64048290",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "CONFUCIO MOURA",
+              "partido": null,
+              "estado": "RO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Confúcio Moura",
+              "telefone": null,
+              "endereco": "RUA BECO CORONEL CARLOS MADER, 163. CENTRO, PORTO VELHO, RO. CEP:76801-008",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "DAMARES ALVES",
+              "partido": null,
+              "estado": "DF"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 da Senadora Damares Alves",
+              "telefone": "(61) 3273-5340",
+              "endereco": "SETOR SBN QUADRA 2 BLOCO J. SALAS 1006 A 1011 - ED. ENGENHEIRO PAULO MAURÍCIO SAMPAIO. ASA NORTE, BRASÍLIA, DF. CEP:70040-905",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "DANIELLA RIBEIRO",
+              "partido": null,
+              "estado": "PB"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 da Senadora Daniella Ribeiro",
+              "telefone": null,
+              "endereco": "RUA BENJAMIN CONSTANT, 170. SALA 803. ESTAÇÃO VELHA, CAMPINA GRANDE, PB. CEP:58410-003",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "DAVI ALCOLUMBRE",
+              "partido": null,
+              "estado": "AP"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Davi Alcolumbre",
+              "telefone": "(96) 3345-9263",
+              "endereco": "AVENIDA LUIZ CARLOS DE ARAÚJO MONTEIRO, 197. JARDIM EQUATORIAL, MACAPA, AP. CEP:68903-008",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "DR. HIRAN",
+              "partido": null,
+              "estado": "RR"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Dr. Hiran",
+              "telefone": null,
+              "endereco": "AVENIDA SANTOS DUMONT, 2289. SÃO FRANCISCO, BOA VISTA, RR. CEP:69305-010",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "DRA. EUDOCIA",
+              "partido": null,
+              "estado": "AL"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio 1 da Senadora Dra. Eudócia",
+              "telefone": null,
+              "endereco": null,
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "EDUARDO BRAGA",
+              "partido": null,
+              "estado": "AM"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Eduardo Braga",
+              "telefone": "(92) 3643-9511",
+              "endereco": "ALAMEDA PORTUGAL, 109. QUADRA 7. PONTA NEGRA, MANAUS, AM. CEP:69037-023",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "EDUARDO GOMES",
+              "partido": null,
+              "estado": "TO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Eduardo Gomes",
+              "telefone": null,
+              "endereco": "QUADRA 208 NORTE. ALAMEDA 26, LOTE 06. PLANO DIRETOR NORTE, PALMAS, TO. CEP:77006-290",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "EDUARDO GOMES",
+              "partido": null,
+              "estado": "TO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 02 do Senador Eduardo Gomes",
+              "telefone": null,
+              "endereco": "RUA 1º DE JANEIRO, 1504. CENTRO, ARAGUAÍNA, TO. CEP:77803-140",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "EFRAIM FILHO",
+              "partido": null,
+              "estado": "PB"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Efraim Filho",
+              "telefone": null,
+              "endereco": "RUA DEPUTADO BARRETO SOBRINHO, 320. TAMBIÁ, JOÃO PESSOA, PB. CEP:58020680",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ELIZIANE GAMA",
+              "partido": null,
+              "estado": "MA"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 da Senadora Eliziane Gama",
+              "telefone": null,
+              "endereco": "RUA AZULÕES, 1. QUADRA 2, SALAS 328 E 329. JARDIM RENASCENÇA, SÃO LUIS, MA. CEP:65075-060",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ESPERIDIÃO AMIN",
+              "partido": null,
+              "estado": "SC"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Esperidião Amin",
+              "telefone": "(48) 3222-4100",
+              "endereco": "RUA ÁLVARO DE CARVALHO, 267. 10º ANDAR ED. MAPIL. CENTRO, FLORIANÓPOLIS, SC. CEP:88010-040",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "FABIANO CONTARATO",
+              "partido": null,
+              "estado": "ES"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Fabiano Contarato",
+              "telefone": null,
+              "endereco": "RUA PROF. TELMO DE SOUZA TORRES, 255. SALAS 702 A 705 - ED. MARÍLIO QUEIROZ BUSINESS CENTER. PRAIA DA COSTA, VILA VELHA, ES. CEP:29101-295",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "FERNANDO DUEIRE",
+              "partido": null,
+              "estado": "PE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Fernando Dueire",
+              "telefone": "(81) 3204-2120",
+              "endereco": "RUA FREI MATIAS TEVES, 285. SALA 1005. ILHA DO LEITE, RECIFE, PE. CEP:50070-465",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "FLÁVIO ARNS",
+              "partido": null,
+              "estado": "PR"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Flávio Arns",
+              "telefone": null,
+              "endereco": "RUA NUNES MACHADO, 1963. REBOUÇAS, CURITIBA, PR. CEP:80220-070",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "FLÁVIO BOLSONARO",
+              "partido": null,
+              "estado": "RJ"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Flávio Bolsonaro",
+              "telefone": "(21) 3627-3800",
+              "endereco": "AVENIDA AFONSO ARINOS DE MELO FRANCO, 222. - BLOCO 2A - SALA 308. BARRA DA TIJUCA, RIO DE JANEIRO, RJ. CEP:22631-455",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "GIORDANO",
+              "partido": null,
+              "estado": "SP"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Giordano",
+              "telefone": null,
+              "endereco": "AVENIDA GENERAL ATALIBA LEONEL, 1223. CONJUNTO 63. SANTANA, SÃO PAULO, SP. CEP:02033-000",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "HAMILTON MOURÃO",
+              "partido": null,
+              "estado": "RS"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Hamilton Mourão",
+              "telefone": null,
+              "endereco": "RUA RIACHUELO, 1098. SALAS 1103 E 1104 - 11º ANDAR. CENTRO HISTÓRICO, PORTO ALEGRE, RS. CEP:90010-270",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "HUMBERTO COSTA",
+              "partido": null,
+              "estado": "PE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio  nº 01 do Senador Humberto Costa",
+              "telefone": null,
+              "endereco": "AVENIDA ENGENHEIRO DOMINGOS FERREIRA, 2391. BOA VIAGEM, RECIFE, PE. CEP:51020-031",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "HUMBERTO COSTA",
+              "partido": null,
+              "estado": "PE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 02 do Senador Humberto Costa",
+              "telefone": null,
+              "endereco": "RUA ISAURA CAVALCANTE DE OLIVEIRA, 4. CENTRO, VICENCIA, PE. CEP:55850-000",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "IRAJÁ",
+              "partido": null,
+              "estado": "TO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Irajá",
+              "telefone": "(63) 3215-7707",
+              "endereco": "ALAMEDA ARSO 23 ALAMEDA 8 QI 03 LOTE 37. PLANO DIRETOR SUL, PALMAS, TO. CEP:77015316",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "IVETE DA SILVEIRA",
+              "partido": null,
+              "estado": "SC"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 da Senadora Ivete da Silveira",
+              "telefone": "(47) 3842-0386",
+              "endereco": "RUA MAX COLIN, 670. AMÉRICA, JOINVILLE, SC. CEP:89204040",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "IZALCI LUCAS",
+              "partido": null,
+              "estado": "DF"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Izalci Lucas",
+              "telefone": null,
+              "endereco": "TR SIA TRECHO 17. VIA IA-4, LOTE 525, SALA 202. BRASÍLIA, DF. CEP:71200260",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "JADER BARBALHO",
+              "partido": null,
+              "estado": "PA"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio 1 do Senador Jáder Barbalho",
+              "telefone": null,
+              "endereco": "RUA GASPAR VIANA, 773. REDUTO, BELÉM, PA. CEP:66053-090",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "JAIME BAGATTOLI",
+              "partido": null,
+              "estado": "RO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Jaime Bagattoli",
+              "telefone": "(69) 99935-0045",
+              "endereco": "RUA COSTA E SILVA, 444. CENTRO, VILHENA, RO. CEP:76980-146",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "JAQUES WAGNER",
+              "partido": null,
+              "estado": "BA"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Jaques Wagner",
+              "telefone": null,
+              "endereco": "AVENIDA L. VIANA FILHO, 6462. TORRE WEST, SALA 601. SALVADOR, BA. CEP:41730-101",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "JAYME CAMPOS",
+              "partido": null,
+              "estado": "MT"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoionº 01 do Senador Jayme Campos",
+              "telefone": null,
+              "endereco": "AVENIDA CASTELO BRANCO, 325. SALA 81. CENTRO SUL, VARZEA GRANDE, MT. CEP:78110-901",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "JORGE KAJURU",
+              "partido": null,
+              "estado": "GO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Jorge Kajuru",
+              "telefone": null,
+              "endereco": "AVENIDA R-, 9. QUADRA R 10 LT. 11 SOBRADO Nº 03. SETOR OESTE, GOIANIA, GO. CEP:74125-110",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "JORGE SEIF",
+              "partido": null,
+              "estado": "SC"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Jorge Seif",
+              "telefone": null,
+              "endereco": "RUA CÔNEGO THOMAZ FONTES, 145. SALA 03, EDIF. LION CENTER. CENTRO, ITAJAI, SC. CEP:88301100",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "JUSSARA LIMA",
+              "partido": null,
+              "estado": "PI"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 da Senadora Jussara Lima",
+              "telefone": null,
+              "endereco": "AVENIDA ALZIRA PEDROSA, 370. NOIVOS, TERESINA, PI. CEP:64046150",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "LAÉRCIO OLIVEIRA",
+              "partido": null,
+              "estado": "SE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Laércio Oliveira",
+              "telefone": null,
+              "endereco": "RUA RIACHUELO, 455. SÃO JOSÉ. ARACAJU, SE. CEP:49015160",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "LUCAS BARRETO",
+              "partido": null,
+              "estado": "AP"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Lucas Barreto",
+              "telefone": null,
+              "endereco": "AVENIDA EQUATORIAL, 2265. JARDIM MARCO ZERO, MACAPA, AP. CEP:68903-361",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "LUIS CARLOS HEINZE",
+              "partido": null,
+              "estado": "RS"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio 1 do Senador Luis Carlos Heinze",
+              "telefone": null,
+              "endereco": "RUA RIACHUELO, 1098. SALA 504. CENTRO HISTÓRICO, PORTO ALEGRE, RS. CEP:90010-270",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "LUIS CARLOS HEINZE",
+              "partido": null,
+              "estado": "RS"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio 2 do Senador Luis Carlos Heinze",
+              "telefone": null,
+              "endereco": "RUA GENERAL OSÓRIO, 1775. SÃO BORJA, RS. CEP:97670-000",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "MAGNO MALTA",
+              "partido": null,
+              "estado": "ES"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Magno Malta",
+              "telefone": null,
+              "endereco": "RUA JOÃO PESSOA DE MATOS, 330. ESQUINA COM A AVENIDA HENRIQUE MOSCOSO, SALA 801. PRAIA DA COSTA, VILA VELHA, ES. CEP:29101-115",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "MARA GABRILLI",
+              "partido": null,
+              "estado": "SP"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 da Senadora Mara Gabrilli",
+              "telefone": null,
+              "endereco": null,
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "MARCELO CASTRO",
+              "partido": null,
+              "estado": "PI"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Marcelo Castro",
+              "telefone": "(86) 3233-4432",
+              "endereco": "RUA TOMAZ TAJRA, 1781. JÓQUEI, TERESINA, PI. CEP:64048380",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "MARCIO BITTAR",
+              "partido": null,
+              "estado": "AC"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Márcio Bittar",
+              "telefone": null,
+              "endereco": "RUA ANTÃO MANOEL DA SILVA, 207. JARDIM MANOEL JULIÃO, RIO BRANCO, AC. CEP:69918462",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "MARCOS DO VAL",
+              "partido": null,
+              "estado": "ES"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Marcos do Val",
+              "telefone": "(27) 3376-1551",
+              "endereco": "RUA JOÃO DA CRUZ, 195. EDIFÍCIO SEVILHA - SALAS 301 E 302. PRAIA DO CANTO, VITÓRIA, ES. CEP:29055-620",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "MARCOS ROGÉRIO",
+              "partido": null,
+              "estado": "RO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Marcos Rogério",
+              "telefone": null,
+              "endereco": "RUA DOM AUGUSTO, 1321. CENTRO, JI-PARANÁ, RO. CEP:76900-103",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "MARCOS ROGÉRIO",
+              "partido": null,
+              "estado": "RO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 2 do Senador Marcos Rogério",
+              "telefone": null,
+              "endereco": "RUA HUMBERTO CORREIA, 1354. SÃO JOÃO BOSCO, PORTO VELHO, RO. CEP:76803690",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "NELSINHO TRAD FILHO",
+              "partido": null,
+              "estado": "MS"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Nelsinho Trad",
+              "telefone": null,
+              "endereco": "AVENIDA AMÉRICA, 759. VILA PLANALTO, CAMPO GRANDE, MS. CEP:79009-060",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "OMAR AZIZ",
+              "partido": null,
+              "estado": "AM"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Omar Aziz",
+              "telefone": null,
+              "endereco": "RUA BERURI, 157. CONDOMÍNIO EFIGÊNIO SALES. ALEIXO, MANAUS, AM. CEP:69060-446",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ORIOVISTO GUIMARÃES",
+              "partido": null,
+              "estado": "PR"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Oriovisto Guimarães",
+              "telefone": null,
+              "endereco": "ALAMEDA DR. CARLOS DE CARVALHO, 417. SALA 2004, EDIFÍCIO CURITIBA TRADE CENTER. CENTRO, CURITIBA, PR.",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "OTTO ALENCAR",
+              "partido": null,
+              "estado": "BA"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio 1 do Senador Otto Alencar",
+              "telefone": "(71) 2132-9828",
+              "endereco": "AVENIDA TANCREDO NEVES, 620. CONDOMÍNIO MUNDO PLAZA TORRE EMPRESARIAL, SALA 2014. CAMINHO DAS ÁRVORES, SALVADOR, BA. CEP:41820-020",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "PAULO PAIM",
+              "partido": null,
+              "estado": "RS"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Paulo Paim",
+              "telefone": null,
+              "endereco": "AVENIDA GUILHERME SCHELL, 6922. MATHIAS VELHO, CANOAS, RS. CEP:92310-001",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "PLÍNIO VALÉRIO",
+              "partido": null,
+              "estado": "AM"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Plínio Valério",
+              "telefone": null,
+              "endereco": "AVENIDA DR. THEOMÁRIO PINTO DA COSTA, 811. EDIFÍCIO SKYE PLATINUM OFFICES - SALA 1805. CHAPADA, MANAUS, AM. CEP:69050-055",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "PROFESSORA DORINHA SEABRA",
+              "partido": null,
+              "estado": "TO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 da Senadora Professora Dorinha Seabra",
+              "telefone": null,
+              "endereco": "QUADRA ACSU SO 50 (501 SUL)  AV. TEOTÔNIO SEGURADO CONJ.1, 3. ED. EXECUTIVE CENTER SALA 309. PALMAS, TO. CEP:77016-002",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "RANDOLFE RODRIGUES",
+              "partido": null,
+              "estado": "AP"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Randolfe Rodrigues",
+              "telefone": "(96) 3315-1818",
+              "endereco": "AVENIDA PEDRO BAIÃO, 257. TREM, MACAPA, AP. CEP:68900250",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "RENAN CALHEIROS",
+              "partido": null,
+              "estado": "AL"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Renan Calheiros",
+              "telefone": "(82) 3325-9360",
+              "endereco": "RUA PAULINA DE MENDONÇA, 816. MANGABEIRAS, MACEIO, AL. CEP:57037-600",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "RENAN FILHO",
+              "partido": null,
+              "estado": "AL"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio n° 01 do Senador Renan Filho",
+              "telefone": null,
+              "endereco": "RUA SAMPAIO MARQUÊS, 25. DELMAN EMPRESARIAL, SALA 611. PAJUÇARA, MACEIO, AL. CEP:57030107",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ROBERTA ACIOLY",
+              "partido": null,
+              "estado": "RR"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 da Senadora Roberta Acioly",
+              "telefone": null,
+              "endereco": "RUA EMANUELA JEIZA, 84. SALA 04, EDIFÍCIO PRIME LIVE CENTER. CAÇARI, BOA VISTA, RR. CEP:69307500",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ROGÉRIO CARVALHO",
+              "partido": null,
+              "estado": "SE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Rogério Carvalho",
+              "telefone": null,
+              "endereco": "RUA JOSÉ FREITAS DE ANDRADE, 2883. BAIRRO COROA DO MEIO. ARACAJU, SE. CEP:49035680",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ROGERIO MARINHO",
+              "partido": null,
+              "estado": "RN"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Rogério Marinho",
+              "telefone": null,
+              "endereco": "AVENIDA XAVIER DA SILVEIRA, 377. TIROL OFFICE. TIROL, NATAL, RN. CEP:59015430",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ROMÁRIO",
+              "partido": null,
+              "estado": "RJ"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio 1 do Senador Romário",
+              "telefone": null,
+              "endereco": "AVENIDA DAS AMÉRICAS, 3500. SALA 130, ED. HONG KONG 3000. BARRA DA TIJUCA, RIO DE JANEIRO, RJ. CEP:22640102",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "SARGENTO REGINAURO",
+              "partido": null,
+              "estado": "CE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Sargento Reginauro",
+              "telefone": "(85) 98548-5469",
+              "endereco": "AVENIDA DESEMBARGADOR MOREIRA, 2120. SALA 1.306. ALDEOTA, FORTALEZA, CE. CEP:60170002",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "SERGIO MORO",
+              "partido": null,
+              "estado": "PR"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Sergio Moro",
+              "telefone": null,
+              "endereco": "ALAMEDA DR. CARLOS DE CARVALHO, 555. CENTRO EMPRESARIAL ENG. JOSÉ JOAQUIM.. CENTRO, CURITIBA, PR. CEP:80430-180",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "SÉRGIO PETECÃO",
+              "partido": null,
+              "estado": "AC"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio do Senador Sérgio Petecão",
+              "telefone": null,
+              "endereco": "VIA CHICO MENDES, KM, 1. TRIÂNGULO NOVO, RIO BRANCO, AC. CEP:69906-000",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "SORAYA THRONICKE",
+              "partido": null,
+              "estado": "MS"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 da Senadora Soraya Thronicke",
+              "telefone": "(67) 3222-8738",
+              "endereco": "AVENIDA PROFESSOR LUIZ ALEXANDRE DE OLIVEIRA, 879. TÉRREO. ROYAL PARK, CAMPO GRANDE, MS. CEP:79021-430",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "STYVENSON VALENTIM",
+              "partido": null,
+              "estado": "RN"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Styvenson Valentim",
+              "telefone": null,
+              "endereco": "AVENIDA AFONSO PENA, 1206. TIROL, NATAL, RN. CEP:59020-265",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "TERESA LEITÃO",
+              "partido": null,
+              "estado": "PE"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 da Senadora Teresa Leitão",
+              "telefone": null,
+              "endereco": "AVENIDA CONDE DA BOA VISTA, 1410. SALAS 601 A 604. BOA VISTA, RECIFE, PE. CEP:50060-001",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "TEREZA CRISTINA",
+              "partido": null,
+              "estado": "MS"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 da Senadora Tereza Cristina",
+              "telefone": null,
+              "endereco": "RUA PERNAMBUCO, 1884. VILA GOMES, CAMPO GRANDE, MS. CEP:79022-340",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "VANDERLAN CARDOSO",
+              "partido": null,
+              "estado": "GO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Vanderlan Cardoso",
+              "telefone": null,
+              "endereco": "PRAÇA PROF. CECILIO FLEURY. Q F32, 30. ST. SUL, GOIANIA, GO. CEP:74085540",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "WELLINGTON FAGUNDES",
+              "partido": null,
+              "estado": "MT"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio 1 do Senador Wellington Fagundes",
+              "telefone": null,
+              "endereco": "RUA OTÁVIO PITALUGA, 692. CIDADE SALMEN, RONDONÓPOLIS, MT. CEP:78700170",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "WELLINGTON FAGUNDES",
+              "partido": null,
+              "estado": "MT"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio 2 do Senador Wellington Fagundes",
+              "telefone": null,
+              "endereco": "RUA RUI BARBOSA, 1526. GOIABEIRAS, CUIABA, MT. CEP:78032120",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "WEVERTON",
+              "partido": null,
+              "estado": "MA"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Weverton Rocha",
+              "telefone": null,
+              "endereco": "AVENIDA HOLANDESES, 5. QUADRA 24 LOTE 05  SALA 303, CONDOMÍNIO TECH OFFICE. PONTA D'AREIA, SÃO LUIS, MA. CEP:65077-357",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "WILDER MORAIS",
+              "partido": null,
+              "estado": "GO"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 do Senador Wilder Morais",
+              "telefone": null,
+              "endereco": "RUA  94, 912. QD. F16, LT. 112. SETOR SUL, GOIANIA, GO. CEP:74083-105",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ZENAIDE MAIA",
+              "partido": null,
+              "estado": "RN"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 1 da Senadora Zenaide Maia",
+              "telefone": "(84) 2010-8218",
+              "endereco": "RUA TARCÍSIO GALVÃO, 1934. NOVA DESCOBERTA, NATAL, RN. CEP:59057246",
+              "codigo": 0
+            }
+          },
+          {
+            "parlamentar": {
+              "nome": "ZEQUINHA MARINHO",
+              "partido": null,
+              "estado": "PA"
+            },
+            "setor": {
+              "siglaSetorSuperior": null,
+              "nomeSetorSuperior": null,
+              "sigla": null,
+              "nome": "Escritório de Apoio nº 01 do Senador Zequinha Marinho",
+              "telefone": null,
+              "endereco": "AVENIDA RÔMULO MAIORANA, 700. ED. VITTA OFFICE, SALAS 1104 E 1105. MARCO, BELÉM, PA. CEP:66040036",
+              "codigo": 0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -5,7 +5,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     // Upstream shape-drift contract tier lives in its own config
     // (vitest.contract.config.ts) and must not run in the default suite.
-    exclude: [...configDefaults.exclude, "tests/contract/**"],
+    exclude: [...configDefaults.exclude, "tests/contract/**", "tests/live/**"],
     globals: true,
   },
 });

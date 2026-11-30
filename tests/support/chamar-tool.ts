@@ -1,0 +1,76 @@
+/**
+ * Chama UMA tool como um cliente MCP de verdade chamaria — `createServer` do
+ * canal stdio (sem bindings da Cloudflare: e-Cidadania lê ao vivo, sem D1),
+ * `tools/list` antes de `tools/call`, JSON no fio — e devolve o resultado com o
+ * texto já juntado. Comum às camadas 2 (ao vivo), 3 (reprodução) e ao gravador
+ * (`scripts/record-tool-fixtures.ts`), para que as três exercitem o MESMO
+ * caminho; por isso usa `node:` e o pacote do portfólio, nunca o `expect` do
+ * vitest.
+ *
+ * Antes de cada chamada o cache L0 (memória do isolate) é zerado: sem isso, o
+ * segundo caso que pede a mesma URL é servido da memória, a gravação dele sai
+ * vazia e a reprodução passa sem ter ido à "fonte".
+ */
+
+import type { Client } from "@modelcontextprotocol/client";
+import { chamarComoCliente, conectarComoCliente } from "@sbissoli/mcp-surface/cliente";
+import { _resetStore } from "../../src/cache/l0-memory.js";
+import { createServer } from "../../src/server.js";
+import type { Env } from "../../src/types.js";
+
+/** O env do canal stdio (`src/cli.ts`): só as URLs-base, que o servidor completa com o padrão. */
+const ENV = {} as unknown as Env;
+
+let cliente: Client | undefined;
+
+async function conectar(): Promise<Client> {
+  if (!cliente) {
+    cliente = await conectarComoCliente(createServer(ENV));
+    // O validador do Client só confere `tools/call` contra o schema que guardou do `tools/list`.
+    await cliente.listTools();
+  }
+  return cliente;
+}
+
+export interface ResultadoDaTool {
+  isError: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  structured: any;
+  texto: string;
+}
+
+export async function chamarTool(nome: string, args: Record<string, unknown>): Promise<ResultadoDaTool> {
+  _resetStore();
+  const c = await conectar();
+  const r = await chamarComoCliente(c, nome, args);
+  const conteudo = Array.isArray(r.content) ? r.content : [];
+  const texto = conteudo
+    .map((x: { type?: string; text?: string }) => (x.type === "text" ? (x.text ?? "") : ""))
+    .join("\n");
+  return { isError: r.isError === true, structured: r.structuredContent, texto };
+}
+
+/** Os nomes que o servidor anuncia em `tools/list` (perfil `full`) — base do guarda de cobertura. */
+export async function nomesDasTools(): Promise<string[]> {
+  const c = await conectar();
+  const { tools } = await c.listTools();
+  return tools.map((t) => t.name).sort();
+}
+
+export async function fecharCliente(): Promise<void> {
+  await cliente?.close();
+  cliente = undefined;
+}
+
+/**
+ * Pausa entre casos que vão à fonte de verdade (camada ao vivo e gravador).
+ * O balde global do servidor (`src/throttle/token-bucket.ts`: 12 de rajada,
+ * 8/s) é por isolate e foi pensado para UMA chamada de usuário; 69 casos em
+ * sequência — alguns com 10 idas — o esvaziam, e a tool recusa por "taxa
+ * excedida" sem ter ido à fonte. 1,5 s reenche a rajada inteira. Soltar o
+ * balde (como a reprodução faz) aqui não: o Senado bloqueia endereço que
+ * dispara demais.
+ */
+export const PAUSA_ENTRE_CASOS_MS = 1_500;
+
+export const pausaEntreCasos = (): Promise<void> => new Promise((r) => setTimeout(r, PAUSA_ENTRE_CASOS_MS));

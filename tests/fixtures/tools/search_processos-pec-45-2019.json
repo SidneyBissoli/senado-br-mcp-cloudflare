@@ -1,0 +1,43 @@
+{
+  "caso": "search_processos-pec-45-2019",
+  "tool": "senado_search_processos",
+  "args": {
+    "sigla": "PEC",
+    "numero": 45,
+    "ano": 2019
+  },
+  "gravadoEm": "2026-11-30T14:05:25.183Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?ano=2019&numero=45&sigla=PEC",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "apelido": "Reforma tributária",
+          "autoria": "Câmara dos Deputados",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 158930,
+          "dataApresentacao": "2023-08-03",
+          "dataDeliberacao": "2023-11-08",
+          "dataSituacaoAtual": "2023-12-21",
+          "dataUltimaAtualizacao": "2026-10-28T16:48:47.665",
+          "ementa": "Altera o Sistema Tributário Nacional.",
+          "enteIdentificador": "SF",
+          "id": 8503515,
+          "identificacao": "PEC 45/2019",
+          "normaGerada": "Emenda Constitucional nº 132 de 20/12/2023",
+          "objetivo": "Revisora",
+          "siglaTipoDeliberacao": "APROVADA_NO_PLENARIO",
+          "situacaoAtual": "TRANSFORMADA EM NORMA JURÍDICA",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Proposta de Emenda à Constituição",
+          "tramitando": "Não",
+          "ultimaInformacaoAtualizada": "ASSUNTO",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/9ef50764-55a6-4561-a03e-79a7ebfe577d"
+        }
+      ]
+    }
+  ]
+}

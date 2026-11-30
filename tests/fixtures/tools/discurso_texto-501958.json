@@ -1,0 +1,17 @@
+{
+  "caso": "discurso_texto-501958",
+  "tool": "senado_discurso_texto",
+  "args": {
+    "codigoPronunciamento": 501958
+  },
+  "gravadoEm": "2026-11-30T14:05:28.713Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/discurso/texto-integral/501958",
+      "status": 200,
+      "contentType": "text/plain;charset=UTF-8",
+      "texto": "    O SR. ALAN RICK (Bloco Parlamentar Democracia/UNIÃO - AC. Pela ordem.) – Sr. Presidente, primeiramente, quero cumprimentar os policiais militares do Acre.\n\n\n\n    Quero aqui citar o nosso querido Coronel Casagrande, suplente de Senador do Acre, o nosso suplente; o Coronel Ulysses, Deputado Federal combativo, amigo e parceiro de lutas; o Coronel Alisson, da PM do Amazonas, irmão do nosso querido amigo Coronel Ulysses; o Capitão Abraão, da Polícia Militar do Acre; o Sargento Villaverde, também da nossa Polícia Militar acriana; o Sargento James, da PM do Acre; e todos os amigos também do Corpo de Bombeiros, que, há 22 anos, esperam pela aprovação de sua lei orgânica, que padroniza a instituição e estabelece seus direitos, deveres e garantias. \n\n\n\n    Várias instituições já têm suas leis orgânicas. Recentemente, aprovamos aqui a Lei Orgânica das Polícias Civis e agora, com muita justiça, aprovamos a Lei Orgânica das Polícias Militares. \n\n\n\n    Cumprimento V. Exa. e todos os policiais militares do Brasil pela grande conquista."
+    }
+  ]
+}

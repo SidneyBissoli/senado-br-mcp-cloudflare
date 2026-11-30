@@ -1,0 +1,71 @@
+{
+  "caso": "senador_historico-5672-filiacoes",
+  "tool": "senado_senador_historico",
+  "args": {
+    "codigoSenador": 5672,
+    "tipo": "filiacoes"
+  },
+  "gravadoEm": "2026-11-30T14:05:24.271Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/senador/5672/filiacoes.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "FiliacaoParlamentar": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/FiliacaoParlamentarv5.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 10:58:34",
+            "VersaoServico": "5",
+            "DataVersaoServico": "2021-09-09",
+            "DescricaoDataSet": "Retorna a relação de Filiações Partidárias do Senador informado no parâmetro."
+          },
+          "Parlamentar": {
+            "Codigo": "5672",
+            "Nome": "Alan Rick",
+            "Filiacoes": {
+              "Filiacao": [
+                {
+                  "Partido": {
+                    "CodigoPartido": "521",
+                    "SiglaPartido": "REPUBLICANOS",
+                    "NomePartido": "Republicanos"
+                  },
+                  "DataFiliacao": "2025-11-12"
+                },
+                {
+                  "Partido": {
+                    "CodigoPartido": "582",
+                    "SiglaPartido": "UNIÃO",
+                    "NomePartido": "União Brasil"
+                  },
+                  "DataFiliacao": "2022-02-24",
+                  "DataDesfiliacao": "2025-11-10"
+                },
+                {
+                  "Partido": {
+                    "CodigoPartido": "554",
+                    "SiglaPartido": "DEM",
+                    "NomePartido": "Democratas"
+                  },
+                  "DataFiliacao": "2017-08-01",
+                  "DataDesfiliacao": "2022-02-23"
+                },
+                {
+                  "Partido": {
+                    "CodigoPartido": "521",
+                    "SiglaPartido": "REPUBLICANOS",
+                    "NomePartido": "Republicanos"
+                  },
+                  "DataFiliacao": "2015-02-01",
+                  "DataDesfiliacao": "2017-07-31"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

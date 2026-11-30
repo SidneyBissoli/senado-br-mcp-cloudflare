@@ -1,0 +1,203 @@
+{
+  "caso": "obter_senador-5672",
+  "tool": "senado_obter_senador",
+  "args": {
+    "codigoSenador": 5672
+  },
+  "gravadoEm": "2026-11-30T14:05:23.951Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/senador/5672.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "DetalheParlamentar": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/DetalheParlamentarv6.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 10:58:34",
+            "VersaoServico": "6",
+            "DataVersaoServico": "2021-09-09",
+            "DescricaoDataSet": "Retorna os detalhes de um Senador informado no parâmetro."
+          },
+          "Parlamentar": {
+            "IdentificacaoParlamentar": {
+              "CodigoParlamentar": "5672",
+              "CodigoPublicoNaLegAtual": "800",
+              "NomeParlamentar": "Alan Rick",
+              "NomeCompletoParlamentar": "Alan Rick Miranda",
+              "SexoParlamentar": "Masculino",
+              "UrlFotoParlamentar": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5672.jpg",
+              "UrlPaginaParlamentar": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5672",
+              "EmailParlamentar": "sen.alanrick@senado.leg.br",
+              "SiglaPartidoParlamentar": "REPUBLICANOS",
+              "UfParlamentar": "AC"
+            },
+            "DadosBasicosParlamentar": {
+              "DataNascimento": "1976-10-23",
+              "Naturalidade": "Rio Branco",
+              "UfNaturalidade": "AC",
+              "EnderecoParlamentar": "Senado Federal Anexo 2   Ala Teotônio Vilela Gabinete 05"
+            },
+            "Telefones": {
+              "Telefone": [
+                {
+                  "NumeroTelefone": "33036333",
+                  "OrdemPublicacao": "1",
+                  "IndicadorFax": "Não"
+                }
+              ]
+            },
+            "OutrasInformacoes": {
+              "Servico": [
+                {
+                  "NomeServico": "ApartesParlamentar",
+                  "DescricaoServico": "Apartes do parlamentar",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/apartes?v=5"
+                },
+                {
+                  "NomeServico": "CargoParlamentar",
+                  "DescricaoServico": "Cargos do parlamentar ao longo do(s) mandato(s).",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/cargos?v=5"
+                },
+                {
+                  "NomeServico": "DiscursosParlamentar",
+                  "DescricaoServico": "Discursos do parlamentar. Se não informar o período, serão retornados os discursos dos últimos 30 dias.",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/discursos?v=5"
+                },
+                {
+                  "NomeServico": "FiliacaoParlamentar",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/filiacoes?v=5"
+                },
+                {
+                  "NomeServico": "HistoricoAcademicoParlamentar",
+                  "DescricaoServico": "Retorna o histporico acadêmico do parlamentar.",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/historicoAcademico/5672/historicoAcademico?v=1"
+                },
+                {
+                  "NomeServico": "LicencaParlamentar",
+                  "DescricaoServico": "Licenças do parlamentar.",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/licencas?v=6"
+                },
+                {
+                  "NomeServico": "LiderancaParlamentar",
+                  "DescricaoServico": "Cargos de liderança do parlamentar ao longo do(s) mandato(s)",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/liderancas?v=5"
+                },
+                {
+                  "NomeServico": "MandatoParlamentar",
+                  "DescricaoServico": "Mandatos do parlamentar (atual e anteriores, se houver)",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/mandatos?v=5"
+                },
+                {
+                  "NomeServico": "MateriasAutoriaParlamentar",
+                  "DescricaoServico": "Matérias de autoria ou coautoria do parlamentar",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/autorias?v=7"
+                },
+                {
+                  "NomeServico": "MateriasRelatoriaParlamentar",
+                  "DescricaoServico": "Matérias de relatoria do parlamentar",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/relatorias?v=6"
+                },
+                {
+                  "NomeServico": "MembroComissaoParlamentar",
+                  "DescricaoServico": "Comissões em que o parlamentar é (ou foi) membro",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/comissoes?v=5"
+                },
+                {
+                  "NomeServico": "ProfissaoParlamentar",
+                  "DescricaoServico": "Retorna a(s) profissão(ões) do parlamentar.",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/profissao/5672/profissoes?v=1"
+                },
+                {
+                  "NomeServico": "VotacaoParlamentar",
+                  "DescricaoServico": "Votos do parlamentar ao longo do(s) mandato(s)",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5672/votacoes?v=7"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/senador/5672/mandatos.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "MandatoParlamentar": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/MandatoParlamentarv5.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 10:58:34",
+            "VersaoServico": "5",
+            "DataVersaoServico": "2021-09-09",
+            "DescricaoDataSet": "Retorna a relação dos Mandatos do Senador informado no parâmetro."
+          },
+          "Parlamentar": {
+            "Codigo": "5672",
+            "Nome": "Alan Rick",
+            "Mandatos": {
+              "Mandato": [
+                {
+                  "CodigoMandato": "596",
+                  "UfParlamentar": "AC",
+                  "PrimeiraLegislaturaDoMandato": {
+                    "NumeroLegislatura": "57",
+                    "DataInicio": "2023-02-01",
+                    "DataFim": "2027-01-31"
+                  },
+                  "SegundaLegislaturaDoMandato": {
+                    "NumeroLegislatura": "58",
+                    "DataInicio": "2027-02-01",
+                    "DataFim": "2031-01-31"
+                  },
+                  "DescricaoParticipacao": "Titular",
+                  "Suplentes": {
+                    "Suplente": [
+                      {
+                        "DescricaoParticipacao": "1º Suplente",
+                        "CodigoParlamentar": "6343",
+                        "NomeParlamentar": "Gemil Junior"
+                      },
+                      {
+                        "DescricaoParticipacao": "2º Suplente",
+                        "CodigoParlamentar": "6344",
+                        "NomeParlamentar": "Coronel Casagrande"
+                      }
+                    ]
+                  },
+                  "Exercicios": {
+                    "Exercicio": [
+                      {
+                        "CodigoExercicio": "3028",
+                        "DataInicio": "2023-02-01"
+                      }
+                    ]
+                  },
+                  "Partidos": {
+                    "Partido": [
+                      {
+                        "CodigoPartido": "521",
+                        "Sigla": "REPUBLICANOS",
+                        "Nome": "Republicanos",
+                        "DataFiliacao": "2025-11-12"
+                      },
+                      {
+                        "CodigoPartido": "582",
+                        "Sigla": "UNIÃO",
+                        "Nome": "União Brasil",
+                        "DataFiliacao": "2022-02-24",
+                        "DataDesfiliacao": "2025-11-10"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

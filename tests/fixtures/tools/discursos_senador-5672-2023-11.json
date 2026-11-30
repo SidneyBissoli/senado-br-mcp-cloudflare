@@ -1,0 +1,89 @@
+{
+  "caso": "discursos_senador-5672-2023-11",
+  "tool": "senado_discursos_senador",
+  "args": {
+    "codigoSenador": 5672,
+    "dataInicio": "20231101",
+    "dataFim": "20231130"
+  },
+  "gravadoEm": "2026-11-30T14:05:28.545Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/senador/5672/discursos.json?dataFim=20231130&dataInicio=20231101",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "DiscursosParlamentar": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/DiscursosParlamentarv5.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 10:58:58",
+            "VersaoServico": "5",
+            "DataVersaoServico": "2021-06-29",
+            "DescricaoDataSet": "Discursos do Parlamentar. Se não informar o período, serão retornados os discursos dos últimos 30 dias."
+          },
+          "Parlamentar": {
+            "IdentificacaoParlamentar": {
+              "CodigoParlamentar": "5672",
+              "CodigoPublicoNaLegAtual": "800",
+              "NomeParlamentar": "Alan Rick",
+              "NomeCompletoParlamentar": "Alan Rick Miranda",
+              "SexoParlamentar": "Masculino",
+              "FormaTratamento": "Senador ",
+              "UrlFotoParlamentar": "http://www.senado.leg.br/senadores/img/fotos-oficiais/senador5672.jpg",
+              "UrlPaginaParlamentar": "http://www25.senado.leg.br/web/senadores/senador/-/perfil/5672",
+              "EmailParlamentar": "sen.alanrick@senado.leg.br",
+              "SiglaPartidoParlamentar": "REPUBLICANOS",
+              "UfParlamentar": "AC"
+            },
+            "Pronunciamentos": {
+              "Pronunciamento": [
+                {
+                  "CodigoPronunciamento": "501958",
+                  "TipoUsoPalavra": {
+                    "Codigo": "4823",
+                    "Sigla": "POR",
+                    "Descricao": "Pela ordem",
+                    "IndicadorAtivo": "Sim"
+                  },
+                  "DataPronunciamento": "2023-11-07",
+                  "SiglaPartidoParlamentarNaData": "UNIÃO",
+                  "UfParlamentarNaData": "AC",
+                  "SiglaCasaPronunciamento": "SF",
+                  "NomeCasaPronunciamento": "Senado Federal",
+                  "TextoResumo": "Registro da presença em Plenário do Sr. Michel Casagrande, Suplente de Senador, do Deputado Federal Coronel Ulysses e de outras autoridades da Polícia Militar do Estado do Acre. Cumprimentos ao Corpo de Bombeiros Militares do Acre.",
+                  "Indexacao": "REGISTRO, PRESENÇA, PLENARIO, SENADO, MICHEL CASAGRANDE, SUPLENTE, SENADOR, CORONEL ULYSSES, DEPUTADO FEDERAL, POLICIAL MILITAR, ESTADO DO ACRE (AC).",
+                  "UrlTexto": "https://www25.senado.leg.br/web/atividade/pronunciamentos/-/p/texto/501958",
+                  "UrlTextoBinario": "https://legis.senado.gov.br/disse/dadosabertos/arquivoTextoPronunciamento/501958",
+                  "SessaoPlenaria": {
+                    "CodigoSessao": "368149",
+                    "SiglaCasaSessao": "SF",
+                    "NomeCasaSessao": "Senado Federal",
+                    "CodigoSessaoLegislativa": "868",
+                    "SiglaTipoSessao": "DOR",
+                    "NumeroSessao": "168",
+                    "DataSessao": "2023-11-07",
+                    "HoraInicioSessao": "14:00:00"
+                  },
+                  "Publicacoes": {
+                    "Publicacao": [
+                      {
+                        "DescricaoVeiculoPublicacao": "DSF",
+                        "DataPublicacao": "2023-11-08",
+                        "NumeroPagInicioPublicacao": "48",
+                        "NumeroPagFimPublicacao": "48",
+                        "IndicadorRepublicacao": "Não",
+                        "UrlDiario": "http://legis.senado.leg.br/diarios/BuscaDiario?tipDiario=1&datDiario=08/11/2023&paginaDireta=48"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "UrlGlossario": "http://legis.senado.leg.br/dadosabertos/senador/"
+          }
+        }
+      }
+    }
+  ]
+}

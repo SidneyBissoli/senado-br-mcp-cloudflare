@@ -50,9 +50,9 @@ describe("catalog extractor", () => {
 });
 
 describe("fixtures", () => {
-  it("are valid against the live catalog (count 30–50, unique ids/queries, existing tools, >= 12 areas)", () => {
+  it("are valid against the live catalog (count 30–80, unique ids/queries, existing tools, >= 12 areas)", () => {
     expect(
-      validateFixtures(FIXTURES, CATALOG, { minFixtures: 30, maxFixtures: 50, minAreas: 12 }),
+      validateFixtures(FIXTURES, CATALOG, { minFixtures: 30, maxFixtures: 80, minAreas: 12 }),
     ).toEqual([]);
   });
 });

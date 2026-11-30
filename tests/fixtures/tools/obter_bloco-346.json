@@ -1,0 +1,155 @@
+{
+  "caso": "obter_bloco-346",
+  "tool": "senado_obter_bloco",
+  "args": {
+    "codigo": 346
+  },
+  "gravadoEm": "2026-11-30T14:05:29.129Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/composicao/bloco/346.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "blocos": {
+          "bloco": {
+            "id": "346",
+            "idBloco": "346",
+            "siglaCasa": "SF",
+            "nomeBloco": "Bloco Parlamentar Aliança",
+            "nomeApelidoBloco": "BLALIANÇA",
+            "dataCriacao": "20/03/2023",
+            "composicaoBloco": {
+              "composicao_bloco": [
+                {
+                  "id": "812",
+                  "idBloco": "346",
+                  "idPartido": "418",
+                  "partido": {
+                    "idPartido": "418",
+                    "siglaPartido": "PP",
+                    "nomePartido": "Progressistas",
+                    "dataCriacao": "26/02/2003",
+                    "indicadorPartidoMate": "S"
+                  },
+                  "dataAdesao": "20/03/2023",
+                  "idComposicaoBloco": "812",
+                  "sequenciaOrdemDia": "1"
+                },
+                {
+                  "id": "813",
+                  "idBloco": "346",
+                  "idPartido": "521",
+                  "partido": {
+                    "idPartido": "521",
+                    "siglaPartido": "REPUBLICANOS",
+                    "nomePartido": "Republicanos",
+                    "dataCriacao": "04/04/2006",
+                    "indicadorPartidoMate": "S",
+                    "observacao": "Nova denominação do Partido Municipalista Renovador (PMR), a patir de 04.04.2006."
+                  },
+                  "dataAdesao": "20/03/2023",
+                  "idComposicaoBloco": "813",
+                  "sequenciaOrdemDia": "2"
+                }
+              ]
+            },
+            "unidadesLiderancaBloco": {
+              "unidadeLideranca": {
+                "id": "884",
+                "idUnidadeLideranca": "884",
+                "idBloco": "346",
+                "sequenciaOrdem": "99",
+                "liderancas": {
+                  "lideranca": [
+                    {
+                      "id": "15336",
+                      "idLideranca": "15336",
+                      "idUnidadePartidaria": "884",
+                      "siglaCasa": "SF",
+                      "tipoUnidLideranca": "B",
+                      "codigoUnidLideranca": "346",
+                      "tipoLideranca": "L",
+                      "idParlamentar": "739",
+                      "parlamentar": {
+                        "idParlamentar": "739",
+                        "idDeputado": "3042",
+                        "nomeCompleto": "Ciro Nogueira Lima Filho",
+                        "nomeParlamentar": "Ciro Nogueira",
+                        "sexoParlamentar": "M",
+                        "dataNascimento": "1968-11-21",
+                        "nomeCidadeNatural": "Teresina",
+                        "siglaUfNatural": "PI"
+                      },
+                      "dataDesignacao": "20/03/2023",
+                      "dataTermino": "05/03/2024"
+                    },
+                    {
+                      "id": "16548",
+                      "idLideranca": "16548",
+                      "idUnidadePartidaria": "884",
+                      "siglaCasa": "SF",
+                      "tipoUnidLideranca": "B",
+                      "codigoUnidLideranca": "346",
+                      "tipoLideranca": "L",
+                      "idParlamentar": "4811",
+                      "parlamentar": {
+                        "idParlamentar": "4811",
+                        "idDeputado": "151208",
+                        "nomeCompleto": "Laércio José de Oliveira",
+                        "nomeParlamentar": "Laércio Oliveira",
+                        "sexoParlamentar": "M",
+                        "dataNascimento": "1959-04-15"
+                      },
+                      "dataDesignacao": "06/03/2024",
+                      "dataTermino": "16/02/2025"
+                    },
+                    {
+                      "id": "16549",
+                      "idLideranca": "16549",
+                      "idUnidadePartidaria": "884",
+                      "siglaCasa": "SF",
+                      "tipoUnidLideranca": "B",
+                      "codigoUnidLideranca": "346",
+                      "tipoLideranca": "V",
+                      "numeroOrdemViceLider": "1",
+                      "idParlamentar": "6335",
+                      "parlamentar": {
+                        "idParlamentar": "6335",
+                        "nomeCompleto": "Damares Regina Alves",
+                        "nomeParlamentar": "Damares Alves",
+                        "sexoParlamentar": "F"
+                      },
+                      "dataDesignacao": "06/03/2024",
+                      "dataTermino": "16/02/2025"
+                    },
+                    {
+                      "id": "17546",
+                      "idLideranca": "17546",
+                      "idUnidadePartidaria": "884",
+                      "siglaCasa": "SF",
+                      "tipoUnidLideranca": "B",
+                      "codigoUnidLideranca": "346",
+                      "tipoLideranca": "L",
+                      "idParlamentar": "5793",
+                      "parlamentar": {
+                        "idParlamentar": "5793",
+                        "idDeputado": "178959",
+                        "nomeCompleto": "Hiran Manuel Gonçalves da Silva",
+                        "nomeParlamentar": "Dr. Hiran",
+                        "sexoParlamentar": "M",
+                        "dataNascimento": "1957-06-19"
+                      },
+                      "dataDesignacao": "17/02/2025"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

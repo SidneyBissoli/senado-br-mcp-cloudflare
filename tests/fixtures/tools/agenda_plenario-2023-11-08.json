@@ -1,0 +1,263 @@
+{
+  "caso": "agenda_plenario-2023-11-08",
+  "tool": "senado_agenda_plenario",
+  "args": {
+    "data": "20231108"
+  },
+  "gravadoEm": "2026-11-30T14:05:27.815Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/plenario/agenda/dia/20231108.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "AgendaPlenario": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/AgendaPlenariov2.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 10:58:56",
+            "VersaoServico": "2",
+            "DataVersaoServico": "2019-10-15",
+            "DescricaoDataSet": "Retorna a Agenda do dia nos Plenários do Senado e Congresso."
+          },
+          "Sessoes": {
+            "Sessao": [
+              {
+                "DiaUtil": "08",
+                "Data": "2023-11-08",
+                "DiaSemana": "quarta-feira",
+                "Mes": "Novembro",
+                "Horario": "14 horas ",
+                "Hora": "14:00",
+                "NumeroSessao": "169ª SESSÃO ",
+                "TipoSessao": "SESSÃO DELIBERATIVA ORDINÁRIA ",
+                "LocalSessao": "Plenário do Senado Federal",
+                "CodigoSessao": "368878",
+                "Casa": "SF",
+                "SessaoLegislativa": "1",
+                "Legislatura": "57",
+                "CodigoSituacaoSessao": "40",
+                "SituacaoSessao": "Encerrada",
+                "Realizada": {
+                  "Status": "Sim"
+                },
+                "PautaConfirmada": "Sim",
+                "TipoPresenca": "P",
+                "DescricaoTipoPresenca": "Presencial",
+                "Oradores": {
+                  "TipoOrador": [
+                    {
+                      "DescricaoTipoOrador": "Oradores Inscritos",
+                      "CodigoTipoOrador": "13",
+                      "OradorSessao": {
+                        "Orador": [
+                          {
+                            "Ordem": "1",
+                            "Parlamentar": "Senador Jorge Kajuru",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "2",
+                            "Parlamentar": "Senador Marcos do Val",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "3",
+                            "Parlamentar": "Senador Laércio Oliveira",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "4",
+                            "Parlamentar": "Senador Plínio Valério",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "5",
+                            "Parlamentar": "Senador Wilder Morais",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "6",
+                            "Parlamentar": "Senadora Zenaide Maia",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "7",
+                            "Parlamentar": "Senador Marcio Bittar",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "8",
+                            "Parlamentar": "Senador Luis Carlos Heinze",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "9",
+                            "Parlamentar": "Senador Esperidião Amin",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "10",
+                            "Parlamentar": "Senador Zequinha Marinho",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "11",
+                            "Parlamentar": "Senador Rogerio Marinho",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "12",
+                            "Parlamentar": "Senadora Teresa Leitão",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "13",
+                            "Parlamentar": "Senador Humberto Costa",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "14",
+                            "Parlamentar": "Senador Confúcio Moura",
+                            "IndicadorCancelado": "S"
+                          },
+                          {
+                            "Ordem": "15",
+                            "Parlamentar": "Senador Chico Rodrigues",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "16",
+                            "Parlamentar": "Senador Hamilton Mourão",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "17",
+                            "Parlamentar": "Senador Jaime Bagattoli",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "18",
+                            "Parlamentar": "Senador Marcelo Castro",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "19",
+                            "Parlamentar": "Senador Alan Rick",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "20",
+                            "Parlamentar": "Senador Jorge Seif",
+                            "IndicadorCancelado": "N"
+                          },
+                          {
+                            "Ordem": "21",
+                            "Parlamentar": "Senador Flávio Bolsonaro",
+                            "IndicadorCancelado": "N"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "DescricaoTipoOrador": "(Art. 17, § 1º)",
+                      "CodigoTipoOrador": "17",
+                      "OradorSessao": {
+                        "Orador": [
+                          {
+                            "Ordem": "1",
+                            "Parlamentar": "Senador Paulo Paim",
+                            "IndicadorCancelado": "N",
+                            "TextoInformacao": "Redistribuído"
+                          },
+                          {
+                            "Ordem": "3",
+                            "Parlamentar": "Senador Izalci Lucas",
+                            "IndicadorCancelado": "N",
+                            "TextoInformacao": "Redistribuído"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "DescricaoTipoOrador": "Outras modalidades",
+                      "CodigoTipoOrador": "34",
+                      "OradorSessao": {
+                        "Orador": [
+                          {
+                            "Ordem": "1",
+                            "Parlamentar": "Senadora Mara Gabrilli",
+                            "IndicadorCancelado": "N"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "Materias": {
+                  "Materia": [
+                    {
+                      "CodigoMateria": "158930",
+                      "Identificacao": "PROPOSTA DE EMENDA À CONSTITUIÇÃO Nº 45, DE 2019\n\n",
+                      "SiglaMateria": "PEC",
+                      "NumeroMateria": "00045",
+                      "AnoMateria": "2019",
+                      "DescricaoObjetivoProcesso": "Revisora",
+                      "DescricaoIdentificacaoMateria": "PEC 45/2019",
+                      "SiglaCasaIniciadora": "CD",
+                      "Ementa": "Altera o Sistema Tributário Nacional.",
+                      "Parecer": "Pareceres do Relator: Senador Eduardo Braga:\n- nº 88, de 2023, da Comissão de Constituição, Justiça e Cidadania, favorável à Proposta de Emenda à Constituição nº 45, de 2019, e a diversas emendas apresentadas na Comissão, na forma da Emenda nº 803 (Substitutivo), que apresenta, e pela prejudicialidade das demais propostas e emendas; e\n- nº 173, de 2023, de Plenário, favorável à Emenda nº 803 (Substitutivo) da CCJ, e pela aprovação integral das emendas nºs 807, 824, 825 e 826; pela aprovação das emendas nºs 812 e 815, nos termos de subemendas do Relator, e pela rejeição de todas as demais emendas de Plenário.\n\n",
+                      "Apreciacao": "Primeira sessão de discussão, em primeiro turno",
+                      "ApreciacaoPapeleta": "Primeira sessão de discussão, em primeiro turno, da Proposta de Emenda à Constituição nº 45, de 2019, do Deputado Baleia Rossi e outros Deputados, que",
+                      "EmentaPapeleta": "altera o Sistema Tributário Nacional.",
+                      "NomeAutor": "Baleia Rossi",
+                      "TipoPauta": "O",
+                      "DescricaoTipoPauta": "Pauta",
+                      "SequenciaOrdem": "1"
+                    },
+                    {
+                      "CodigoMateria": "157079",
+                      "Identificacao": "PROJETO DE LEI Nº 1.269, DE 2022\n\n",
+                      "SiglaMateria": "PL",
+                      "NumeroMateria": "01269",
+                      "AnoMateria": "2022",
+                      "DescricaoObjetivoProcesso": "Revisora",
+                      "DescricaoIdentificacaoMateria": "PL 1269/2022",
+                      "SiglaCasaIniciadora": "CD",
+                      "Ementa": "Acrescenta o art. 16-A à Lei nº 8.429, de 1992, que dispõe sobre as sanções aplicáveis em virtude da prática de atos de improbidade administrativa, de que trata o § 4º do art. 37 da Constituição Federal, para disciplinar os efeitos jurídicos decorrentes das declarações de indisponibilidade de bens.",
+                      "Parecer": "Parecer nº 77, de 2023, da Comissão de Constituição, Justiça e Cidadania, Relator: Senador Ciro Nogueira, favorável ao projeto, nos termos da Emenda nº 1 (Substitutivo).",
+                      "Apreciacao": "Discussão, em turno único",
+                      "ApreciacaoPapeleta": "Discussão, em turno único, do Projeto de Lei nº 1.269, de 2022, do Deputado Paulo Abi-Ackel, que",
+                      "EmentaPapeleta": "acrescenta o art. 16-A à Lei nº 8.429, de 1992, que dispõe sobre as sanções aplicáveis em virtude da prática de atos de improbidade administrativa, de que trata o § 4º do art. 37 da Constituição Federal, para disciplinar os efeitos jurídicos decorrentes das declarações de indisponibilidade de bens.",
+                      "NomeAutor": "Paulo Abi-Ackel",
+                      "TipoPauta": "R",
+                      "SequenciaOrdem": "2"
+                    },
+                    {
+                      "CodigoMateria": "132044",
+                      "Identificacao": "PROJETO DE LEI DO SENADO Nº 511, DE 2017\n\n",
+                      "SiglaMateria": "PLS",
+                      "NumeroMateria": "00511",
+                      "AnoMateria": "2017",
+                      "DescricaoObjetivoProcesso": "Iniciadora",
+                      "DescricaoIdentificacaoMateria": "PLS 511/2017",
+                      "SiglaCasaIniciadora": "SF",
+                      "Ementa": "Acrescenta o art. 14-A à Lei nº 4.119, de 27 de agosto de 1962, para dispor sobre duração da jornada normal semanal de trabalho do Psicólogo.",
+                      "Parecer": "Pareceres favoráveis:\n- nº 35, de 2018, da Comissão de Assuntos Sociais, Relatora: Senadora Ângela Portela; e\n- nº 110, de 2023, da Comissão de Assuntos Econômicos, Relator: Senador Rogério Carvalho.",
+                      "Apreciacao": "Discussão, em turno único",
+                      "ApreciacaoPapeleta": "Discussão, em turno único, do Projeto de Lei do Senado nº 511, de 2017, da Comissão de Direitos Humanos e Legislação Participativa, que",
+                      "EmentaPapeleta": "acrescenta o art. 14-A à Lei nº 4.119, de 27 de agosto de 1962, para dispor sobre duração da jornada normal semanal de trabalho do Psicólogo.",
+                      "NomeAutor": "Comissão de Direitos Humanos e Legislação Participativa",
+                      "TipoPauta": "R",
+                      "SequenciaOrdem": "3"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

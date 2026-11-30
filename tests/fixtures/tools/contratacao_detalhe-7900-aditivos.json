@@ -1,0 +1,69 @@
+{
+  "caso": "contratacao_detalhe-7900-aditivos",
+  "tool": "senado_contratacao_detalhe",
+  "args": {
+    "id": 7900,
+    "tipo": "contratos",
+    "secao": "aditivos",
+    "limite": 2
+  },
+  "gravadoEm": "2026-11-30T14:05:39.492Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://adm.senado.gov.br/adm-dadosabertos/api/v1/contratacoes/contratos/7900/aditivos",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "json": [
+        {
+          "id": 2342,
+          "numero": 1,
+          "valor": "34.170.283,58",
+          "data_assinatura": "2025-09-23",
+          "data_publicacao": "2025-09-24",
+          "data_atualizacao": "2025-09-25"
+        },
+        {
+          "id": 2359,
+          "numero": 2,
+          "valor": "2.451.625,10",
+          "data_assinatura": "2025-10-02",
+          "data_publicacao": "2025-10-03",
+          "data_atualizacao": "2025-10-03"
+        },
+        {
+          "id": 2541,
+          "numero": 3,
+          "valor": null,
+          "data_assinatura": "2026-02-23",
+          "data_publicacao": "2026-02-25",
+          "data_atualizacao": "2026-02-25"
+        },
+        {
+          "id": 2663,
+          "numero": 4,
+          "valor": "2.329.813,15",
+          "data_assinatura": "2026-05-22",
+          "data_publicacao": "2026-05-28",
+          "data_atualizacao": "2026-06-03"
+        },
+        {
+          "id": 2799,
+          "numero": 5,
+          "valor": "37.925.452,89",
+          "data_assinatura": "2026-09-11",
+          "data_publicacao": "2026-09-16",
+          "data_atualizacao": "2026-09-16"
+        },
+        {
+          "id": 2872,
+          "numero": 6,
+          "valor": null,
+          "data_assinatura": "2026-10-27",
+          "data_publicacao": "2026-10-28",
+          "data_atualizacao": "2026-10-28"
+        }
+      ]
+    }
+  ]
+}

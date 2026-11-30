@@ -1,0 +1,45 @@
+{
+  "caso": "buscar_legislacao-lei-14133-2021",
+  "tool": "senado_buscar_legislacao",
+  "args": {
+    "tipo": "LEI",
+    "numero": 14133,
+    "ano": 2021
+  },
+  "gravadoEm": "2026-11-30T14:05:30.090Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/legislacao/lista.json?ano=2021&numero=14133&tipo=LEI",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "ListaDocumento": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/ListaDocumentov3.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 10:59:16",
+            "VersaoServico": "3",
+            "DataVersaoServico": "2017-02-01",
+            "DescricaoDataSet": "Obtém a lista de Legislação Federal com base nos parâmetros informados."
+          },
+          "documentos": {
+            "documento": [
+              {
+                "id": "33382036",
+                "tipo": "LEI-n",
+                "descricao": "Lei Numerada",
+                "numero": "14133",
+                "norma": "LEI-14133-2021-04-01",
+                "normaNome": "Lei nº 14.133 de 01/04/2021",
+                "ementa": "Lei de Licitações e Contratos Administrativos.",
+                "dataassinatura": "01/04/2021",
+                "anoassinatura": "2021",
+                "apelido": "LEI-14133-2021-04-01 , Lei de Licitações e Contratos (2021)"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
