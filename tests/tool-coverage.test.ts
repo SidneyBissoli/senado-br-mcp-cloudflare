@@ -11,7 +11,8 @@
  *  2. uma gravação para CADA caso, com os mesmos args
  *     (`tests/fixtures/tools/<id>.json[.gz]`, por `npm run fixtures:record`);
  *  3. uma consulta de escolha de tool (`evals/fixtures/queries.ts`, 4a);
- *  4. uma pergunta de avaliação de resposta (`evals/answers.ts`, 4b).
+ *  4. uma pergunta de avaliação de resposta (`evals/answers.ts`, 4b);
+ *  5. um caso AMPLO (pior caso plausível) no portão de tamanho (`tests/support/casos-amplos.ts`).
  *
  * O caminho inverso também é guardado: caso, gravação ou pergunta que cita
  * tool que não existe mais é erro, para as tabelas não apodrecerem caladas.
@@ -25,6 +26,7 @@ import { FIXTURES } from "../evals/fixtures/queries.js";
 import { fecharCliente, nomesDasTools } from "./support/chamar-tool.js";
 import { lerGravacao } from "./support/gravacao.js";
 import { TOOL_CASES } from "./support/tool-cases.js";
+import { CASOS_AMPLOS } from "./support/casos-amplos.js";
 
 const DIR = join(process.cwd(), "tests", "fixtures", "tools");
 
@@ -82,6 +84,11 @@ describe("Camada 1 — toda tool é coberta por todas as camadas", () => {
       if (bases.filter((x) => x === b).length > 1) problemas.push(`${b}: gravado em .json E .json.gz — apagar o velho`);
     }
     expect(problemas).toEqual([]);
+  });
+
+  it("portão de tamanho: toda tool tem um caso amplo (pior caso plausível), e nenhum cita tool inexistente", () => {
+    expect(faltando(CASOS_AMPLOS.map((c) => c.tool)), "tools sem caso em tests/support/casos-amplos.ts").toEqual([]);
+    expect(inexistentes(CASOS_AMPLOS.map((c) => c.tool))).toEqual([]);
   });
 
   it("camada 4a: toda tool é a escolha esperada de alguma consulta", () => {

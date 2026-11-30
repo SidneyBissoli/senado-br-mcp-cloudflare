@@ -473,10 +473,10 @@ export const TOOL_CASES: ToolCase[] = [
     tool: "senado_discursos_plenario",
     args: { dataInicio: "20231108", dataFim: "20231108" },
     fontes: ["legis"],
-    protege: "o dia da votação teve 118 pronunciamentos; a página corta em 50 com aviso e cita a PEC 45",
+    protege: "o dia da votação teve 118 pronunciamentos; a página corta em 20 com aviso e cita a PEC 45",
     check: (s) => {
       assert.equal(s.total, 118);
-      assert.equal(s.count, 50);
+      assert.equal(s.count, 20);
       contem(s.aviso, "pagina=2", "aviso");
       todos(s.discursos, (d: Json) => d.data === "2023-11-08", "discursos");
       algum(s.discursos, (d: Json) => typeof d.resumo === "string" && d.resumo.includes("45, de 2019"), "discursos");

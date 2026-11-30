@@ -6,6 +6,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -42,9 +43,19 @@ export function buildDiscursosSenadorResult(
   discursos: any[],
   temPeriodo: boolean,
   falhas: ReadonlyArray<{ fatia: Fatia }> = [],
+  pag: { limite: number; pagina: number } = { limite: 50, pagina: 1 },
 ): Record<string, unknown> {
-  const payload: Record<string, unknown> = { codigoSenador, tipo, count: discursos.length, discursos };
-  if (tipo === "discursos" && !temPeriodo) payload.aviso = DISCURSOS_SEM_PERIODO_AVISO;
+  // Paginado desde a varredura de lacunas de 30/11/2026: os apartes de uma carreira longa (Renan
+  // Calheiros, código 70) chegavam a 80 mil caracteres, no limite do que o cliente recebe.
+  const { itens, aviso: avisoPagina, ...pagina } = paginar(discursos, pag.limite, pag.pagina, tipo === "apartes" ? "apartes" : "discursos");
+  const avisos = [tipo === "discursos" && !temPeriodo ? DISCURSOS_SEM_PERIODO_AVISO : null, avisoPagina ?? null].filter(Boolean);
+  const payload: Record<string, unknown> = {
+    codigoSenador,
+    tipo,
+    ...pagina,
+    ...(avisos.length > 0 ? { aviso: avisos.join(" ") } : {}),
+    discursos: itens,
+  };
   return { ...payload, ...camposDePeriodosNaoLidos(falhas) };
 }
 
@@ -138,13 +149,15 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I1. senado_discursos_senador (tipo: discursos | apartes)
   server.tool(
     "senado_discursos_senador",
-    "Lista pronunciamentos de um senador, filtráveis por período e casa. `tipo` (padrão `discursos`) alterna entre `discursos` (falas próprias) e `apartes` (intervenções em falas de outros) — muda a fonte upstream e o conteúdo, mantendo a mesma estrutura. Retorna `{ codigoSenador, tipo, count, discursos, periodosNaoLidos?, aviso? }` sem paginação (`count` 0 e lista vazia quando não há pronunciamentos no período), cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url` e `nomeParlamentar` — sem o texto integral. ATENÇÃO: para `tipo=discursos`, omitir `dataInicio`/`dataFim` faz a fonte retornar SOMENTE os últimos 30 dias (frequentemente vazio) — para o histórico, informe o período explícito (ex.: desde o início do mandato; períodos de mais de 1 ano são lidos ano a ano por dentro, e um ano que a fonte não entregar aparece em `periodosNaoLidos`); `apartes` traz o histórico completo sem período e, com período, só os apartes dentro dele. Obtenha o `codigoSenador` via `senado_listar_senadores` e o texto completo em `senado_discurso_texto` (campo `codigo`). Para discursos de todos os senadores num período use `senado_discursos_plenario`, não esta.",
+    "Lista pronunciamentos de um senador, filtráveis por período e casa. `tipo` (padrão `discursos`) alterna entre `discursos` (falas próprias) e `apartes` (intervenções em falas de outros) — muda a fonte upstream e o conteúdo, mantendo a mesma estrutura. Retorna `{ codigoSenador, tipo, total, count, pagina, aviso?, discursos, periodosNaoLidos? }` — `total` é o nº de itens do período, `count` o da página (`limite` padrão 50, `pagina`); `total` 0 e lista vazia quando não há pronunciamentos no período, cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url` e `nomeParlamentar` — sem o texto integral. ATENÇÃO: para `tipo=discursos`, omitir `dataInicio`/`dataFim` faz a fonte retornar SOMENTE os últimos 30 dias (frequentemente vazio) — para o histórico, informe o período explícito (ex.: desde o início do mandato; períodos de mais de 1 ano são lidos ano a ano por dentro, e um ano que a fonte não entregar aparece em `periodosNaoLidos`); `apartes` traz o histórico completo sem período e, com período, só os apartes dentro dele. Obtenha o `codigoSenador` via `senado_listar_senadores` e o texto completo em `senado_discurso_texto` (campo `codigo`). Para discursos de todos os senadores num período use `senado_discursos_plenario`, não esta.",
     {
       codigoSenador: z.number().int().positive().describe("Código único do senador"),
       tipo: z.enum(["discursos", "apartes"]).optional().default("discursos").describe("discursos = pronunciamentos próprios (padrão); apartes = intervenções em discursos de outros — altera a fonte e o conteúdo retornado"),
       casa: z.string().optional().describe("Restringe à casa: SF (Senado Federal) ou CN (Congresso Nacional); vazio traz ambas"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Início do período (YYYYMMDD); use junto com dataFim. Para tipo=discursos, sem período a fonte retorna só os últimos 30 dias"),
       dataFim: z.string().regex(/^\d{8}$/).optional().describe("Fim do período (YYYYMMDD); para tipo=discursos, omitir o período limita a resposta aos últimos 30 dias"),
+      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de itens por página (padrão 50, máx. 200)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
@@ -196,6 +209,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
             params.codigoSenador, tipo, discursos,
             Boolean(params.dataInicio || params.dataFim),
             falhas,
+            { limite: params.limite ?? 50, pagina: params.pagina ?? 1 },
           ),
           prov,
         );
@@ -208,11 +222,11 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I2. senado_discursos_plenario
   server.tool(
     "senado_discursos_plenario",
-    "Lista os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, total, count, pagina, aviso?, discursos }`: `total` é quantos pronunciamentos o período teve (a contagem que responde \"quantos discursos houve\"), `count` quantos vieram nesta página; pagine com `limite` (padrão 50, máx. 200) e `pagina` — um único dia de plenário cheio passa de 100 pronunciamentos. Cada item traz `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
+    "Lista os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, total, count, pagina, aviso?, discursos }`: `total` é quantos pronunciamentos o período teve (a contagem que responde \"quantos discursos houve\"), `count` quantos vieram nesta página; pagine com `limite` (padrão 20, máx. 35) e `pagina` — um único dia de plenário cheio passa de 100 pronunciamentos. Cada item traz `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
     {
       dataInicio: z.string().regex(/^\d{8}$/).describe("Data início (YYYYMMDD)"),
       dataFim: z.string().regex(/^\d{8}$/).describe("Data fim (YYYYMMDD)"),
-      limite: z.number().int().min(1).max(200).optional().default(50).describe("Máximo de discursos por página (padrão 50, máx. 200)"),
+      limite: z.number().int().min(1).max(35).optional().default(20).describe("Máximo de discursos por página (padrão 20, máx. 35 — cada um traz resumo e indexação, ~2 mil caracteres)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de discursos (padrão 1)"),
     },
     async (params) => {
@@ -233,7 +247,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
         );
         if (lidas.length === 0 && falhas.length > 0) throw falhas[0].erro;
         const todos = lidas.flatMap(({ valor }) => discursosDoPlenario(valor.value));
-        const { discursos, ...pagina } = paginarDiscursos(todos, params.limite ?? 50, params.pagina ?? 1);
+        const { discursos, ...pagina } = paginarDiscursos(todos, params.limite ?? 20, params.pagina ?? 1);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, caminho(fatias[0]), {
           ...(fatias.length > 1 ? { dataset_id: `discursos do plenário lidos mês a mês (${fatias.length} meses)` } : {}),
           reference_period: carimboDaJanela(params.dataInicio, params.dataFim),
