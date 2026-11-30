@@ -36,7 +36,7 @@ import { materiasOficiaisDaC3, type MateriaOficial } from "../scraper/vinculos-c
 import { tagUntrustedFields, tagUntrustedList, neutralizeUntrustedText, sanitizeScrapedText } from "../utils/untrusted.js";
 import { CACHE_ON_DEMAND } from "../types.js";
 import type { Env } from "../types.js";
-import { readCurrentStatus, resolveList, writeDetalheThrough } from "../scraper/store.js";
+import { readCurrentStatus, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../scraper/store.js";
 import { apoiosPublicados, detalheParaCorpus, statusDaLinhaDoTempo, type IdeiaDetalhe } from "../scraper/ideia-detalhe.js";
 import {
   acervoDaC3,
@@ -950,7 +950,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const referencePeriod = (items[0] as ConsultaVotoResumo | undefined)?.referencePeriod ?? null;
         const consultasTagged = tagUntrustedList("consultas_votos", out as unknown as Record<string, unknown>[]);
         const payload: Record<string, unknown> = { count: out.length, referencePeriod, consultas: consultasTagged, meta };
-        if (out.length === 0 && (meta.fonte === "ao-vivo" || (meta as { motivo?: string }).motivo === "d1-vazio" || (meta as { motivo?: string }).motivo === "d1-indisponivel")) {
+        const motivoVotos = (meta as { motivo?: string }).motivo;
+        if (out.length === 0 && motivoVotos === "d1-indisponivel") {
+          // Canal stdio: o acervo de votos por UF só existe no D1 (vem de um CSV de ~33 MB que o
+          // job semanal ingere); dizer "primeira carga pendente" aqui era falso — não há carga.
+          payload.aviso =
+            "Este canal (pacote npm / stdio) não tem o acervo histórico de votos por UF: a lista vazia NÃO " +
+            `significa que não houve votos. O acervo é servido pelo servidor hospedado (${SERVIDOR_HOSPEDADO_MCP}).`;
+        } else if (out.length === 0 && (meta.fonte === "ao-vivo" || motivoVotos === "d1-vazio")) {
           payload.aviso = "Acervo de votos ainda não ingerido (primeira carga semanal pendente) ou filtro sem correspondência.";
         }
         return resultWithProvenance(

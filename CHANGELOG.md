@@ -6,6 +6,21 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.28.1] - 2026-11-30
+
+### Fixed
+
+- **A amostra ao vivo do e-Cidadania não passa mais por conjunto completo.** Sem o acervo do projeto
+  (canal stdio / pacote npm, que não tem D1; ou acervo vazio/desatualizado no Worker), as listas e
+  análises do e-Cidadania caem na leitura ao vivo do portal, que só traz os ~5 itens em destaque — e até
+  aqui vinham com `possivelDesatualizacao: false` e nada mais: "consultas abertas" eram 5 de ~7,7 mil,
+  encerradas/convertidas saíam vazias e consenso/polarização/rankings corriam sobre essa amostra, tudo
+  com cara de resposta completa. Agora o `meta` dessas respostas traz `amostraParcial: true` e um `aviso`
+  que diz o que fica de fora (e, no canal stdio, que o servidor hospedado lê o conjunto completo).
+  `senado_ecidadania_consultas_votos` no canal stdio deixa de dizer "primeira carga pendente" (não há
+  carga nesse canal) e passa a dizer que a lista vazia não significa ausência de votos. Achado da
+  camada 2 do plano de quatro camadas de teste.
+
 ## [3.28.0] - 2026-11-30
 
 ### Changed

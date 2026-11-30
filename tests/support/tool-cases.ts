@@ -69,6 +69,15 @@ const contem = (texto: unknown, trecho: string, oque: string): void => {
   assert.ok((texto as string).includes(trecho), `${oque}: não contém "${trecho}"`);
 };
 
+/**
+ * No canal stdio (sem D1) a lista do e-Cidadania é só a amostra ao vivo do portal: tem de dizer
+ * que é parcial (achado de 30/11/2026 — até a 3.28.0 vinha com cara de conjunto completo).
+ */
+const amostraParcialDeclarada = (meta: Json): void => {
+  assert.equal(meta?.amostraParcial, true, "meta.amostraParcial ausente");
+  contem(meta?.aviso, "Lista PARCIAL", "meta.aviso");
+};
+
 export const TOOL_CASES: ToolCase[] = [
   // ── Referência ───────────────────────────────────────────────────────────
   {
@@ -782,6 +791,7 @@ export const TOOL_CASES: ToolCase[] = [
     protege: "consultas abertas trazem votos coerentes (sim + não = total)",
     check: (s) => {
       todos(s.consultas, (c: Json) => c.status === "aberta" && c.votosSim + c.votosNao === c.totalVotos, "consultas");
+      amostraParcialDeclarada(s.meta);
     },
   },
   {
@@ -807,6 +817,7 @@ export const TOOL_CASES: ToolCase[] = [
         assert.ok(c.totalVotos >= 1000, `${c.id}: ${c.totalVotos} votos`);
         assert.ok(Math.max(c.percentualSim, c.percentualNao) >= 85, `${c.id}: ${c.percentualSim}/${c.percentualNao}`);
       }
+      amostraParcialDeclarada(s.meta);
     },
   },
   {
@@ -818,6 +829,7 @@ export const TOOL_CASES: ToolCase[] = [
     check: (s) => {
       todos(s.ideias, (i: Json) => i.status === "aberta" && typeof i.apoios === "number", "ideias");
       contem(s.avisoDatas, "estimativa", "avisoDatas");
+      amostraParcialDeclarada(s.meta);
     },
   },
   {
@@ -840,6 +852,7 @@ export const TOOL_CASES: ToolCase[] = [
     protege: "eventos agendados trazem o link do portal",
     check: (s) => {
       todos(s.eventos, (e: Json) => e.status === "agendado" && String(e.url).startsWith("https://www12.senado.leg.br/ecidadania/"), "eventos");
+      amostraParcialDeclarada(s.meta);
     },
   },
   {
@@ -863,6 +876,7 @@ export const TOOL_CASES: ToolCase[] = [
     check: (s) => {
       const min = s.criteriosAplicados.minimoParticipacao;
       todos(s.sugestoes, (x: Json) => x.metricas.participacao >= min && String(x.url).startsWith("https://www12.senado.leg.br/"), "sugestoes");
+      amostraParcialDeclarada(s.meta.consultas);
     },
   },
   {
@@ -870,11 +884,12 @@ export const TOOL_CASES: ToolCase[] = [
     tool: "senado_ecidadania_consultas_votos",
     args: { ordenarPor: "total", ordem: "desc", limite: 2 },
     fontes: [],
-    protege: "sem D1 (canal stdio) a lista vazia vem com aviso, nunca como acervo completo",
+    protege: "sem D1 (canal stdio) a lista vazia diz que o vazio não é ausência de votos",
     check: (s) => {
       assert.equal(s.count, 0);
       assert.equal(s.meta.motivo, "d1-indisponivel");
-      assert.ok(typeof s.aviso === "string" && s.aviso.length > 0, "aviso ausente");
+      contem(s.aviso, "NÃO significa que não houve votos", "aviso");
+      amostraParcialDeclarada(s.meta);
     },
   },
 

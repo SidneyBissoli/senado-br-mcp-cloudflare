@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { isStale, resolveList, writeDetalheThrough } from "../../src/scraper/store.js";
+import { isStale, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../../src/scraper/store.js";
 import { contentHash } from "../../src/scraper/pipeline.js";
 
 const NOW = new Date("2026-06-14T12:00:00Z");
@@ -230,5 +230,36 @@ describe("writeDetalheThrough", () => {
     const { ctx, flush } = fakeCtx();
     writeDetalheThrough(db, ctx, "consultas", 1, {});
     await expect(flush()).resolves.toBeDefined();
+  });
+});
+
+describe("resolveList — amostra ao vivo não passa por conjunto (achado de 30/11/2026)", () => {
+  it("sem D1 (canal stdio): marca amostraParcial e avisa, apontando o servidor hospedado", async () => {
+    const { meta } = await resolveList(undefined, "consultas", 360, async () => [{ id: 1 }, { id: 2 }], NOW);
+    expect(meta.amostraParcial).toBe(true);
+    expect(meta.aviso).toContain("Lista PARCIAL");
+    expect(meta.aviso).toContain("os 2 itens");
+    expect(meta.aviso).toContain(SERVIDOR_HOSPEDADO_MCP);
+  });
+
+  it("D1 vazio ou desatualizado: também parcial, sem mandar para outro servidor", async () => {
+    for (const db of [fakeReadD1([]), fakeReadD1([row(STALE, { id: 1 })])]) {
+      const { meta } = await resolveList(db, "ideias", 360, async () => [{ id: 9 }], NOW);
+      expect(meta.amostraParcial).toBe(true);
+      expect(meta.aviso).toContain("o item em destaque");
+      expect(meta.aviso).not.toContain(SERVIDOR_HOSPEDADO_MCP);
+    }
+  });
+
+  it("amostra vazia diz que o vazio não é ausência", async () => {
+    const { meta } = await resolveList(undefined, "eventos", 360, async () => [], NOW);
+    expect(meta.aviso).toContain("NÃO significa que ele não exista");
+  });
+
+  it("D1 fresco não leva aviso", async () => {
+    const { meta } = await resolveList(fakeReadD1([row(FRESH, { id: 1 })]), "ideias", 360, async () => [], NOW);
+    expect(meta.fonte).toBe("d1");
+    expect(meta).not.toHaveProperty("amostraParcial");
+    expect(meta).not.toHaveProperty("aviso");
   });
 });
