@@ -1,0 +1,161 @@
+{
+  "caso": "resultado_plenario-2023-11-08",
+  "tool": "senado_resultado_plenario",
+  "args": {
+    "data": "20231108"
+  },
+  "gravadoEm": "2026-11-30T14:05:27.882Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/plenario/resultado/20231108.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "ResultadoPlenario": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/ResultadoPlenariov2.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 10:58:57",
+            "VersaoServico": "2",
+            "DataVersaoServico": "2019-10-15",
+            "DescricaoDataSet": "Retorna o resultado dos Itens de Pauta da(s) Sessão(ões) Plenária(s) na data informada."
+          },
+          "Sessoes": {
+            "Sessao": [
+              {
+                "codigoSessao": "368878",
+                "numeroSessao": "169",
+                "dataSessao": "08/11/2023",
+                "horaSessao": "14:00",
+                "diaSessao": "quarta-feira",
+                "tipoSessao": "DOR",
+                "descricaoTipoSessao": "Sessão Deliberativa Ordinária",
+                "siglaCasa": "SF",
+                "Itens": {
+                  "Item": [
+                    {
+                      "codigoItem": "368881",
+                      "codigoMateria": "158930",
+                      "idIdentificacao": "8503521",
+                      "identificacao": "PROPOSTA DE EMENDA À CONSTITUIÇÃO Nº 45, DE 2019\n\n",
+                      "parecer": "Pareceres do Relator: Senador Eduardo Braga:\n- nº 88, de 2023, da Comissão de Constituição, Justiça e Cidadania, favorável à Proposta de Emenda à Constituição nº 45, de 2019, e a diversas emendas apresentadas na Comissão, na forma da Emenda nº 803 (Substitutivo), que apresenta, e pela prejudicialidade das demais propostas e emendas; e\n- nº 173, de 2023, de Plenário, favorável à Emenda nº 803 (Substitutivo) da CCJ, e pela aprovação integral das emendas nºs 807, 824, 825 e 826; pela aprovação das emendas nºs 812 e 815, nos termos de subemendas do Relator, e pela rejeição de todas as demais emendas de Plenário.\n\n",
+                      "apreciacaoPapeleta": "Primeira sessão de discussão, em primeiro turno, da Proposta de Emenda à Constituição nº 45, de 2019, do Deputado Baleia Rossi e outros Deputados, que",
+                      "ementaPapeleta": "altera o Sistema Tributário Nacional.",
+                      "siglaCasaMateria": "CD",
+                      "siglaMateria": "PEC",
+                      "numeroMateria": "00045",
+                      "anoMateria": "2019",
+                      "DescricaoObjetivoProcesso": "Revisora",
+                      "DescricaoIdentificacaoMateria": "Proposta de Emenda à Constituição n° 45, de 2019",
+                      "textoResultado": "Objeto da deliberação: Requerimento nº 998, de 2023, de autoria do Senador Oriovisto Guimarães, solicitando preferência para que a Emenda nº 808 (Substitutivo) seja apreciada antes da Emenda nº 803 (Substitutivo) da CCJ.\nResultado: Rejeitado o requerimento, com votos contrários dos Senadores Marcos do Val, Eduardo Girão, Wilder Morais, Magno Malta, Flávio Bolsonaro, Cleitinho, Sérgio Moro, Carlos Portinho, Astronauta Marcos Pontes, Izalci Lucas, Hamilton Mourão, Styvenson Valentim, Esperidião Amin, Rodrigo Cunha e Senadora Tereza Cristina.\n\nObjeto da deliberação: Admissibilidade dos Requerimentos nºs 995, 1001 e 1002, de 2023, de destaque individuais.\n\nResultado: Rejeitados os requerimentos de destaque individuais, com votos contrários dos Senadores Eduardo Girão, Flávio Bolsonaro, Sérgio Moro, Jaime Bagattoli, Hamilton Mourão, Damares Alves, Marcos do Val, Izalci Lucas, Rogério Marinho, Carlos Portinho, Astronauta Marcos Pontes, Alessandro Vieira, Magno Malta e Tereza Cristina, Jorge Seif e Esperidião Amin.\n\nResultado da matéria: Aprovada a Emenda nº 803 (Substitutivo), com as subemendas de Plenário do Relator, e com as Emendas nºs 807, 824, 825 e 826, em primeiro turno. Ficam prejudicadas as propostas e as demais emendas, ressalvados os destaques.\n\nVotação nominal: \nSim: 53\nNão: 24\nAbstenção: 0\nPresidente: 1\nTotal: 78\n\nObjeto da deliberação: Emenda nº 805, destacada.\nResultado: Rejeitada a Emenda nº 805.\nVotação nominal: \nSim: 31\nNão: 41\nAbstenção: 0\nPresidente: 1\nTotal: 73\n\nObjeto da deliberação: Emenda nº 804, nos termos da subemenda do Relator, destacada.\nResultado: Aprovada a Emenda nº 804, nos termos da subemenda do Relator.\nVotação nominal: \nSim: 68\nNão: 1\nAbstenção: 0\nPresidente: 1\nTotal: 70\n\nObjeto da deliberação: Emenda nº 806, destacada.\nResultado: Rejeitada a Emenda nº 806.\nVotação nominal: \nSim: 32\nNão: 39\nAbstenção: 0\nPresidente: 1\nTotal: 72\n\nResultado da matéria: Aprovada a proposta, em segundo turno. \nVotação nominal: \nSim: 53\nNão: 24\nAbstenção: 0\nPresidente: 1\nTotal: 78\n\nA matéria retorna à Câmara dos Deputados.\n\n",
+                      "indicadorDeliberacao": "S",
+                      "descricaoDeliberacao": "Apreciado",
+                      "sequencialItem": "1",
+                      "tipoPauta": "O",
+                      "descricaoTipoPauta": "Pauta",
+                      "indicadorRevisado": "S",
+                      "codigoTipoApreciacao": "3",
+                      "descricaoTipoApreciacao": "Primeira sessão de discussão, em primeiro turno",
+                      "autorMateria": "Deputado Baleia Rossi"
+                    },
+                    {
+                      "codigoItem": "368906",
+                      "codigoMateria": "160772",
+                      "idIdentificacao": "8576812",
+                      "identificacao": "REQUERIMENTO Nº 969, DE 2023\n",
+                      "apreciacaoPapeleta": "Votação, em turno único, do(a) REQUERIMENTO Nº 969, DE 2023\n",
+                      "ementaPapeleta": "Requer realização de sessão especial para comemorar os sessenta anos da imigração sul coreana no Brasil.",
+                      "siglaCasaMateria": "SF",
+                      "siglaMateria": "RQS",
+                      "numeroMateria": "00969",
+                      "anoMateria": "2023",
+                      "DescricaoIdentificacaoMateria": "Requerimento n° 969, de 2023",
+                      "textoResultado": "",
+                      "indicadorDeliberacao": "N",
+                      "descricaoDeliberacao": "Não apreciado",
+                      "sequencialItem": "1",
+                      "tipoPauta": "A",
+                      "descricaoTipoPauta": "Possível Pauta",
+                      "codigoTipoApreciacao": "13",
+                      "descricaoTipoApreciacao": "Votação, em turno único",
+                      "autorMateria": "Senador Astronauta Marcos Pontes"
+                    },
+                    {
+                      "codigoItem": "368883",
+                      "codigoMateria": "157079",
+                      "idIdentificacao": "8433007",
+                      "identificacao": "PROJETO DE LEI Nº 1.269, DE 2022\n\n",
+                      "parecer": "Parecer nº 77, de 2023, da Comissão de Constituição, Justiça e Cidadania, Relator: Senador Ciro Nogueira, favorável ao projeto, nos termos da Emenda nº 1 (Substitutivo).",
+                      "apreciacaoPapeleta": "Discussão, em turno único, do Projeto de Lei nº 1.269, de 2022, do Deputado Paulo Abi-Ackel, que",
+                      "ementaPapeleta": "acrescenta o art. 16-A à Lei nº 8.429, de 1992, que dispõe sobre as sanções aplicáveis em virtude da prática de atos de improbidade administrativa, de que trata o § 4º do art. 37 da Constituição Federal, para disciplinar os efeitos jurídicos decorrentes das declarações de indisponibilidade de bens.",
+                      "siglaCasaMateria": "CD",
+                      "siglaMateria": "PL",
+                      "numeroMateria": "01269",
+                      "anoMateria": "2022",
+                      "DescricaoObjetivoProcesso": "Revisora",
+                      "DescricaoIdentificacaoMateria": "Projeto de Lei n° 1269, de 2022",
+                      "textoResultado": "Resultado da matéria: Retirado de Pauta.\n\n",
+                      "indicadorDeliberacao": "R",
+                      "descricaoDeliberacao": "Retirado",
+                      "sequencialItem": "2",
+                      "tipoPauta": "R",
+                      "descricaoTipoPauta": "Retirado de Pauta",
+                      "codigoTipoApreciacao": "1",
+                      "descricaoTipoApreciacao": "Discussão, em turno único",
+                      "autorMateria": "Deputado Paulo Abi-Ackel"
+                    },
+                    {
+                      "codigoItem": "368910",
+                      "codigoMateria": "160935",
+                      "idIdentificacao": "8580617",
+                      "identificacao": "REQUERIMENTO Nº 989, DE 2023",
+                      "ementaPapeleta": "Requer preferência de votação do PLS 511/2017",
+                      "siglaCasaMateria": "SF",
+                      "siglaMateria": "RQS",
+                      "numeroMateria": "00989",
+                      "anoMateria": "2023",
+                      "DescricaoIdentificacaoMateria": "Requerimento n° 989, de 2023",
+                      "textoResultado": "",
+                      "indicadorDeliberacao": "N",
+                      "descricaoDeliberacao": "Não apreciado",
+                      "sequencialItem": "2",
+                      "tipoPauta": "A",
+                      "descricaoTipoPauta": "Possível Pauta",
+                      "codigoTipoApreciacao": "13",
+                      "descricaoTipoApreciacao": "Votação, em turno único",
+                      "autorMateria": "Senador Jaime Bagattoli"
+                    },
+                    {
+                      "codigoItem": "368885",
+                      "codigoMateria": "132044",
+                      "idIdentificacao": "7351678",
+                      "identificacao": "PROJETO DE LEI DO SENADO Nº 511, DE 2017\n\n",
+                      "parecer": "Pareceres favoráveis:\n- nº 35, de 2018, da Comissão de Assuntos Sociais, Relatora: Senadora Ângela Portela; e\n- nº 110, de 2023, da Comissão de Assuntos Econômicos, Relator: Senador Rogério Carvalho.",
+                      "apreciacaoPapeleta": "Discussão, em turno único, do Projeto de Lei do Senado nº 511, de 2017, da Comissão de Direitos Humanos e Legislação Participativa, que",
+                      "ementaPapeleta": "acrescenta o art. 14-A à Lei nº 4.119, de 27 de agosto de 1962, para dispor sobre duração da jornada normal semanal de trabalho do Psicólogo.",
+                      "siglaCasaMateria": "SF",
+                      "siglaMateria": "PLS",
+                      "numeroMateria": "00511",
+                      "anoMateria": "2017",
+                      "DescricaoObjetivoProcesso": "Iniciadora",
+                      "DescricaoIdentificacaoMateria": "Projeto de Lei do Senado n° 511, de 2017",
+                      "textoResultado": "Resultado da matéria: Retirado de Pauta.\n\n",
+                      "indicadorDeliberacao": "R",
+                      "descricaoDeliberacao": "Retirado",
+                      "sequencialItem": "3",
+                      "tipoPauta": "R",
+                      "descricaoTipoPauta": "Retirado de Pauta",
+                      "codigoTipoApreciacao": "1",
+                      "descricaoTipoApreciacao": "Discussão, em turno único",
+                      "autorMateria": "Comissão de Direitos Humanos e Legislação Participativa"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

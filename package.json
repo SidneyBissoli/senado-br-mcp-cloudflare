@@ -71,7 +71,10 @@
     "release:zenodo": "tsx scripts/build-dataset/zenodo-publish.ts",
     "manifest:lhm": "node scripts/gen-lhm-manifest.mjs",
     "dataset:dictionary:v3": "tsx scripts/publicacao/gerar-dicionario.ts",
-    "dataset:pacote": "tsx scripts/publicacao/empacotar.ts"
+    "dataset:pacote": "tsx scripts/publicacao/empacotar.ts",
+    "fixtures:record": "tsx scripts/record-tool-fixtures.ts",
+    "test:tools-live": "vitest run -c vitest.live.config.ts",
+    "eval:answers": "tsx evals/run-answers.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.0.0",

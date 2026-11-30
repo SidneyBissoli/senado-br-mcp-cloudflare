@@ -17,9 +17,9 @@ Fase 1); este diretório guarda só o que é específico do senado.
 | Arquivo | Papel |
 |---|---|
 | `evals/catalog.ts` | **GROUPS do senado** (um por grupo de `src/server.ts` — grupo faltando encolhe o eval em silêncio) → `CATALOG = buildCatalog(GROUPS)` do pacote. Fonte de verdade das 67 tools (nome, descrição, JSON-schema do input). |
-| `evals/fixtures/queries.ts` | **47 consultas pt-BR** (persona jornalista/pesquisador), cada uma com `{ id, query, expectedTools, note }`. Cobre 16 áreas e inclui casos "vizinhos"/ambíguos (ex.: `senado_search_votacoes` vs `senado_obter_votacao`). |
+| `evals/fixtures/queries.ts` | **71 consultas pt-BR** (persona jornalista/pesquisador; toda tool é a escolha esperada de ao menos uma — o guarda `tests/tool-coverage.test.ts` exige), cada uma com `{ id, query, expectedTools, note }`. Cobre 16 áreas e inclui casos "vizinhos"/ambíguos (ex.: `senado_search_votacoes` vs `senado_obter_votacao`). |
 | `evals/run.ts` | **Runner com modelo real** — `runEval({ catalog, fixtures, systemPrompt })` do pacote: manda cada query + as 67 tools para a Anthropic Messages API (`tool_choice: any`), registra a tool escolhida, e imprime o relatório agregado + decisão de gate. |
-| `tests/evals/fixtures.test.ts` | Testes específicos do senado (contagem exata de 67 tools, prefixo `senado_`, spot-checks de schema) + `validateFixtures` do pacote (contagem 30–50, ids/queries únicos, tools existentes, >= 12 áreas). |
+| `tests/evals/fixtures.test.ts` | Testes específicos do senado (contagem exata de 67 tools, prefixo `senado_`, spot-checks de schema) + `validateFixtures` do pacote (contagem 30–80, ids/queries únicos, tools existentes, >= 12 áreas). |
 
 O scorer, o gate, o retry e o runner são testados no próprio pacote (61 testes offline,
 incluindo compatibilidade byte-a-byte das mensagens de gate com o harness original).

@@ -1,0 +1,219 @@
+{
+  "caso": "pessoal_tabelas-cargos-funcoes",
+  "tool": "senado_pessoal_tabelas",
+  "args": {
+    "tabela": "cargos-funcoes",
+    "limite": 3
+  },
+  "gravadoEm": "2026-11-30T14:06:06.956Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://adm.senado.gov.br/adm-dadosabertos/api/v1/servidores/quantitativos/cargos-funcoes",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "json": [
+        {
+          "nivel": "FC-5",
+          "tabVenc": "FUNCAO COMISSIONADA",
+          "subtotal": 2,
+          "vago": 0,
+          "total": 2,
+          "com_opcao": 2,
+          "sem_opcao": 0,
+          "sem_vinculo": 0
+        },
+        {
+          "nivel": "FC-4",
+          "tabVenc": "FUNCAO COMISSIONADA",
+          "subtotal": 33,
+          "vago": 0,
+          "total": 33,
+          "com_opcao": 33,
+          "sem_opcao": 0,
+          "sem_vinculo": 0
+        },
+        {
+          "nivel": "FC-3",
+          "tabVenc": "FUNCAO COMISSIONADA",
+          "subtotal": 365,
+          "vago": 31,
+          "total": 396,
+          "com_opcao": 365,
+          "sem_opcao": 0,
+          "sem_vinculo": 0
+        },
+        {
+          "nivel": "FC-2",
+          "tabVenc": "FUNCAO COMISSIONADA",
+          "subtotal": 508,
+          "vago": 68,
+          "total": 576,
+          "com_opcao": 508,
+          "sem_opcao": 0,
+          "sem_vinculo": 0
+        },
+        {
+          "nivel": "FC-1",
+          "tabVenc": "FUNCAO COMISSIONADA",
+          "subtotal": 420,
+          "vago": 196,
+          "total": 616,
+          "com_opcao": 420,
+          "sem_opcao": 0,
+          "sem_vinculo": 0
+        },
+        {
+          "nivel": "SF03",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 7,
+          "vago": 0,
+          "total": 7,
+          "com_opcao": 5,
+          "sem_opcao": 0,
+          "sem_vinculo": 2
+        },
+        {
+          "nivel": "SF02",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 289,
+          "vago": 0,
+          "total": 289,
+          "com_opcao": 20,
+          "sem_opcao": 11,
+          "sem_vinculo": 258
+        },
+        {
+          "nivel": "SF01",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 113,
+          "vago": 0,
+          "total": 113,
+          "com_opcao": 9,
+          "sem_opcao": 4,
+          "sem_vinculo": 100
+        },
+        {
+          "nivel": "AP-12",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 152,
+          "vago": 0,
+          "total": 152,
+          "com_opcao": 17,
+          "sem_opcao": 2,
+          "sem_vinculo": 133
+        },
+        {
+          "nivel": "AP-11",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 101,
+          "vago": 0,
+          "total": 101,
+          "com_opcao": 6,
+          "sem_opcao": 1,
+          "sem_vinculo": 94
+        },
+        {
+          "nivel": "AP-10",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 161,
+          "vago": 0,
+          "total": 161,
+          "com_opcao": 14,
+          "sem_opcao": 4,
+          "sem_vinculo": 143
+        },
+        {
+          "nivel": "AP-09",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 224,
+          "vago": 0,
+          "total": 224,
+          "com_opcao": 22,
+          "sem_opcao": 1,
+          "sem_vinculo": 201
+        },
+        {
+          "nivel": "AP-08",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 195,
+          "vago": 0,
+          "total": 195,
+          "com_opcao": 3,
+          "sem_opcao": 2,
+          "sem_vinculo": 190
+        },
+        {
+          "nivel": "AP-07",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 437,
+          "vago": 0,
+          "total": 437,
+          "com_opcao": 11,
+          "sem_opcao": 5,
+          "sem_vinculo": 421
+        },
+        {
+          "nivel": "AP-06",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 305,
+          "vago": 0,
+          "total": 305,
+          "com_opcao": 3,
+          "sem_opcao": 2,
+          "sem_vinculo": 300
+        },
+        {
+          "nivel": "AP-05",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 370,
+          "vago": 0,
+          "total": 370,
+          "com_opcao": 4,
+          "sem_opcao": 3,
+          "sem_vinculo": 363
+        },
+        {
+          "nivel": "AP-04",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 419,
+          "vago": 0,
+          "total": 419,
+          "com_opcao": 2,
+          "sem_opcao": 1,
+          "sem_vinculo": 416
+        },
+        {
+          "nivel": "AP-03",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 263,
+          "vago": 0,
+          "total": 263,
+          "com_opcao": 2,
+          "sem_opcao": 0,
+          "sem_vinculo": 261
+        },
+        {
+          "nivel": "AP-02",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 288,
+          "vago": 0,
+          "total": 288,
+          "com_opcao": 4,
+          "sem_opcao": 0,
+          "sem_vinculo": 284
+        },
+        {
+          "nivel": "AP-01",
+          "tabVenc": "CARGOS EM COMISSÃO",
+          "subtotal": 576,
+          "vago": 0,
+          "total": 576,
+          "com_opcao": 8,
+          "sem_opcao": 0,
+          "sem_vinculo": 568
+        }
+      ]
+    }
+  ]
+}

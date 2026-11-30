@@ -92,6 +92,16 @@ jobs:
       - name: Contract tests (live-refreshed fixtures)
         run: npm run test:contract
 
+      # Layer 2 of the four-layer plan (owner's order, 29/11/2026): every tool,
+      # through the real server, against the live sources, with the CONTENT
+      # check of its case (tests/support/tool-cases.ts). Replay green + this
+      # red = the source changed; a tool answering isError reads as the source
+      # failing (warning), never as drift. Runs even if the contract tier went
+      # red, so one night measures both.
+      - name: Tool cases, live (layer 2)
+        if: always()
+        run: npm run test:tools-live
+
       # Visibility: show what changed shape-wise even when tests pass
       # (new/removed optional fields, reordered samples, etc.).
       - name: Fixture diff vs committed (informational)

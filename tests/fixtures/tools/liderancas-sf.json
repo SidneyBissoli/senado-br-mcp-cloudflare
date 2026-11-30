@@ -1,0 +1,967 @@
+{
+  "caso": "liderancas-sf",
+  "tool": "senado_liderancas",
+  "args": {
+    "casa": "SF"
+  },
+  "gravadoEm": "2026-11-30T14:06:06.403Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/composicao/lideranca.json?casa=SF",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "casa": "SF",
+          "codigo": 15226,
+          "codigoDeputado": 178901,
+          "codigoParlamentar": 5736,
+          "codigoPartido": 418,
+          "codigoPartidoFiliacao": 418,
+          "dataDesignacao": "2023-02-02",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senadora",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Tereza Cristina",
+          "nomePartido": "Progressistas",
+          "nomePartidoFiliacao": "Progressistas",
+          "observacoes": [
+            {
+              "codigo": 5429,
+              "observacao": "Em 02.02.2023, a Senadora Tereza Cristina Corrêa foi designada Líder do Partido Progressista (Of. 1/2023-GLDPP)."
+            }
+          ],
+          "siglaPartido": "PP",
+          "siglaPartidoFiliacao": "PP",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "MS"
+        },
+        {
+          "casa": "SF",
+          "codigo": 15229,
+          "codigoDeputado": 3042,
+          "codigoParlamentar": 739,
+          "codigoPartidoFiliacao": 418,
+          "dataDesignacao": "2023-02-03",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança da Minoria no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 5,
+          "nomeParlamentar": "Ciro Nogueira",
+          "nomePartidoFiliacao": "Progressistas",
+          "observacoes": [
+            {
+              "codigo": 5431,
+              "observacao": "Em 03.02.2023, o Senador Ciro Nogueira foi designado Líder da Minoria (Of. 10/2023-GSCNOG)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PP",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "N",
+          "uf": "PI"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17315,
+          "codigoParlamentar": 5525,
+          "codigoPartido": 557,
+          "codigoPartidoFiliacao": 557,
+          "dataDesignacao": "2024-10-30",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Omar Aziz",
+          "nomePartido": "Partido Social Democrático",
+          "nomePartidoFiliacao": "Partido Social Democrático",
+          "observacoes": [
+            {
+              "codigo": 5619,
+              "observacao": "Em 30.10.2024, o Senador Omar Aziz foi designado Líder do Partido Social Democrático (Of. 016/2024-GLPSD)."
+            }
+          ],
+          "siglaPartido": "PSD",
+          "siglaPartidoFiliacao": "PSD",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "AM"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17338,
+          "codigoBloco": 335,
+          "codigoDeputado": 178883,
+          "codigoParlamentar": 5718,
+          "codigoPartidoFiliacao": 557,
+          "dataDesignacao": "2024-11-11",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Bloco no Senado Federal",
+          "formaTratamentoParlamentar": "Senadora",
+          "idTipoUnidadeLideranca": 2,
+          "nomeBloco": "Bloco Parlamentar da Resistência Democrática",
+          "nomeParlamentar": "Eliziane Gama",
+          "nomePartidoFiliacao": "Partido Social Democrático",
+          "observacoes": [
+            {
+              "codigo": 5621,
+              "observacao": "Em 11.11.2024, a Senadora Eliziane Gama foi designada Líder do Bloco Parlamentar da Resistência Democrática (Of. 57/2024-GLDPSB)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PSD",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "B",
+          "uf": "MA"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17499,
+          "codigoDeputado": 172711,
+          "codigoParlamentar": 5502,
+          "codigoPartido": 66,
+          "codigoPartidoFiliacao": 66,
+          "dataDesignacao": "2025-01-31",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Plínio Valério",
+          "nomePartido": "Partido da Social Democracia Brasileira",
+          "nomePartidoFiliacao": "Partido da Social Democracia Brasileira",
+          "observacoes": [
+            {
+              "codigo": 5627,
+              "observacao": "Em 01.02.2025, o Senador Plínio Valério foi designado Líder do Partido da Social Democracia Brasileira (Of. nº 003/2025-GSPVALER)."
+            }
+          ],
+          "siglaPartido": "PSDB",
+          "siglaPartidoFiliacao": "PSDB",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "AM"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17503,
+          "codigoParlamentar": 4994,
+          "codigoPartido": 33,
+          "codigoPartidoFiliacao": 33,
+          "dataDesignacao": "2025-01-28",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Eduardo Braga",
+          "nomePartido": "Movimento Democrático Brasileiro",
+          "nomePartidoFiliacao": "Movimento Democrático Brasileiro",
+          "observacoes": [
+            {
+              "codigo": 5632,
+              "observacao": "Em 28.01.2025, o Senador Eduardo Braga foi designado Líder do Movimento Democrático Brasileiro (Of. 039/2024-GLMDB)."
+            }
+          ],
+          "siglaPartido": "MDB",
+          "siglaPartidoFiliacao": "MDB",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "AM"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17504,
+          "codigoDeputado": 167493,
+          "codigoParlamentar": 5411,
+          "codigoPartido": 20,
+          "codigoPartidoFiliacao": 20,
+          "dataDesignacao": "2025-01-31",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Weverton",
+          "nomePartido": "Partido Democrático Trabalhista",
+          "nomePartidoFiliacao": "Partido Democrático Trabalhista",
+          "observacoes": [
+            {
+              "codigo": 5633,
+              "observacao": "Em 01.02.2025, o Senador Weverton foi designado Líder do Partido Democrático Trabalhista (Of. nº 18/2025)."
+            }
+          ],
+          "siglaPartido": "PDT",
+          "siglaPartidoFiliacao": "PDT",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "MA"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17514,
+          "codigoParlamentar": 5936,
+          "codigoPartido": 523,
+          "codigoPartidoFiliacao": 523,
+          "dataDesignacao": "2025-02-03",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Carlos Portinho",
+          "nomePartido": "Partido Liberal",
+          "nomePartidoFiliacao": "Partido Liberal",
+          "observacoes": [
+            {
+              "codigo": 5638,
+              "observacao": "Em 03.02.2025, o Senador Carlos Portinho foi designado Líder do Partido Liberal (Of. nº 5/2025-GLPL)."
+            },
+            {
+              "codigo": 5691,
+              "observacao": "Em 27.05.2025, o Senador Carlos Portinho comunica o seu afastamento temporário da Liderança do Partido Liberal, pelo período de 03/06/2025 a 17/07/2025. Durante seu afastamento, o Senador Izalci Lucas exercerá a Liderança (Of. nº 019/2025-GLPL)."
+            }
+          ],
+          "siglaPartido": "PL",
+          "siglaPartidoFiliacao": "PL",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "RJ"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17515,
+          "codigoBloco": 357,
+          "codigoDeputado": 73653,
+          "codigoParlamentar": 1173,
+          "codigoPartidoFiliacao": 523,
+          "dataDesignacao": "2025-02-03",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Bloco no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 2,
+          "nomeBloco": "Bloco Parlamentar Vanguarda",
+          "nomeParlamentar": "Wellington Fagundes",
+          "nomePartidoFiliacao": "Partido Liberal",
+          "observacoes": [
+            {
+              "codigo": 5639,
+              "observacao": "Em 03.02.2025, o Senador Wellington Fagundes foi designado Líder do Bloco Parlamentar Vanguarda (Of. 2/2025-BLVANG)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PL",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "B",
+          "uf": "MT"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17518,
+          "codigoDeputado": 141535,
+          "codigoParlamentar": 4694,
+          "codigoPartidoFiliacao": 523,
+          "dataDesignacao": "2025-02-04",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança da Oposição no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 17,
+          "nomeParlamentar": "Rogerio Marinho",
+          "nomePartidoFiliacao": "Partido Liberal",
+          "observacoes": [
+            {
+              "codigo": 5640,
+              "observacao": "Em 04.02.2025, o Senador Rogerio Marinho foi designado Líder da Oposição (Of. 03/2025-BLVANG)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PL",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "S",
+          "uf": "RN"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17546,
+          "codigoBloco": 346,
+          "codigoDeputado": 178959,
+          "codigoParlamentar": 5793,
+          "codigoPartidoFiliacao": 418,
+          "dataDesignacao": "2025-02-17",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Bloco no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 2,
+          "nomeBloco": "Bloco Parlamentar Aliança",
+          "nomeParlamentar": "Dr. Hiran",
+          "nomePartidoFiliacao": "Progressistas",
+          "observacoes": [
+            {
+              "codigo": 5642,
+              "observacao": "Em 17.02.2025, o Senador Dr. Hiran foi designado Líder do Bloco Parlamentar Aliança (Of. nº 001/2025-GABLID/BLALIAN)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PP",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "B",
+          "uf": "RR"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17548,
+          "codigoBloco": 359,
+          "codigoDeputado": 167493,
+          "codigoParlamentar": 5411,
+          "codigoPartidoFiliacao": 20,
+          "dataDesignacao": "2025-02-18",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Bloco no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 2,
+          "nomeBloco": "Bloco Parlamentar Pelo Brasil",
+          "nomeParlamentar": "Weverton",
+          "nomePartidoFiliacao": "Partido Democrático Trabalhista",
+          "observacoes": [
+            {
+              "codigo": 5644,
+              "observacao": "Em 18.02.2025, o Senador Weverton foi designado Líder do Bloco Parlamentar Pelo Brasil (Of. 25/2025)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PDT",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "B",
+          "uf": "MA"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17550,
+          "codigoParlamentar": 5973,
+          "codigoPartido": 63,
+          "codigoPartidoFiliacao": 63,
+          "dataDesignacao": "2025-02-18",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Cid Gomes",
+          "nomePartido": "Partido Socialista Brasileiro",
+          "nomePartidoFiliacao": "Partido Socialista Brasileiro",
+          "observacoes": [
+            {
+              "codigo": 5645,
+              "observacao": "Em 18.02.2025, o Senador Cid Gomes foi designado Líder do Partido Socialista Brasileiro (Of. nº 008/2025-GLDPSB)."
+            }
+          ],
+          "siglaPartido": "PSB",
+          "siglaPartidoFiliacao": "PSB",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "CE"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17551,
+          "codigoParlamentar": 5895,
+          "codigoPartido": 63,
+          "codigoPartidoFiliacao": 63,
+          "dataDesignacao": "2025-02-18",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Jorge Kajuru",
+          "nomePartido": "Partido Socialista Brasileiro",
+          "nomePartidoFiliacao": "Partido Socialista Brasileiro",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5646,
+              "observacao": "Em 18.02.2025, o Senador Jorge Kajuru foi designado Vice-Líder do Partido Socialista Brasileiro (Of. nº 008/2025-GLDPSB)."
+            }
+          ],
+          "siglaPartido": "PSB",
+          "siglaPartidoFiliacao": "PSB",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "GO"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17553,
+          "codigoDeputado": 178913,
+          "codigoParlamentar": 5748,
+          "codigoPartidoFiliacao": 33,
+          "dataDesignacao": "2025-02-18",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança da Maioria no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 4,
+          "nomeParlamentar": "Veneziano Vital do Rêgo",
+          "nomePartidoFiliacao": "Movimento Democrático Brasileiro",
+          "observacoes": [
+            {
+              "codigo": 5648,
+              "observacao": "Em 19.02.2025, o Senador Veneziano Vital do Rêgo foi designado Líder da Maioria (Of. 24/2025-GLMDB)."
+            }
+          ],
+          "siglaPartidoFiliacao": "MDB",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "R",
+          "uf": "PB"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17574,
+          "codigoBloco": 357,
+          "codigoParlamentar": 6009,
+          "codigoPartidoFiliacao": 523,
+          "dataDesignacao": "2025-02-27",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Bloco no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 2,
+          "nomeBloco": "Bloco Parlamentar Vanguarda",
+          "nomeParlamentar": "Astronauta Marcos Pontes",
+          "nomePartidoFiliacao": "Partido Liberal",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5650,
+              "observacao": "Em 27.02.2025, o Senador Astronauta Marcos Pontes foi designado 1º Vice-Líder do Bloco Parlamentar Vanguarda (Of. 13/2025-BLVANG)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PL",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "B",
+          "uf": "SP"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17637,
+          "codigoDeputado": 74460,
+          "codigoParlamentar": 742,
+          "codigoPartido": 33,
+          "codigoPartidoFiliacao": 33,
+          "dataDesignacao": "2025-04-02",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Marcelo Castro",
+          "nomePartido": "Movimento Democrático Brasileiro",
+          "nomePartidoFiliacao": "Movimento Democrático Brasileiro",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5661,
+              "observacao": "Em 02.04.2025, o Senador Marcelo Castro foi designado 1º Vice-Líder do Movimento Democrático Brasileiro (Of. nº 039/2025-GLMDB)."
+            }
+          ],
+          "siglaPartido": "MDB",
+          "siglaPartidoFiliacao": "MDB",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "PI"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17638,
+          "codigoDeputado": 3154,
+          "codigoParlamentar": 475,
+          "codigoPartido": 33,
+          "codigoPartidoFiliacao": 33,
+          "dataDesignacao": "2025-04-02",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Confúcio Moura",
+          "nomePartido": "Movimento Democrático Brasileiro",
+          "nomePartidoFiliacao": "Movimento Democrático Brasileiro",
+          "numeroOrdemViceLider": 2,
+          "observacoes": [
+            {
+              "codigo": 5662,
+              "observacao": "Em 02.04.2025, o Senador Confúcio Moura foi designado 2º Vice-Líder do Movimento Democrático Brasileiro (Of. nº 039/2025-GLMDB)."
+            }
+          ],
+          "siglaPartido": "MDB",
+          "siglaPartidoFiliacao": "MDB",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "RO"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17645,
+          "codigoDeputado": 160649,
+          "codigoParlamentar": 22,
+          "codigoPartido": 418,
+          "codigoPartidoFiliacao": 418,
+          "dataDesignacao": "2025-04-07",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Esperidião Amin",
+          "nomePartido": "Progressistas",
+          "nomePartidoFiliacao": "Progressistas",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5664,
+              "observacao": "Em 07.04.2025, o Senador Esperidião Amin foi designado Vice-Líder do Partido Progressistas (Of. nº 19/2025-GLPP)."
+            }
+          ],
+          "siglaPartido": "PP",
+          "siglaPartidoFiliacao": "PP",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "SC"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17766,
+          "codigoDeputado": 4931,
+          "codigoParlamentar": 4770,
+          "codigoPartido": 523,
+          "codigoPartidoFiliacao": 523,
+          "dataDesignacao": "2025-05-08",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Izalci Lucas",
+          "nomePartido": "Partido Liberal",
+          "nomePartidoFiliacao": "Partido Liberal",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5688,
+              "observacao": "Em 08.05.2025, o Senador Izalci Lucas foi designado 1º Vice-Líder do Partido Liberal (Of. nº 18/2025-GLPL)."
+            }
+          ],
+          "siglaPartido": "PL",
+          "siglaPartidoFiliacao": "PL",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "DF"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17768,
+          "codigoParlamentar": 6340,
+          "codigoPartido": 523,
+          "codigoPartidoFiliacao": 523,
+          "dataDesignacao": "2025-05-08",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Jaime Bagattoli",
+          "nomePartido": "Partido Liberal",
+          "nomePartidoFiliacao": "Partido Liberal",
+          "numeroOrdemViceLider": 3,
+          "observacoes": [
+            {
+              "codigo": 5690,
+              "observacao": "Em 08.05.2025, o Senador Jaime Bagattoli foi designado 3º Vice-Líder do Partido Liberal (Of. nº 18/2025-GLPL)."
+            }
+          ],
+          "siglaPartido": "PL",
+          "siglaPartidoFiliacao": "PL",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "RO"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17815,
+          "codigoDeputado": 167722,
+          "codigoParlamentar": 5422,
+          "codigoPartidoFiliacao": 523,
+          "dataDesignacao": "2025-06-12",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança da Oposição no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 17,
+          "nomeParlamentar": "Marcos Rogério",
+          "nomePartidoFiliacao": "Partido Liberal",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5696,
+              "observacao": "Em 12.06.2025, o Senador Marcos Rogério foi designado 1º Vice-Líder da Oposição (Of. nº 181/2025-GSRMARIN)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PL",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "S",
+          "uf": "RO"
+        },
+        {
+          "casa": "SF",
+          "codigo": 17841,
+          "codigoDeputado": 160639,
+          "codigoParlamentar": 5386,
+          "codigoPartidoFiliacao": 582,
+          "dataDesignacao": "2025-07-09",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança da Bancada Feminina no Senado Federal",
+          "formaTratamentoParlamentar": "Senadora",
+          "idTipoUnidadeLideranca": 18,
+          "nomeParlamentar": "Professora Dorinha Seabra",
+          "nomePartidoFiliacao": "União Brasil",
+          "observacoes": [
+            {
+              "codigo": 5698,
+              "observacao": "Em 09.07.2025, a Senadora Professora Dorinha Seabra foi designada Líder da Bancada Feminina do Senado Federal (Of. nº 188/2025-GSLB)."
+            }
+          ],
+          "siglaPartidoFiliacao": "UNIÃO",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "F",
+          "uf": "TO"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18008,
+          "codigoParlamentar": 6341,
+          "codigoPartido": 521,
+          "codigoPartidoFiliacao": 521,
+          "dataDesignacao": "2025-10-08",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Hamilton Mourão",
+          "nomePartido": "Republicanos",
+          "nomePartidoFiliacao": "Republicanos",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5711,
+              "observacao": "Em 08.10.2025, o Senador Hamilton Mourão foi designado Vice-Líder do Republicanos (Of. nº 056/2025-GABLID/GLREPUBL)."
+            }
+          ],
+          "siglaPartido": "REPUBLICANOS",
+          "siglaPartidoFiliacao": "REPUBLICANOS",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "RS"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18331,
+          "codigoDeputado": 178836,
+          "codigoParlamentar": 5672,
+          "codigoPartido": 521,
+          "codigoPartidoFiliacao": 521,
+          "dataDesignacao": "2026-03-17",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Alan Rick",
+          "nomePartido": "Republicanos",
+          "nomePartidoFiliacao": "Republicanos",
+          "observacoes": [
+            {
+              "codigo": 5729,
+              "observacao": "Em 17.03.2026, o Senador Alan Rick foi designado Líder do REPUBLICANOS (Of. nº 010/2026-GABLID/GLREPUBL)."
+            }
+          ],
+          "siglaPartido": "REPUBLICANOS",
+          "siglaPartidoFiliacao": "REPUBLICANOS",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "AC"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18375,
+          "codigoParlamentar": 6008,
+          "codigoPartido": 577,
+          "codigoPartidoFiliacao": 577,
+          "dataDesignacao": "2026-04-09",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Giordano",
+          "nomePartido": "Podemos",
+          "nomePartidoFiliacao": "Podemos",
+          "observacoes": [
+            {
+              "codigo": 5741,
+              "observacao": "Em 09.04.2026, o Senador Giordano foi designado Líder do Podemos (Of. nº 01/2026-GLPODEMOS)."
+            }
+          ],
+          "siglaPartido": "PODE",
+          "siglaPartidoFiliacao": "PODE",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "SP"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18376,
+          "codigoParlamentar": 5942,
+          "codigoPartido": 578,
+          "codigoPartidoFiliacao": 578,
+          "dataDesignacao": "2026-04-13",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Marcos do Val",
+          "nomePartido": "Avante",
+          "nomePartidoFiliacao": "Avante",
+          "observacoes": [
+            {
+              "codigo": 5742,
+              "observacao": "Em 13.04.2026, o Senador Marcos do Val foi designado Líder do Partido AVANTE (Of. nº  006/2026-GSMVAL)."
+            }
+          ],
+          "siglaPartido": "AVANTE",
+          "siglaPartidoFiliacao": "AVANTE",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "ES"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18381,
+          "codigoDeputado": 160639,
+          "codigoParlamentar": 5386,
+          "codigoPartido": 582,
+          "codigoPartidoFiliacao": 582,
+          "dataDesignacao": "2026-04-14",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senadora",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Professora Dorinha Seabra",
+          "nomePartido": "União Brasil",
+          "nomePartidoFiliacao": "União Brasil",
+          "observacoes": [
+            {
+              "codigo": 5745,
+              "observacao": "Em 14.04.2026, a Senadora Professora Dorinha Seabra foi designada Líder do União Brasil (Of. nº 43/2026-GLUNIAO)."
+            }
+          ],
+          "siglaPartido": "UNIÃO",
+          "siglaPartidoFiliacao": "UNIÃO",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "TO"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18386,
+          "codigoBloco": 358,
+          "codigoDeputado": 160639,
+          "codigoParlamentar": 5386,
+          "codigoPartidoFiliacao": 582,
+          "dataDesignacao": "2026-04-15",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Bloco no Senado Federal",
+          "formaTratamentoParlamentar": "Senadora",
+          "idTipoUnidadeLideranca": 2,
+          "nomeBloco": "Bloco Parlamentar Democracia",
+          "nomeParlamentar": "Professora Dorinha Seabra",
+          "nomePartidoFiliacao": "União Brasil",
+          "observacoes": [
+            {
+              "codigo": 5746,
+              "observacao": "Em 15.04.2026, a Senadora Professora Dorinha Seabra foi designada Líder do Bloco Parlamentar Democracia (Of. 48/2026-GLUNIAO)."
+            }
+          ],
+          "siglaPartidoFiliacao": "UNIÃO",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "B",
+          "uf": "TO"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18395,
+          "codigoParlamentar": 5906,
+          "codigoPartido": 66,
+          "codigoPartidoFiliacao": 66,
+          "dataDesignacao": "2026-04-15",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senadora",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Dra. Eudócia",
+          "nomePartido": "Partido da Social Democracia Brasileira",
+          "nomePartidoFiliacao": "Partido da Social Democracia Brasileira",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5747,
+              "observacao": "Em 15.04.2026, a Senadora Dra. Eudócia foi designada Vice-Líder do Partido da Social Democracia Brasileira (Of. nº 009/2026-GSPVALER)."
+            }
+          ],
+          "siglaPartido": "PSDB",
+          "siglaPartidoFiliacao": "PSDB",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "AL"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18398,
+          "codigoParlamentar": 4531,
+          "codigoPartido": 582,
+          "codigoPartidoFiliacao": 582,
+          "dataDesignacao": "2026-04-16",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Jayme Campos",
+          "nomePartido": "União Brasil",
+          "nomePartidoFiliacao": "União Brasil",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5748,
+              "observacao": "Em 16.04.2026, o Senador Jayme Campos foi designado 1º Vice-Líder do União Brasil (Of. nº 51/2026-GLUNIAO)."
+            }
+          ],
+          "siglaPartido": "UNIÃO",
+          "siglaPartidoFiliacao": "UNIÃO",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "MT"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18557,
+          "codigoParlamentar": 6338,
+          "codigoPartidoFiliacao": 71,
+          "dataDesignacao": "2026-06-26",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança do Governo no Senado Federal",
+          "formaTratamentoParlamentar": "Senadora",
+          "idTipoUnidadeLideranca": 3,
+          "nomeParlamentar": "Teresa Leitão",
+          "nomePartidoFiliacao": "Partido dos Trabalhadores",
+          "observacoes": [
+            {
+              "codigo": 5767,
+              "observacao": "Em 26.06.2026, a Senadora Teresa Leitão foi designada Líder do Governo (Mensagem nº 549, de 2026, da Presidência da República)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PT",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "G",
+          "uf": "PE"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18571,
+          "codigoParlamentar": 6336,
+          "codigoPartido": 71,
+          "codigoPartidoFiliacao": 71,
+          "dataDesignacao": "2026-07-08",
+          "descricaoTipoLideranca": "Líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Camilo Santana",
+          "nomePartido": "Partido dos Trabalhadores",
+          "nomePartidoFiliacao": "Partido dos Trabalhadores",
+          "observacoes": [
+            {
+              "codigo": 5771,
+              "observacao": "Em 08.07.2026, o Senador Camilo Santana foi designado Líder do Partido dos Trabalhadores (Ofs. nºs 13 e 14/2026-GLDPT)."
+            }
+          ],
+          "siglaPartido": "PT",
+          "siglaPartidoFiliacao": "PT",
+          "siglaTipoLideranca": "L",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "CE"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18572,
+          "codigoDeputado": 162,
+          "codigoParlamentar": 825,
+          "codigoPartido": 71,
+          "codigoPartidoFiliacao": 71,
+          "dataDesignacao": "2026-07-08",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Paulo Paim",
+          "nomePartido": "Partido dos Trabalhadores",
+          "nomePartidoFiliacao": "Partido dos Trabalhadores",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5773,
+              "observacao": "Em 08.07.2026, o Senador Paulo Paim foi designado 1º Vice-Líder do Partido dos Trabalhadores (Ofs. nºs 13 e 14/2026-GLDPT)."
+            }
+          ],
+          "siglaPartido": "PT",
+          "siglaPartidoFiliacao": "PT",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "RS"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18573,
+          "codigoDeputado": 141335,
+          "codigoParlamentar": 4639,
+          "codigoPartido": 71,
+          "codigoPartidoFiliacao": 71,
+          "dataDesignacao": "2026-07-08",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança de Partido no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 1,
+          "nomeParlamentar": "Beto Faro",
+          "nomePartido": "Partido dos Trabalhadores",
+          "nomePartidoFiliacao": "Partido dos Trabalhadores",
+          "numeroOrdemViceLider": 2,
+          "observacoes": [
+            {
+              "codigo": 5774,
+              "observacao": "Em 08.07.2026, o Senador Beto Faro foi designado 2º Vice-Líder do Partido dos Trabalhadores (Ofs. nºs 13 e 14/2026-GLDPT)."
+            }
+          ],
+          "siglaPartido": "PT",
+          "siglaPartidoFiliacao": "PT",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "P",
+          "uf": "PA"
+        },
+        {
+          "casa": "SF",
+          "codigo": 18617,
+          "codigoDeputado": 141535,
+          "codigoParlamentar": 4694,
+          "codigoPartidoFiliacao": 523,
+          "dataDesignacao": "2026-09-09",
+          "descricaoTipoLideranca": "Vice-líder do Senado Federal",
+          "descricaoTipoUnidadeLideranca": "Liderança da Minoria no Senado Federal",
+          "formaTratamentoParlamentar": "Senador",
+          "idTipoUnidadeLideranca": 5,
+          "nomeParlamentar": "Rogerio Marinho",
+          "nomePartidoFiliacao": "Partido Liberal",
+          "numeroOrdemViceLider": 1,
+          "observacoes": [
+            {
+              "codigo": 5775,
+              "observacao": "Em 09.09.2026, o Senador Rogerio Marinho foi designado Vice-líder da Minoria (Of. nº  001/2026-GLDMIN)."
+            }
+          ],
+          "siglaPartidoFiliacao": "PL",
+          "siglaTipoLideranca": "V",
+          "siglaTipoUnidadeLideranca": "N",
+          "uf": "RN"
+        }
+      ]
+    }
+  ]
+}

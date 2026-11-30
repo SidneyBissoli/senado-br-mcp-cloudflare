@@ -1,0 +1,16 @@
+{
+  "caso": "requerimentos_cpi-cpivd",
+  "tool": "senado_requerimentos_cpi",
+  "args": {
+    "siglaCpi": "CPIVD"
+  },
+  "gravadoEm": "2026-11-30T14:05:27.671Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/comissao/cpi/CPIVD/requerimentos.json?pagina=0",
+      "status": 200,
+      "texto": ""
+    }
+  ]
+}

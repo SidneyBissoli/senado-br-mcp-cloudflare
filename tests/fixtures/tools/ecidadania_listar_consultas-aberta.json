@@ -1,0 +1,69 @@
+{
+  "caso": "ecidadania_listar_consultas-aberta",
+  "tool": "senado_ecidadania_listar_consultas",
+  "args": {
+    "status": "aberta",
+    "limite": 2
+  },
+  "gravadoEm": "2026-11-30T14:06:08.784Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://www12.senado.leg.br/ecidadania/restcolecaomaismateria",
+      "status": 200,
+      "contentType": "application/json; charset=UTF-8",
+      "json": [
+        {
+          "totalVotosRecentes": "2.491",
+          "totalVotos": "9.748",
+          "identificacaoBasica": "PL 5866/2026",
+          "votosContra": "9.536",
+          "porcentagemFavor": 2,
+          "votosFavor": "212",
+          "ementa": "Altera a Lei nº 9.250, de 26 de dezembro de 1995, para limitar a dedução das despesas com saúde da base de cálculo do Imposto sobre a Renda das Pessoas Físicas (IRPF).",
+          "id": 176383
+        },
+        {
+          "totalVotosRecentes": "954",
+          "totalVotos": "20.018",
+          "identificacaoBasica": "SUG 27/2026",
+          "votosContra": "601",
+          "porcentagemFavor": 96,
+          "votosFavor": "19.417",
+          "ementa": "Propõe a \"revisão da carga horária anual de ensino: redução de 200 para 180 dias letivos\".",
+          "id": 175339
+        },
+        {
+          "totalVotosRecentes": "429",
+          "totalVotos": "6.715",
+          "identificacaoBasica": "PL 1024/2020",
+          "votosContra": "4.506",
+          "porcentagemFavor": 32,
+          "votosFavor": "2.209",
+          "ementa": "Altera a Lei nº 5.194, de 24 de dezembro de 1966, que regula o exercício das profissões de engenheiro, arquiteto e engenheiro-agrônomo; e revoga a Lei nº 8.195, de 26 de junho de 1991. Regula o exercício das profissões de engenheiro e de engenheiro-agrônomo e dá outras providências.",
+          "id": 174059
+        },
+        {
+          "totalVotosRecentes": "357",
+          "totalVotos": "7.275",
+          "identificacaoBasica": "PL 297/2025",
+          "votosContra": "6.990",
+          "porcentagemFavor": 3,
+          "votosFavor": "285",
+          "ementa": "Altera a Lei nº 9.394, de 20 de dezembro de 1996, que estabelece as diretrizes e bases da educação nacional, para instituir o exame nacional da carreira docente.",
+          "id": 167128
+        },
+        {
+          "totalVotosRecentes": "314",
+          "totalVotos": "2.008",
+          "identificacaoBasica": "PL 4962/2025",
+          "votosContra": "1.941",
+          "porcentagemFavor": 3,
+          "votosFavor": "67",
+          "ementa": "Altera a Lei nº 7.210, de 11 de julho de 1984 (Lei de Execução Penal), para dispor sobre a execução indireta de atividades desenvolvidas em unidades penais.",
+          "id": 170765
+        }
+      ]
+    }
+  ]
+}

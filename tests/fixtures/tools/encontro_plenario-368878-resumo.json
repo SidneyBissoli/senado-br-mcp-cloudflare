@@ -1,0 +1,501 @@
+{
+  "caso": "encontro_plenario-368878-resumo",
+  "tool": "senado_encontro_plenario",
+  "args": {
+    "codigo": 368878,
+    "secao": "resumo"
+  },
+  "gravadoEm": "2026-11-30T14:05:28.264Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/plenario/encontro/368878/resumo.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "ServicoPlenario": {
+          "metadados": {
+            "versao": "2026-11-30 10:59:15",
+            "descricaoDataSet": "Resumo do Encontro Legislativo",
+            "versaoServico": "1"
+          },
+          "encontros": {
+            "encontro": [
+              {
+                "codigo": "368878",
+                "dataPrevista": "08/11/2023 14:00:00",
+                "local": "Plenário do Senado Federal",
+                "presidenteAtual": null,
+                "sessaoLegislativa": {
+                  "codigo": "868",
+                  "numeroLegislatura": "57",
+                  "numeroSessao": "1",
+                  "tipoSessao": "O",
+                  "descricao": "Ordinária",
+                  "dataInicio": "02/02/2023 00:00:00",
+                  "dataFim": "22/12/2023 00:00:00",
+                  "dataInicioIntervalo": null,
+                  "dataFimIntervalo": null,
+                  "dataInicioPreparo": null,
+                  "dataFimPreparo": null,
+                  "dataInicioEleicao": null,
+                  "dataFimEleicao": null,
+                  "observacao": null
+                },
+                "tipoSessao": {
+                  "codigo": "52",
+                  "descricao": "Sessão Deliberativa Ordinária",
+                  "ativo": "true",
+                  "iri": "http://www.senado.leg.br/eplenario#tipo-sessao-sf-sessao-deliberativa-ordinaria",
+                  "tipoDeliberativa": "S",
+                  "sigla": "DOR",
+                  "casaLegislativa": {
+                    "sigla": "SF",
+                    "nome": "Senado Federal"
+                  },
+                  "nome": "Sessão Deliberativa Ordinária"
+                },
+                "tipoParteAtual": null,
+                "tipoSituacao": {
+                  "codigo": "40",
+                  "descricao": "Encerrada",
+                  "ativo": "true",
+                  "realizada": "true",
+                  "definitiva": "true",
+                  "iri": "http://www.senado.leg.br/eplenario#tipo-situacao-sessao-encerrada"
+                },
+                "casaLegislativa": {
+                  "sigla": "SF",
+                  "nome": "Senado Federal"
+                },
+                "encontroRealizado": {
+                  "codigo": "368878",
+                  "numeroEncontro": "169",
+                  "eventoInicio": {
+                    "codigo": "368912",
+                    "codigoOperador": "53697",
+                    "dataEvento": "08/11/2023 14:10:26",
+                    "dataRegistro": "08/11/2023 14:10:31",
+                    "tipoEvento": {
+                      "codigo": "23",
+                      "ativo": "true",
+                      "nome": "Início da Sessão",
+                      "iri": "http://www.senado.leg.br/eplenario#tipo-evento-inicio-da-sessao"
+                    },
+                    "loginOperador": "48803201882",
+                    "nomeOperador": "Thiago Dias Soares de Azevedo",
+                    "instancias": null
+                  },
+                  "eventoTermino": {
+                    "codigo": "370016",
+                    "codigoOperador": "33393",
+                    "dataEvento": "08/11/2023 22:18:38",
+                    "dataRegistro": "08/11/2023 22:18:40",
+                    "tipoEvento": {
+                      "codigo": "3199",
+                      "ativo": "true",
+                      "nome": "Término da Sessão",
+                      "iri": "http://www.senado.leg.br/eplenario#tipo-evento-termino-da-sessao"
+                    },
+                    "loginOperador": "halinemrc",
+                    "nomeOperador": "Haline Monique Rodrigues da Costa",
+                    "instancias": null
+                  },
+                  "partes": {
+                    "parte": [
+                      {
+                        "codigo": "368917",
+                        "tipoParte": {
+                          "codigo": "6",
+                          "descricao": "Período do Expediente",
+                          "ativo": "true",
+                          "sequencial": "1",
+                          "iri": "http://www.senado.leg.br/eplenario#tipo-parte-periodo-do-expediente",
+                          "nome": "Período do Expediente"
+                        },
+                        "eventoInicio": {
+                          "codigo": "368916",
+                          "codigoOperador": "53697",
+                          "dataEvento": "08/11/2023 14:10:26",
+                          "dataRegistro": "08/11/2023 14:10:47",
+                          "tipoEvento": {
+                            "codigo": "24",
+                            "ativo": "true",
+                            "nome": "Início do Período do Expediente",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-inicio-do-periodo-do-expediente"
+                          },
+                          "loginOperador": "48803201882",
+                          "nomeOperador": "Thiago Dias Soares de Azevedo",
+                          "instancias": null
+                        },
+                        "eventoTermino": {
+                          "codigo": "368960",
+                          "codigoOperador": "53697",
+                          "dataEvento": "08/11/2023 15:02:18",
+                          "dataRegistro": "08/11/2023 15:02:20",
+                          "tipoEvento": {
+                            "codigo": "3193",
+                            "ativo": "true",
+                            "nome": "Término do Período do Expediente",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-termino-do-periodo-do-expediente"
+                          },
+                          "loginOperador": "48803201882",
+                          "nomeOperador": "Thiago Dias Soares de Azevedo",
+                          "instancias": null
+                        }
+                      },
+                      {
+                        "codigo": "368962",
+                        "tipoParte": {
+                          "codigo": "7",
+                          "descricao": "Ordem do Dia",
+                          "ativo": "true",
+                          "sequencial": "2",
+                          "iri": "http://www.senado.leg.br/eplenario#tipo-parte-ordem-do-dia",
+                          "nome": "Ordem do Dia"
+                        },
+                        "eventoInicio": {
+                          "codigo": "368961",
+                          "codigoOperador": "53697",
+                          "dataEvento": "08/11/2023 15:02:18",
+                          "dataRegistro": "08/11/2023 15:02:20",
+                          "tipoEvento": {
+                            "codigo": "3194",
+                            "ativo": "true",
+                            "nome": "Início da Ordem do Dia",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-inicio-da-ordem-do-dia"
+                          },
+                          "loginOperador": "48803201882",
+                          "nomeOperador": "Thiago Dias Soares de Azevedo",
+                          "instancias": null
+                        },
+                        "eventoTermino": {
+                          "codigo": "370016",
+                          "codigoOperador": "33393",
+                          "dataEvento": "08/11/2023 22:18:38",
+                          "dataRegistro": "08/11/2023 22:18:40",
+                          "tipoEvento": {
+                            "codigo": "3199",
+                            "ativo": "true",
+                            "nome": "Término da Sessão",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-termino-da-sessao"
+                          },
+                          "loginOperador": "halinemrc",
+                          "nomeOperador": "Haline Monique Rodrigues da Costa",
+                          "instancias": null
+                        }
+                      }
+                    ]
+                  },
+                  "membrosMesa": {
+                    "membroMesa": [
+                      {
+                        "codigo": "368915",
+                        "encontroRealizado": null,
+                        "agente": {
+                          "codigo": "75612",
+                          "parlamentar": {
+                            "codigo": "5732",
+                            "nome": "Rodrigo Pacheco",
+                            "siglaCasa": null,
+                            "siglaUf": null,
+                            "siglaPartido": null,
+                            "sexo": "M",
+                            "ramal": null,
+                            "mnemonico": "RPA",
+                            "urlFoto": null,
+                            "nomeCompleto": "Senador Rodrigo Pacheco"
+                          }
+                        },
+                        "tipoCargo": {
+                          "codigo": "1",
+                          "descricao": "PRESIDENTE",
+                          "ativo": "true"
+                        },
+                        "evento": {
+                          "codigo": "368914",
+                          "codigoOperador": "53697",
+                          "dataEvento": "08/11/2023 14:10:26",
+                          "dataRegistro": "08/11/2023 14:10:47",
+                          "tipoEvento": {
+                            "codigo": "4114",
+                            "ativo": "true",
+                            "nome": "Composição inicial da Mesa",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-composicao-inicial-da-mesa"
+                          },
+                          "loginOperador": "48803201882",
+                          "nomeOperador": "Thiago Dias Soares de Azevedo",
+                          "instancias": null
+                        },
+                        "sequencial": "1",
+                        "descricaoAgente": "Senador Rodrigo Pacheco"
+                      },
+                      {
+                        "codigo": "369008",
+                        "encontroRealizado": null,
+                        "agente": {
+                          "codigo": "3453",
+                          "parlamentar": {
+                            "codigo": "5411",
+                            "nome": "Weverton",
+                            "siglaCasa": "SF",
+                            "siglaUf": "MA",
+                            "siglaPartido": "PDT",
+                            "sexo": "M",
+                            "ramal": "3303-4161 / 1655",
+                            "mnemonico": "WEV",
+                            "urlFoto": "https://www.senado.leg.br/senadores/img/fotos-oficiais/senador5411.jpg",
+                            "nomeCompleto": "Senador Weverton (PDT/MA)"
+                          }
+                        },
+                        "tipoCargo": {
+                          "codigo": "1",
+                          "descricao": "PRESIDENTE",
+                          "ativo": "true"
+                        },
+                        "evento": {
+                          "codigo": "369007",
+                          "codigoOperador": "53697",
+                          "dataEvento": "08/11/2023 15:39:49",
+                          "dataRegistro": "08/11/2023 15:39:55",
+                          "tipoEvento": {
+                            "codigo": "3191",
+                            "ativo": "true",
+                            "nome": "Alternância da Presidência",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-alternancia-da-presidencia"
+                          },
+                          "loginOperador": "48803201882",
+                          "nomeOperador": "Thiago Dias Soares de Azevedo",
+                          "instancias": null
+                        },
+                        "sequencial": "2",
+                        "descricaoAgente": "Senador Weverton"
+                      },
+                      {
+                        "codigo": "369064",
+                        "encontroRealizado": null,
+                        "agente": {
+                          "codigo": "75612",
+                          "parlamentar": {
+                            "codigo": "5732",
+                            "nome": "Rodrigo Pacheco",
+                            "siglaCasa": null,
+                            "siglaUf": null,
+                            "siglaPartido": null,
+                            "sexo": "M",
+                            "ramal": null,
+                            "mnemonico": "RPA",
+                            "urlFoto": null,
+                            "nomeCompleto": "Senador Rodrigo Pacheco"
+                          }
+                        },
+                        "tipoCargo": {
+                          "codigo": "1",
+                          "descricao": "PRESIDENTE",
+                          "ativo": "true"
+                        },
+                        "evento": {
+                          "codigo": "369063",
+                          "codigoOperador": "53697",
+                          "dataEvento": "08/11/2023 16:35:29",
+                          "dataRegistro": "08/11/2023 16:35:33",
+                          "tipoEvento": {
+                            "codigo": "3191",
+                            "ativo": "true",
+                            "nome": "Alternância da Presidência",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-alternancia-da-presidencia"
+                          },
+                          "loginOperador": "48803201882",
+                          "nomeOperador": "Thiago Dias Soares de Azevedo",
+                          "instancias": null
+                        },
+                        "sequencial": "3",
+                        "descricaoAgente": "Senador Rodrigo Pacheco"
+                      },
+                      {
+                        "codigo": "369219",
+                        "encontroRealizado": null,
+                        "agente": {
+                          "codigo": "4058",
+                          "parlamentar": {
+                            "codigo": "5352",
+                            "nome": "Rogério Carvalho",
+                            "siglaCasa": "SF",
+                            "siglaUf": "SE",
+                            "siglaPartido": "PT",
+                            "sexo": "M",
+                            "ramal": "3303-2201 / 2203",
+                            "mnemonico": "RCAR",
+                            "urlFoto": "https://www.senado.leg.br/senadores/img/fotos-oficiais/senador5352.jpg",
+                            "nomeCompleto": "Senador Rogério Carvalho (PT/SE)"
+                          }
+                        },
+                        "tipoCargo": {
+                          "codigo": "1",
+                          "descricao": "PRESIDENTE",
+                          "ativo": "true"
+                        },
+                        "evento": {
+                          "codigo": "369218",
+                          "codigoOperador": "33393",
+                          "dataEvento": "08/11/2023 18:19:17",
+                          "dataRegistro": "08/11/2023 18:26:28",
+                          "tipoEvento": {
+                            "codigo": "3191",
+                            "ativo": "true",
+                            "nome": "Alternância da Presidência",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-alternancia-da-presidencia"
+                          },
+                          "loginOperador": "halinemrc",
+                          "nomeOperador": "Haline Monique Rodrigues da Costa",
+                          "instancias": null
+                        },
+                        "sequencial": "4",
+                        "descricaoAgente": "Senador Rogério Carvalho"
+                      },
+                      {
+                        "codigo": "369222",
+                        "encontroRealizado": null,
+                        "agente": {
+                          "codigo": "75612",
+                          "parlamentar": {
+                            "codigo": "5732",
+                            "nome": "Rodrigo Pacheco",
+                            "siglaCasa": null,
+                            "siglaUf": null,
+                            "siglaPartido": null,
+                            "sexo": "M",
+                            "ramal": null,
+                            "mnemonico": "RPA",
+                            "urlFoto": null,
+                            "nomeCompleto": "Senador Rodrigo Pacheco"
+                          }
+                        },
+                        "tipoCargo": {
+                          "codigo": "1",
+                          "descricao": "PRESIDENTE",
+                          "ativo": "true"
+                        },
+                        "evento": {
+                          "codigo": "369221",
+                          "codigoOperador": "33393",
+                          "dataEvento": "08/11/2023 18:20:51",
+                          "dataRegistro": "08/11/2023 18:27:05",
+                          "tipoEvento": {
+                            "codigo": "3191",
+                            "ativo": "true",
+                            "nome": "Alternância da Presidência",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-alternancia-da-presidencia"
+                          },
+                          "loginOperador": "halinemrc",
+                          "nomeOperador": "Haline Monique Rodrigues da Costa",
+                          "instancias": null
+                        },
+                        "sequencial": "5",
+                        "descricaoAgente": "Senador Rodrigo Pacheco"
+                      },
+                      {
+                        "codigo": "369996",
+                        "encontroRealizado": null,
+                        "agente": {
+                          "codigo": "85766",
+                          "parlamentar": {
+                            "codigo": "470",
+                            "nome": "Chico Rodrigues",
+                            "siglaCasa": "SF",
+                            "siglaUf": "RR",
+                            "siglaPartido": "PSB",
+                            "sexo": "M",
+                            "ramal": "3303-2281",
+                            "mnemonico": "CRO",
+                            "urlFoto": "https://www.senado.leg.br/senadores/img/fotos-oficiais/senador470.jpg",
+                            "nomeCompleto": "Senador Chico Rodrigues (PSB/RR)"
+                          }
+                        },
+                        "tipoCargo": {
+                          "codigo": "1",
+                          "descricao": "PRESIDENTE",
+                          "ativo": "true"
+                        },
+                        "evento": {
+                          "codigo": "369995",
+                          "codigoOperador": "33393",
+                          "dataEvento": "08/11/2023 21:40:02",
+                          "dataRegistro": "08/11/2023 21:40:09",
+                          "tipoEvento": {
+                            "codigo": "3191",
+                            "ativo": "true",
+                            "nome": "Alternância da Presidência",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-alternancia-da-presidencia"
+                          },
+                          "loginOperador": "halinemrc",
+                          "nomeOperador": "Haline Monique Rodrigues da Costa",
+                          "instancias": null
+                        },
+                        "sequencial": "6",
+                        "descricaoAgente": "Senador Chico Rodrigues"
+                      },
+                      {
+                        "codigo": "370005",
+                        "encontroRealizado": null,
+                        "agente": {
+                          "codigo": "86021",
+                          "parlamentar": {
+                            "codigo": "5976",
+                            "nome": "Eduardo Girão",
+                            "siglaCasa": null,
+                            "siglaUf": null,
+                            "siglaPartido": "NOVO",
+                            "sexo": "M",
+                            "ramal": null,
+                            "mnemonico": "EGI",
+                            "urlFoto": null,
+                            "nomeCompleto": "Senador Eduardo Girão (NOVO)"
+                          }
+                        },
+                        "tipoCargo": {
+                          "codigo": "1",
+                          "descricao": "PRESIDENTE",
+                          "ativo": "true"
+                        },
+                        "evento": {
+                          "codigo": "370004",
+                          "codigoOperador": "33393",
+                          "dataEvento": "08/11/2023 21:56:14",
+                          "dataRegistro": "08/11/2023 21:56:21",
+                          "tipoEvento": {
+                            "codigo": "3191",
+                            "ativo": "true",
+                            "nome": "Alternância da Presidência",
+                            "iri": "http://www.senado.leg.br/eplenario#tipo-evento-alternancia-da-presidencia"
+                          },
+                          "loginOperador": "halinemrc",
+                          "nomeOperador": "Haline Monique Rodrigues da Costa",
+                          "instancias": null
+                        },
+                        "sequencial": "7",
+                        "descricaoAgente": "Senador Eduardo Girão"
+                      }
+                    ]
+                  }
+                },
+                "numeroEncontro": "169",
+                "numeroReuniao": null,
+                "realizado": "true",
+                "codigoSessaoOrdia": "25786",
+                "finalidade": null,
+                "tipoPresenca": "P",
+                "descricaoTipoPresenca": "Presencial",
+                "permitePresenca": "N",
+                "permiteVoto": "N",
+                "contemVotacaoSecreta": "N",
+                "acaoMultiplosItens": null,
+                "numeroEncontroReuniao": "169"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,225 @@
+{
+  "caso": "listar_blocos",
+  "tool": "senado_listar_blocos",
+  "args": {},
+  "gravadoEm": "2026-11-30T14:06:06.239Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/composicao/lista/blocos.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "ListaBlocoParlamentar": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/ListaBlocoParlamentarv4.xsd",
+          "Metadados": {
+            "Versao": "30/11/2026 01:20:20",
+            "VersaoServico": "4",
+            "DataVersaoServico": "2017-02-01",
+            "DescricaoDataSet": "Obtém a Lista e a Composição dos Blocos Parlamentares no Senado Federal."
+          },
+          "Blocos": {
+            "Bloco": [
+              {
+                "CodigoBloco": "346",
+                "NomeBloco": "Bloco Parlamentar Aliança",
+                "NomeApelido": "BLALIANÇA",
+                "DataCriacao": "2023-03-20",
+                "Membros": {
+                  "Membro": [
+                    {
+                      "Partido": {
+                        "CodigoPartido": "418",
+                        "SiglaPartido": "PP",
+                        "NomePartido": "Progressistas"
+                      },
+                      "DataAdesao": "2023-03-20"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "521",
+                        "SiglaPartido": "REPUBLICANOS",
+                        "NomePartido": "Republicanos"
+                      },
+                      "DataAdesao": "2023-03-20"
+                    }
+                  ]
+                }
+              },
+              {
+                "CodigoBloco": "358",
+                "NomeBloco": "Bloco Parlamentar Democracia",
+                "NomeApelido": "BLDEM",
+                "DataCriacao": "2025-02-18",
+                "Membros": {
+                  "Membro": [
+                    {
+                      "Partido": {
+                        "CodigoPartido": "582",
+                        "SiglaPartido": "UNIÃO",
+                        "NomePartido": "União Brasil"
+                      },
+                      "DataAdesao": "2025-02-18"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "577",
+                        "SiglaPartido": "PODE",
+                        "NomePartido": "Podemos"
+                      },
+                      "DataAdesao": "2025-02-18"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "33",
+                        "SiglaPartido": "MDB",
+                        "NomePartido": "Movimento Democrático Brasileiro"
+                      },
+                      "DataAdesao": "2025-02-18"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "66",
+                        "SiglaPartido": "PSDB",
+                        "NomePartido": "Partido da Social Democracia Brasileira"
+                      },
+                      "DataAdesao": "2025-02-18"
+                    }
+                  ]
+                }
+              },
+              {
+                "CodigoBloco": "359",
+                "NomeBloco": "Bloco Parlamentar Pelo Brasil",
+                "NomeApelido": "BLPBR",
+                "DataCriacao": "2025-02-18",
+                "Membros": {
+                  "Membro": [
+                    {
+                      "Partido": {
+                        "CodigoPartido": "20",
+                        "SiglaPartido": "PDT",
+                        "NomePartido": "Partido Democrático Trabalhista"
+                      },
+                      "DataAdesao": "2025-02-18"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "71",
+                        "SiglaPartido": "PT",
+                        "NomePartido": "Partido dos Trabalhadores"
+                      },
+                      "DataAdesao": "2025-02-18"
+                    }
+                  ]
+                }
+              },
+              {
+                "CodigoBloco": "357",
+                "NomeBloco": "Bloco Parlamentar Vanguarda",
+                "NomeApelido": "BLVANG",
+                "DataCriacao": "2025-02-03",
+                "Membros": {
+                  "Membro": [
+                    {
+                      "Partido": {
+                        "CodigoPartido": "578",
+                        "SiglaPartido": "AVANTE",
+                        "NomePartido": "Avante"
+                      },
+                      "DataAdesao": "2026-04-16"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "523",
+                        "SiglaPartido": "PL",
+                        "NomePartido": "Partido Liberal"
+                      },
+                      "DataAdesao": "2025-02-03"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "566",
+                        "SiglaPartido": "NOVO",
+                        "NomePartido": "Partido Novo"
+                      },
+                      "DataAdesao": "2025-02-03"
+                    }
+                  ]
+                }
+              },
+              {
+                "CodigoBloco": "335",
+                "NomeBloco": "Bloco Parlamentar da Resistência Democrática",
+                "NomeApelido": "BLPRD",
+                "DataCriacao": "2023-02-01",
+                "Membros": {
+                  "Membro": [
+                    {
+                      "Partido": {
+                        "CodigoPartido": "565",
+                        "SiglaPartido": "REDE",
+                        "NomePartido": "Rede Sustentabilidade"
+                      },
+                      "DataAdesao": "2023-04-25",
+                      "DataDesligamento": "2024-01-30"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "63",
+                        "SiglaPartido": "PSB",
+                        "NomePartido": "Partido Socialista Brasileiro"
+                      },
+                      "DataAdesao": "2023-02-01"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "66",
+                        "SiglaPartido": "PSDB",
+                        "NomePartido": "Partido da Social Democracia Brasileira"
+                      },
+                      "DataAdesao": "2023-02-01",
+                      "DataDesligamento": "2023-02-01"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "71",
+                        "SiglaPartido": "PT",
+                        "NomePartido": "Partido dos Trabalhadores"
+                      },
+                      "DataAdesao": "2023-02-01",
+                      "DataDesligamento": "2025-02-17"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "557",
+                        "SiglaPartido": "PSD",
+                        "NomePartido": "Partido Social Democrático"
+                      },
+                      "DataAdesao": "2023-02-01"
+                    },
+                    {
+                      "Partido": {
+                        "CodigoPartido": "565",
+                        "SiglaPartido": "REDE",
+                        "NomePartido": "Rede Sustentabilidade"
+                      },
+                      "DataAdesao": "2023-02-01",
+                      "DataDesligamento": "2023-02-01"
+                    }
+                  ]
+                }
+              },
+              {
+                "CodigoBloco": "337",
+                "NomeBloco": "Minoria",
+                "NomeApelido": "Minoria",
+                "DataCriacao": "2023-02-03"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "caso": "ecidadania_consultas_votos-sem-d1",
+  "tool": "senado_ecidadania_consultas_votos",
+  "args": {
+    "ordenarPor": "total",
+    "ordem": "desc",
+    "limite": 2
+  },
+  "gravadoEm": "2026-11-30T14:05:49.908Z",
+  "interacoes": []
+}

@@ -1,0 +1,64 @@
+{
+  "caso": "ecidadania_listar_ideias-aberta",
+  "tool": "senado_ecidadania_listar_ideias",
+  "args": {
+    "status": "aberta",
+    "limite": 2
+  },
+  "gravadoEm": "2026-11-30T14:06:09.199Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://www12.senado.leg.br/ecidadania/restcolecaomaisideia",
+      "status": 200,
+      "contentType": "application/json; charset=UTF-8",
+      "json": [
+        {
+          "count": "802",
+          "dataLimite": "24 de março de 2027",
+          "apoiamentos": "15.034",
+          "habilitadaVotacao": true,
+          "porcentagemFavor": 75,
+          "titulo": "Piso salarial de R$ 5.550/40h semanais para designer júnior (gráfico, produto, industrial)",
+          "id": 262003
+        },
+        {
+          "count": "387",
+          "dataLimite": "13 de fevereiro de 2027",
+          "apoiamentos": "32.343",
+          "habilitadaVotacao": true,
+          "porcentagemFavor": 161,
+          "titulo": "Reduzir salário de deputados e senadores, extinguir auxílios e cortar cotas parlamentares.",
+          "id": 248909
+        },
+        {
+          "count": "182",
+          "dataLimite": "17 de dezembro de 2026",
+          "apoiamentos": "33.253",
+          "habilitadaVotacao": true,
+          "porcentagemFavor": 166,
+          "titulo": "Projeto de LEI Desfacilitadora da Violência Vicária",
+          "id": 233198
+        },
+        {
+          "count": "51",
+          "dataLimite": "5 de dezembro de 2026",
+          "apoiamentos": "2.158",
+          "habilitadaVotacao": true,
+          "porcentagemFavor": 10,
+          "titulo": "Instituição do Piso Salarial Nacional de R$ 6.000,00 e da Jornada Máxima de 30h/semana.",
+          "id": 231178
+        },
+        {
+          "count": "47",
+          "dataLimite": "17 de dezembro de 2026",
+          "apoiamentos": "6.405",
+          "habilitadaVotacao": true,
+          "porcentagemFavor": 32,
+          "titulo": "Reajuste de dias letivos para 180 dias e proibição de sábado letivo.",
+          "id": 233330
+        }
+      ]
+    }
+  ]
+}
