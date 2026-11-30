@@ -65,20 +65,53 @@ export function parseOficio(o: any, ano?: number, incluirEmendas = false) {
   return base;
 }
 
+/**
+ * Filtro por ano + página do modo `tipo: emendas`. Até a 3.28.1 `ano`, `limite` e `pagina` só
+ * valiam para `oficios` (estava escrito, mas ninguém lê schema assim): "emendas de 2023" devolvia
+ * os 7.513 lotes da base, de vários anos, numa resposta só (achado da calibração do plano de
+ * quatro camadas, 30/11/2026). `ano` é o ano do ORÇAMENTO (`anoExecucao`) — o mesmo sentido que
+ * já tinha em `oficios`: a `LOA 29/2023` é o orçamento de 2024.
+ */
+export function paginarLotesDeEmendas<T extends { anoExecucao: string | null }>(
+  lotes: T[],
+  ano: number | undefined,
+  limite: number,
+  pagina: number,
+) {
+  const filtrados = ano ? lotes.filter((l) => String(l.anoExecucao) === String(ano)) : lotes;
+  const inicio = (pagina - 1) * limite;
+  const emendas = filtrados.slice(inicio, inicio + limite);
+  const resto = filtrados.length - (inicio + emendas.length);
+  return {
+    ano: ano ?? null,
+    count: emendas.length,
+    total: filtrados.length,
+    pagina,
+    ...(resto > 0
+      ? {
+          aviso:
+            `Exibindo ${emendas.length} de ${filtrados.length} lotes de emendas` +
+            `${ano ? ` do orçamento de ${ano}` : " (todos os anos — filtre por `ano`)"}. Use pagina=${pagina + 1} para os próximos.`,
+        }
+      : {}),
+    emendas,
+  };
+}
+
 export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) {
   // K1. senado_orcamento_parlamentar (tipo: emendas | oficios)
   server.tool(
     "senado_orcamento_parlamentar",
     "Emendas parlamentares ao orçamento da União, conforme `tipo` (padrão `emendas`). " +
-      "`tipo: emendas` (proposição) → `{ tipo, count, emendas }`, cada item (lote de emendas de um autor) com `autor`, `codigoAutor`, `quantidadeEmendas`, `anoExecucao`, `materia` (peça orçamentária, p.ex. `LOA 29/2023`), `tipoPl`, `dataOperacao` e `ativo`. " +
+      "`tipo: emendas` (proposição) → `{ tipo, ano, count, total, pagina, aviso?, emendas }`, cada item (lote de emendas de um autor) com `autor`, `codigoAutor`, `quantidadeEmendas`, `anoExecucao`, `materia` (peça orçamentária, p.ex. `LOA 29/2023`, que é o orçamento de 2024), `tipoPl`, `dataOperacao` e `ativo`; a base tem milhares de lotes de vários anos — filtre pelo `ano` do orçamento (= `anoExecucao`) e pagine com `limite`/`pagina`; `total` é quantos lotes passam no filtro. " +
       "`tipo: oficios` (execução — indicação de destino de emendas já aprovadas) → `{ tipo, ano, count, total, aviso?, oficios }`, cada ofício com `id`, `autor`, `protocolo`, `dataInclusao` e `quantidadeEmendas`; filtre pelo `ano` do orçamento da emenda (recomendado — a base cobre vários anos), pagine com `limite`/`pagina`, e use `incluirEmendas: true` para o detalhe de cada emenda (favorecido, CNPJ, órgão, nota de empenho). " +
       "Nota: no modo oficios, o ofício é o documento de execução que indica o destino do recurso de uma emenda já aprovada (posterior à proposição); a data do ofício difere do ano do orçamento. " +
       "Para a execução do orçamento interno do próprio Senado (despesas/receitas) use `senado_execucao_orcamentaria`.",
     {
       tipo: z.enum(["emendas", "oficios"]).optional().default("emendas").describe("emendas (lotes de emendas propostas) ou oficios (ofícios de indicação de destino)"),
-      ano: z.number().int().min(1990).max(2100).optional().describe("Ano do orçamento da emenda (filtra tipo=oficios pelo ano das emendas)"),
-      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de ofícios por página (tipo=oficios; padrão 50)"),
-      pagina: z.number().int().min(1).optional().default(1).describe("Página de ofícios (tipo=oficios; padrão 1)"),
+      ano: z.number().int().min(1990).max(2100).optional().describe("Ano do orçamento da emenda: em tipo=emendas filtra os lotes por `anoExecucao`; em tipo=oficios, os ofícios pelo ano das emendas"),
+      limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de lotes (tipo=emendas) ou ofícios (tipo=oficios) por página; padrão 50"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página de lotes ou ofícios (padrão 1)"),
       incluirEmendas: z.boolean().optional().default(false).describe("tipo=oficios: incluir o detalhe das emendas (favorecido, CNPJ, nota de empenho)"),
     },
     async (params) => {
@@ -126,15 +159,20 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
           CACHE_SEMI_STATIC,
           () => upstreamFetch("/orcamento/lista", {}, baseUrl),
         );
-        const emendas = digArrayRoot(
+        const lotes = digArrayRoot(
           response,
           [["ListaLoteEmendas", "LotesEmendasOrcamento", "LoteEmendasOrcamento"]],
           "senado_orcamento_parlamentar:emendas",
         ).map(parseEmenda);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/orcamento/lista", {
-          dataset_id: "tipo=emendas", retrieved_at: fetchedAt,
+          dataset_id: `tipo=emendas${params.ano ? `; ano=${params.ano}` : ""}`,
+          reference_period: params.ano ? String(params.ano) : undefined,
+          retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({ tipo, count: emendas.length, emendas }, prov);
+        return resultWithProvenance(
+          { tipo, ...paginarLotesDeEmendas(lotes, params.ano, params.limite ?? 50, params.pagina ?? 1) },
+          prov,
+        );
       } catch (e) {
         return errorFrom(e, "Erro ao obter dados orçamentários");
       }

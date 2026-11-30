@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseEmenda, parseOficio } from "../../src/tools/orcamento.js";
+import { paginarLotesDeEmendas, parseEmenda, parseOficio } from "../../src/tools/orcamento.js";
 
 describe("parseEmenda", () => {
   // Real shape from ListaLoteEmendas.LotesEmendasOrcamento.LoteEmendasOrcamento[].
@@ -85,5 +85,36 @@ describe("parseOficio (BUG-038)", () => {
     expect(r.id).toBeNull();
     expect(r.autor).toBeNull();
     expect(r.quantidadeEmendas).toBe(0);
+  });
+});
+
+describe("paginarLotesDeEmendas (achado de 30/11/2026)", () => {
+  const lote = (ano: string | null, autor: string) => ({ anoExecucao: ano, autor });
+  const base = [lote("2024", "A"), lote("2023", "B"), lote("2024", "C"), lote(null, "D"), lote("2024", "E")];
+
+  it("ano filtra por anoExecucao (o ano do orçamento), com total do filtro", () => {
+    const r = paginarLotesDeEmendas(base, 2024, 50, 1);
+    expect(r).toMatchObject({ ano: 2024, total: 3, count: 3, pagina: 1 });
+    expect(r.emendas.map((e) => e.autor)).toEqual(["A", "C", "E"]);
+    expect(r).not.toHaveProperty("aviso");
+  });
+
+  it("corta no limite e o aviso aponta a próxima página e o ano", () => {
+    const r = paginarLotesDeEmendas(base, 2024, 2, 1);
+    expect(r).toMatchObject({ total: 3, count: 2 });
+    expect(r.aviso).toContain("orçamento de 2024");
+    expect(r.aviso).toContain("pagina=2");
+  });
+
+  it("sem ano, o aviso sugere filtrar", () => {
+    const r = paginarLotesDeEmendas(base, undefined, 2, 1);
+    expect(r).toMatchObject({ ano: null, total: 5, count: 2 });
+    expect(r.aviso).toContain("filtre por `ano`");
+  });
+
+  it("última página traz o resto, sem aviso", () => {
+    const r = paginarLotesDeEmendas(base, undefined, 2, 3);
+    expect(r.emendas.map((e) => e.autor)).toEqual(["E"]);
+    expect(r).not.toHaveProperty("aviso");
   });
 });
