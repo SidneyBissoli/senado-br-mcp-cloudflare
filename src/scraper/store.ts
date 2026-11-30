@@ -13,7 +13,27 @@
  * ecidadania_detalhe fire-and-forget (ctx.waitUntil), deduped by content_hash.
  */
 
+import { logger } from "../utils/logger.js";
 import { contentHash, type Entidade } from "./pipeline.js";
+
+/**
+ * Registra uma leitura do D1 que falhou e foi contornada. Até a 3.33.0 esses `catch` eram mudos: logo depois
+ * do deploy da 3.33.0 (30/11/2026) consultas e ideias responderam com a amostra ao vivo de 5 itens e não houve
+ * como saber por quê. Os logs do Worker são persistidos (`[observability.logs]`): procure `d1_leitura_falhou`.
+ */
+export function avisarFalhaDoD1(leitura: string, erro: unknown): void {
+  logger.warn("d1_leitura_falhou", { leitura, erro: erro instanceof Error ? `${erro.name}: ${erro.message}` : String(erro) });
+}
+
+/** Uma leitura do D1 com UMA retentativa: falha passageira não derruba a lista para a amostra ao vivo. */
+export async function lerD1ComRetentativa<T>(leitura: string, f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    avisarFalhaDoD1(`${leitura} (1ª tentativa)`, e);
+    return await f();
+  }
+}
 
 export interface ReadMeta {
   fonte: "d1" | "ao-vivo" | "d1-stale";
@@ -44,7 +64,9 @@ export function avisoAmostraParcial(n: number, motivo: string): string {
   const onde =
     motivo === "d1-indisponivel"
       ? ` O conjunto completo é servido pelo servidor hospedado (${SERVIDOR_HOSPEDADO_MCP}).`
-      : "";
+      : motivo === "d1-falhou"
+        ? " A leitura do acervo falhou agora (falha passageira do banco): repita a chamada em instantes para o conjunto completo."
+        : "";
   return (
     `Lista PARCIAL: ${porque}, então esta resposta ` +
     (n === 0
@@ -110,7 +132,8 @@ export async function readCurrentStatus(
       .bind(entidade, entityId)
       .first<{ status: string | null; scraped_at: string }>();
     return row && row.status ? { status: row.status, scrapedAt: row.scraped_at } : null;
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("readCurrentStatus", e);
     return null;
   }
 }
@@ -142,12 +165,13 @@ export async function resolveList(
   const fallbackOnStale = opts.fallbackOnStale ?? true;
   let d1Items: any[] = [];
   let lastScrapedAt: string | null = null;
+  let d1Falhou = false;
 
   if (db) {
     try {
-      const cur = await readCurrent(db, entidade);
+      const cur = await lerD1ComRetentativa(`readCurrent:${entidade}`, () => readCurrent(db, entidade));
       d1Items = cur.items;
-      const goodRunAt = await lastGoodRunAt(db, entidade);
+      const goodRunAt = await lerD1ComRetentativa(`lastGoodRunAt:${entidade}`, () => lastGoodRunAt(db, entidade));
       // Corpus entities (fallbackOnStale:false) take freshness from the corpus 'ok' run ONLY: with no
       // such run yet (cold start, lastGoodRunAt=NULL) we must NOT trust the row-max scraped_at — the 2h
       // metric splice could have inserted fresh hot rows without a corpus run, which would falsely read
@@ -157,8 +181,10 @@ export async function resolveList(
       if (d1Items.length > 0 && !isStale(lastScrapedAt, staleMaxMin, now)) {
         return { items: d1Items, meta: { fonte: "d1", lastScrapedAt, possivelDesatualizacao: false } };
       }
-    } catch {
-      // D1 read failed — treat as empty and fall back to live.
+    } catch (e) {
+      // D1 read failed twice — fall back to live, saying so (motivo "d1-falhou", not "d1-vazio").
+      avisarFalhaDoD1(`resolveList:${entidade}`, e);
+      d1Falhou = true; // itens já lidos (só lastGoodRunAt falhou) seguem valendo abaixo
     }
   }
 
@@ -174,7 +200,7 @@ export async function resolveList(
   // D1 stale, empty, or unavailable → fall back to live (fresh).
   try {
     const live = await liveScrape();
-    const motivo = !db ? "d1-indisponivel" : d1Items.length === 0 ? "d1-vazio" : "d1-desatualizado";
+    const motivo = !db ? "d1-indisponivel" : d1Falhou ? "d1-falhou" : d1Items.length === 0 ? "d1-vazio" : "d1-desatualizado";
     return {
       items: live,
       meta: {

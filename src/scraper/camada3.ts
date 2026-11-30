@@ -18,6 +18,7 @@
  * com parâmetros ligados (`?`).
  */
 
+import { avisarFalhaDoD1 } from "./store.js";
 import { tabelaC3, TABELA_CONTROLE_C3 } from "./camada3-tabelas.js";
 import {
   type ConsultaResumo,
@@ -374,7 +375,8 @@ export async function metaDaC3(db: D1Database | undefined, tabelas: readonly str
     const idadeMin = geradoEm ? (now.getTime() - new Date(geradoEm).getTime()) / 60000 : Infinity;
     const velha = idadeMin > staleMaxMin;
     return { fonte: "camada3", lastScrapedAt: geradoEm, possivelDesatualizacao: velha, ...(velha ? { motivo: "camada3-desatualizada" } : {}) };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("metaDaC3", e);
     return null;
   }
 }
@@ -407,7 +409,8 @@ export async function consultasDaC3(db: D1Database | undefined, staleMaxMin: num
       ...(rs.results ?? []).map(consultaDaC3),
     ];
     return { items, meta: { ...meta, itensDoCorpus: extras.length } };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("consultasDaC3", e);
     return null;
   }
 }
@@ -427,7 +430,8 @@ export async function eventosDaC3(db: D1Database | undefined, staleMaxMin: numbe
       ...(rs.results ?? []).map(eventoDaC3),
     ];
     return { items, meta: { ...meta, itensDoCorpus: extras.length } };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("eventosDaC3", e);
     return null;
   }
 }
@@ -473,7 +477,8 @@ export async function acervoDaC3(
       return itens.map((i) => (doBanco.has(i.id) ? { ...i, votosPorUf: mapa.get(i.id) ?? {} } : i));
     };
     return { items, meta: { ...meta, itensDoCorpus: extras.length }, completar };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("acervoDaC3", e);
     return null;
   }
 }
@@ -552,7 +557,8 @@ export async function paginaDeIdeiasDaC3(
     const contagem = db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`);
     const n = (await (p.status ? contagem.bind(p.status) : contagem).first<{ n: number }>())?.n ?? 0;
     return { items, total: Number(n) + extras.length, meta: { ...meta, itensDoCorpus: extras.length } };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("paginaDeIdeiasDaC3", e);
     return null;
   }
 }
@@ -582,7 +588,8 @@ export async function ideiasParaEnqueteDaC3(
     const extrasQ = extras.filter((i) => i.apoios >= o.minimo);
     const topo = [...extrasQ, ...(top.results ?? []).map((l) => ideiaDaC3(l))].sort((a, b) => b.apoios - a.apoios || b.id - a.id).slice(0, o.topo);
     return { analisadas: (n?.n ?? 0) + extras.length, qualificadas: (q?.n ?? 0) + extrasQ.length, topo, meta: { ...meta, itensDoCorpus: extras.length } };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("ideiasParaEnqueteDaC3", e);
     return null;
   }
 }
@@ -610,7 +617,8 @@ export async function ideiaInteiraDaC3(db: D1Database | undefined, id: number, s
     ]);
     const detalhe = detalheDaC3(linha, tl.results ?? [], props.get(id) ?? []);
     return { linha, detalhe, serieApoios: ap.results ?? [], situacoes: si.results ?? [], meta };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("ideiaInteiraDaC3", e);
     return null;
   }
 }
@@ -628,7 +636,8 @@ export async function consultaInteiraDaC3(
     if (!linha) return null;
     const s = await db.prepare(`SELECT id, voto, votos, desde, ate, leituras, origem FROM ${T.serieVotos} WHERE id = ?`).bind(id).all<PontoVotosC3>();
     return { linha, serie: s.results ?? [], meta };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("consultaInteiraDaC3", e);
     return null;
   }
 }
@@ -649,7 +658,8 @@ export async function eventoInteiroDaC3(
       db.prepare(`SELECT texto FROM ${T.convidados} WHERE id = ? ORDER BY ordem`).bind(id).all<{ texto: string }>(),
     ]);
     return { linha, pauta: (p.results ?? []).map((x) => x.texto), convidados: (c.results ?? []).map((x) => x.texto), meta };
-  } catch {
+  } catch (e) {
+    avisarFalhaDoD1("eventoInteiroDaC3", e);
     return null;
   }
 }

@@ -6,6 +6,21 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.33.1] - 2026-11-30
+
+### Fixed
+
+- **Amostra ao vivo do e-Cidadania não passa mais por universo.** Logo depois do deploy da 3.33.0, uma falha de
+  leitura do D1 fez `senado_ecidadania_listar_consultas` e `_listar_ideias` responderem com os 5 destaques do
+  portal — e o `total` novo da 3.33.0 dizia "Exibindo 3 de 5 consultas" (são 7.776), com o aviso de amostra
+  parcial enterrado em `meta`. Na amostra ao vivo (`meta.amostraParcial`) as listas, a análise e o acervo de
+  votos agora respondem `total: null`, com o aviso da amostra no topo da resposta.
+- **Falha do D1 tem uma retentativa e deixa rastro.** Os `catch` das leituras do D1 (`resolveList`, `readCurrentStatus` e as nove
+  leituras da camada 3) eram mudos — não houve como saber por que o D1 falhou. Cada falha agora vai ao log
+  persistido do Worker (`d1_leitura_falhou`, com a mensagem do erro); a leitura do corpus tenta de novo uma vez
+  antes de cair para a amostra ao vivo; e a falha sai com `motivo: "d1-falhou"` (era `d1-vazio`, falso) e um
+  aviso que manda repetir a chamada.
+
 ## [3.33.0] - 2026-11-30
 
 ### Changed
