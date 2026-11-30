@@ -4,7 +4,9 @@
  * List/analysis tools read the latest snapshot from ecidadania_current (populated by the Cron),
  * degrading gracefully so they NEVER break and NEVER serve stale data silently:
  *   - D1 fresh           -> serve D1            (possivelDesatualizacao: false)
- *   - D1 stale / empty   -> fall back to live   (possivelDesatualizacao: false; fonte: "ao-vivo")
+ *   - D1 stale / empty   -> fall back to live   (possivelDesatualizacao: false; fonte: "ao-vivo";
+ *                           amostraParcial: true + aviso — the live path is only the portal's
+ *                           highlights, never the full set)
  *   - live also fails    -> serve stale D1 if any, flagged (possivelDesatualizacao: true), else rethrow
  *
  * Detail tools (obter_*) stay live for freshness and write their richer payload through to
@@ -18,6 +20,40 @@ export interface ReadMeta {
   lastScrapedAt: string | null;
   possivelDesatualizacao: boolean;
   motivo?: string;
+  /** true quando a lista é só a amostra ao vivo (destaques do portal), não o conjunto. */
+  amostraParcial?: true;
+  /** Diz ao leitor, em pt-BR, o que a amostra parcial deixa de fora. */
+  aviso?: string;
+}
+
+export const SERVIDOR_HOSPEDADO_MCP = "https://senado.sidneybissoli.com/mcp";
+
+/**
+ * O aviso da amostra ao vivo. Até a 3.28.0 o caminho ao vivo devolvia os ~5 destaques do
+ * portal com `possivelDesatualizacao: false` e nada mais: no canal stdio (pacote npm, sem
+ * D1) "consultas abertas" eram 5 de ~7,7 mil, encerradas/convertidas saíam VAZIAS e as
+ * análises (consenso, polarização, ranking) corriam sobre essas 5 — tudo com cara de
+ * resposta completa (achado da camada 2 do plano de quatro camadas, 30/11/2026). A amostra
+ * continua útil (é o que está em destaque agora); o que não pode é passar por conjunto.
+ */
+export function avisoAmostraParcial(n: number, motivo: string): string {
+  const porque =
+    motivo === "d1-indisponivel"
+      ? "este canal (pacote npm / stdio) não tem o acervo do projeto"
+      : "o acervo do projeto está indisponível ou desatualizado neste momento";
+  const onde =
+    motivo === "d1-indisponivel"
+      ? ` O conjunto completo é servido pelo servidor hospedado (${SERVIDOR_HOSPEDADO_MCP}).`
+      : "";
+  return (
+    `Lista PARCIAL: ${porque}, então esta resposta ` +
+    (n === 0
+      ? "não traz nenhum item — a leitura ao vivo do portal e-Cidadania não cobre este recorte, e a lista vazia NÃO significa que ele não exista. "
+      : `traz só ${n === 1 ? "o item" : `os ${n} itens`} em destaque no portal e-Cidadania agora, não o conjunto completo. `) +
+    "Itens encerrados, convertidos ou removidos não " +
+    "aparecem aqui, e contagens, rankings e análises valem só para esta amostra — não afirme que não existem " +
+    `outros.${onde}`
+  );
 }
 
 export function isStale(lastScrapedAt: string | null, maxMin: number, now: Date = new Date()): boolean {
@@ -138,6 +174,7 @@ export async function resolveList(
   // D1 stale, empty, or unavailable → fall back to live (fresh).
   try {
     const live = await liveScrape();
+    const motivo = !db ? "d1-indisponivel" : d1Items.length === 0 ? "d1-vazio" : "d1-desatualizado";
     return {
       items: live,
       meta: {
@@ -148,7 +185,9 @@ export async function resolveList(
         // nothing (consultas_votos' live path is a no-op `[]`), so it claims no instant.
         lastScrapedAt: live.length > 0 ? new Date().toISOString() : null,
         possivelDesatualizacao: false,
-        motivo: !db ? "d1-indisponivel" : d1Items.length === 0 ? "d1-vazio" : "d1-desatualizado",
+        motivo,
+        amostraParcial: true,
+        aviso: avisoAmostraParcial(live.length, motivo),
       },
     };
   } catch (liveErr) {
