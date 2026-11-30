@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "3.31.0",
+  "version": "3.32.0",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -20665,7 +20665,7 @@
         "additionalProperties": false,
         "properties": {
           "codigoColegiado": {
-            "description": "secao=relatorias: código do colegiado",
+            "description": "Só em secao=relatorias: código do colegiado (em outra seção é recusado)",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20677,13 +20677,13 @@
             "type": "integer"
           },
           "codigoParlamentar": {
-            "description": "secao=relatorias: código do parlamentar relator",
+            "description": "Só em secao=relatorias: código do parlamentar RELATOR (para emendas de um parlamentar use codigoParlamentarAutor; em outra seção é recusado)",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "codigoParlamentarAutor": {
-            "description": "secao=emendas: código do parlamentar autor",
+            "description": "Só em secao=emendas: código do parlamentar AUTOR da emenda (em outra seção é recusado)",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20697,7 +20697,7 @@
             "type": "string"
           },
           "dataReferencia": {
-            "description": "secao=relatorias/prazos: vigentes nesta data (YYYYMMDD ou YYYY-MM-DD)",
+            "description": "Só em secao=relatorias/prazos: vigentes nesta data (YYYYMMDD ou YYYY-MM-DD; em emendas é recusado)",
             "type": "string"
           },
           "idProcesso": {
@@ -26129,7 +26129,7 @@
         "additionalProperties": false,
         "properties": {
           "cargo": {
-            "description": "Cargo (busca parcial)",
+            "description": "Cargo, carreira ou especialidade (busca parcial, sem acento): casa `cargo` (a especialidade, ex.: \"analista de processo legislativo\"), `categoria` (a carreira, ex.: \"tecnico legislativo\", \"consultor legislativo\") ou `especialidade`",
             "type": "string"
           },
           "limite": {

@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "3.31.0",
-    "sha256": "f9f7cd3260ef4cb97050161a5224b245254ae8e46e1e941c386285cafbf7b9e5",
+    "versao": "3.32.0",
+    "sha256": "bffcb044748b4de6d747e340054846fa47498e5b645e66b01053021ef8b6af0f",
     "conteudo": {
       "full": {
         "initialize": {
@@ -20779,7 +20779,7 @@
               "additionalProperties": false,
               "properties": {
                 "codigoColegiado": {
-                  "description": "secao=relatorias: código do colegiado",
+                  "description": "Só em secao=relatorias: código do colegiado (em outra seção é recusado)",
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
@@ -20791,13 +20791,13 @@
                   "type": "integer"
                 },
                 "codigoParlamentar": {
-                  "description": "secao=relatorias: código do parlamentar relator",
+                  "description": "Só em secao=relatorias: código do parlamentar RELATOR (para emendas de um parlamentar use codigoParlamentarAutor; em outra seção é recusado)",
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
                 },
                 "codigoParlamentarAutor": {
-                  "description": "secao=emendas: código do parlamentar autor",
+                  "description": "Só em secao=emendas: código do parlamentar AUTOR da emenda (em outra seção é recusado)",
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
@@ -20811,7 +20811,7 @@
                   "type": "string"
                 },
                 "dataReferencia": {
-                  "description": "secao=relatorias/prazos: vigentes nesta data (YYYYMMDD ou YYYY-MM-DD)",
+                  "description": "Só em secao=relatorias/prazos: vigentes nesta data (YYYYMMDD ou YYYY-MM-DD; em emendas é recusado)",
                   "type": "string"
                 },
                 "idProcesso": {
@@ -26243,7 +26243,7 @@
               "additionalProperties": false,
               "properties": {
                 "cargo": {
-                  "description": "Cargo (busca parcial)",
+                  "description": "Cargo, carreira ou especialidade (busca parcial, sem acento): casa `cargo` (a especialidade, ex.: \"analista de processo legislativo\"), `categoria` (a carreira, ex.: \"tecnico legislativo\", \"consultor legislativo\") ou `especialidade`",
                   "type": "string"
                 },
                 "limite": {
@@ -41976,7 +41976,7 @@
               "additionalProperties": false,
               "properties": {
                 "cargo": {
-                  "description": "Cargo (busca parcial)",
+                  "description": "Cargo, carreira ou especialidade (busca parcial, sem acento): casa `cargo` (a especialidade, ex.: \"analista de processo legislativo\"), `categoria` (a carreira, ex.: \"tecnico legislativo\", \"consultor legislativo\") ou `especialidade`",
                   "type": "string"
                 },
                 "limite": {

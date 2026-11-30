@@ -50,6 +50,8 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
   { id: "a-obter_processo", tool: "senado_obter_processo", question: "Qual a ementa do processo 8503515 do Senado?", mustMatch: [/Sistema Tributário Nacional/i] },
   { id: "a-processo_detalhe", tool: "senado_processo_detalhe", alsoOk: ["senado_obter_materia"], question: "Quem foi o relator da PEC 45/2019 (processo 8503515) na CCJ do Senado?", mustMatch: [/Eduardo Braga/] },
   { id: "a-autores_atuais", tool: "senado_autores_atuais", question: "No cadastro de autores atuais do Senado, quais autores são do Acre e quantas matérias cada um tem?", mustMatch: [/Alan Rick/, /Bittar/] },
+  // Armadilha de parâmetro (c): o relator no lugar do autor devolvia as 837 emendas do processo.
+  { id: "a-processo_detalhe-emendas-autor", tool: "senado_processo_detalhe", question: "Quantas emendas o senador Alan Rick (código 5672) apresentou à PEC 45/2019 (processo 8503515)?", mustMatch: [/\b32\b/], mustNotMatch: [/837/] },
   { id: "a-tabelas_processo", tool: "senado_tabelas_processo", question: "Na tabela de siglas de processos do Senado, o que significa a sigla PEC?", mustMatch: [/Proposta de Emenda à Constituição/i] },
 
   // ── Votações ─────────────────────────────────────────────────────────────
@@ -101,6 +103,8 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
   { id: "a-ceaps", tool: "senado_ceaps", question: "Quanto os senadores gastaram de cota parlamentar (CEAPS) em 2023, no total e por tipo de despesa?", mustMatch: [/29[.,]0\d|29 milh/i] },
   { id: "a-senadores_admin", tool: "senado_senadores_admin", question: "Onde ficam os escritórios de apoio dos senadores do Acre?", mustMatch: [/Rio Branco/i] },
   { id: "a-servidores", tool: "senado_servidores", question: "Quantos servidores ativos trabalham em toda a estrutura subordinada à Secretaria-Geral da Mesa (SGM) do Senado?", mustMatch: [/SGM|Secretaria[- ]Geral da Mesa/, /\b\d{3}\b/] },
+  // Filtro que zerava (c): técnico legislativo é CATEGORIA, não cargo.
+  { id: "a-servidores-tecnicos-legislativos", tool: "senado_servidores", alsoOk: ["senado_pessoal_tabelas"], question: "Quantos técnicos legislativos ativos há no Senado?", mustMatch: [/\b\d{3}\b/], mustNotMatch: [/\b(nenhum|zero)\b/i] },
   { id: "a-remuneracoes_servidores", tool: "senado_remuneracoes_servidores", question: "Quantos registros teve a folha de pagamento do Senado em janeiro de 2025?", mustMatch: [/14[.,]?973/] },
   { id: "a-horas_extras", tool: "senado_horas_extras", question: "Qual o valor total pago em horas extras a servidores do Senado em janeiro de 2025?", mustMatch: [/755/] },
   { id: "a-pessoal_tabelas", tool: "senado_pessoal_tabelas", question: "Quantas funções comissionadas de nível FC-4 o Senado tem?", mustMatch: [/\b33\b/] },

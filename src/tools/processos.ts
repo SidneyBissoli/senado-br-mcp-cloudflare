@@ -207,6 +207,40 @@ export function parseProcessoDetalhe(p: any) {
   };
 }
 
+/** Filtros que só existem em algumas seções de `senado_processo_detalhe`. */
+const FILTROS_DA_SECAO: Record<"emendas" | "relatorias" | "prazos", ReadonlyArray<string>> = {
+  emendas: ["codigoParlamentarAutor"],
+  relatorias: ["codigoParlamentar", "codigoColegiado", "dataReferencia"],
+  prazos: ["dataReferencia"],
+};
+
+/**
+ * Recusa um filtro passado na seção em que ele não vale. Até a 3.31.0 a seção montava o pedido só com
+ * os filtros dela e o resto caía em silêncio: `secao: emendas` com `codigoParlamentar` (o filtro de
+ * RELATOR) devolvia as 837 emendas da PEC 45/2019 em vez das 32 do senador — e o modelo as apresentava
+ * como dele (varredura de lacunas de 30/11/2026, padrão (c)). Erro que NOMEIA o filtro certo o modelo
+ * corrige na chamada seguinte; lista inteira com cara de filtrada vira número errado.
+ */
+export function filtroForaDaSecao(
+  secao: "emendas" | "relatorias" | "prazos",
+  params: Record<string, unknown>,
+): string | null {
+  const todos = new Set(Object.values(FILTROS_DA_SECAO).flat());
+  const fora = [...todos].filter((k) => params[k] !== undefined && params[k] !== null && !FILTROS_DA_SECAO[secao].includes(k));
+  if (fora.length === 0) return null;
+  if (secao === "emendas" && fora.includes("codigoParlamentar")) {
+    return "Em secao=emendas o filtro de parlamentar é `codigoParlamentarAutor` (o AUTOR da emenda); `codigoParlamentar` é o RELATOR e só vale em secao=relatorias. Refaça a chamada com codigoParlamentarAutor.";
+  }
+  if (secao === "relatorias" && fora.includes("codigoParlamentarAutor")) {
+    return "Em secao=relatorias o filtro de parlamentar é `codigoParlamentar` (o RELATOR); `codigoParlamentarAutor` é o autor de emendas e só vale em secao=emendas. Refaça a chamada com codigoParlamentar.";
+  }
+  const onde = fora.map((k) => {
+    const secoes = (Object.keys(FILTROS_DA_SECAO) as Array<keyof typeof FILTROS_DA_SECAO>).filter((s) => FILTROS_DA_SECAO[s].includes(k));
+    return `\`${k}\` (só em secao=${secoes.join("/")})`;
+  });
+  return `Filtro que não existe em secao=${secao}: ${onde.join(", ")}. Ele seria ignorado e a resposta viria sem esse recorte; retire-o ou troque de seção.`;
+}
+
 export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) {
   // C1. senado_search_processos
   server.tool(
@@ -311,10 +345,10 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
       secao: z.enum(["emendas", "relatorias", "prazos"]).describe("Qual aspecto detalhar: emendas, relatorias ou prazos"),
       idProcesso: z.number().int().positive().optional().describe("ID do processo"),
       codigoMateria: z.number().int().positive().optional().describe("Código legado da matéria"),
-      codigoParlamentarAutor: z.number().int().optional().describe("secao=emendas: código do parlamentar autor"),
-      codigoParlamentar: z.number().int().optional().describe("secao=relatorias: código do parlamentar relator"),
-      codigoColegiado: z.number().int().optional().describe("secao=relatorias: código do colegiado"),
-      dataReferencia: z.string().optional().describe("secao=relatorias/prazos: vigentes nesta data (YYYYMMDD ou YYYY-MM-DD)"),
+      codigoParlamentarAutor: z.number().int().optional().describe("Só em secao=emendas: código do parlamentar AUTOR da emenda (em outra seção é recusado)"),
+      codigoParlamentar: z.number().int().optional().describe("Só em secao=relatorias: código do parlamentar RELATOR (para emendas de um parlamentar use codigoParlamentarAutor; em outra seção é recusado)"),
+      codigoColegiado: z.number().int().optional().describe("Só em secao=relatorias: código do colegiado (em outra seção é recusado)"),
+      dataReferencia: z.string().optional().describe("Só em secao=relatorias/prazos: vigentes nesta data (YYYYMMDD ou YYYY-MM-DD; em emendas é recusado)"),
       dataInicio: z.string().optional().describe("A partir desta data (YYYYMMDD ou YYYY-MM-DD)"),
       dataFim: z.string().optional().describe("Até esta data (YYYYMMDD ou YYYY-MM-DD)"),
       limite: z.number().int().min(1).max(500).optional().default(100).describe("Máximo de resultados (padrão: 100)"),
@@ -323,6 +357,8 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
       try {
         const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
+        const foraDaSecao = filtroForaDaSecao(params.secao, params);
+        if (foraDaSecao) return toolError(foraDaSecao, "contrato");
         const di = ensureISODate(params.dataInicio);
         const df = ensureISODate(params.dataFim);
         const dref = ensureISODate(params.dataReferencia);
