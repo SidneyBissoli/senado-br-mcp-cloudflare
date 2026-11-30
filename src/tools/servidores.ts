@@ -308,6 +308,35 @@ export function resumirDiasDeHoraExtra(detalhe: unknown): { dias: number; horas:
   return { dias: dias.length, horas, setores: [...setores] };
 }
 
+/**
+ * O filtro `cargo` de `senado_servidores`. Até a 3.31.0 olhava só `cargo.nome`, que no cadastro é a
+ * ESPECIALIDADE ("ANALISTA DE PROCESSO LEGISLATIVO", "POLICIAL LEGISLATIVO FEDERAL"); a carreira —
+ * técnico legislativo, analista legislativo, consultor legislativo — está em `categoria`. "Quantos
+ * técnicos legislativos há?" dava 0 em silêncio (bateria dourada C02; varredura de lacunas de
+ * 30/11/2026, padrão (c)); são 707 ativos. Agora casa cargo, categoria ou especialidade.
+ */
+export function cargoCasa(s: { cargo?: unknown; categoria?: unknown; especialidade?: unknown }, filtro: string): boolean {
+  return (
+    matchesFiltroCampo(s.cargo, filtro) ||
+    matchesFiltroCampo(s.categoria, filtro) ||
+    (typeof s.especialidade === "string" && matchesFiltro(s.especialidade, filtro))
+  );
+}
+
+/** Com o filtro `cargo` zerando, diz o que existe — lista vazia sem explicação lê como "não há nenhum". */
+export function avisoCargoSemResultado(filtro: string, lista: ReadonlyArray<{ categoria?: any }>): string {
+  const cont = new Map<string, number>();
+  for (const s of lista) {
+    const nome = s.categoria?.nome;
+    if (typeof nome === "string" && nome) cont.set(nome, (cont.get(nome) ?? 0) + 1);
+  }
+  const categorias = [...cont.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n, q]) => `${n} (${q})`);
+  return (
+    `Nenhum servidor com cargo, categoria ou especialidade contendo "${filtro}" nesta lista. ` +
+    `Isso NÃO significa que a carreira não exista: confira a grafia ou use uma destas categorias: ${categorias.join(", ")}.`
+  );
+}
+
 /** Group-key extractor per `agruparPor`. Both keys vary within a single paid month (smoke-tested). */
 const CHAVE_GRUPO_HORAS: Record<string, (h: any) => string> = {
   nome: (h) => h.nome || "(sem nome)",
@@ -478,7 +507,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
       nome: z.string().optional().describe("Nome do servidor (busca parcial)"),
       lotacao: z.string().optional().describe("Lotação/setor imediato (busca parcial, ex: SEGRAF). Para toda a estrutura subordinada a uma diretoria/secretaria, use `subordinadasA`."),
       subordinadasA: z.string().optional().describe("Sigla ou nome de uma unidade (ex.: 'DGER', 'Diretoria-Geral'): conta/lista servidores de TODA a estrutura subordinada a ela (organograma até o nível de serviço), não só a lotação direta."),
-      cargo: z.string().optional().describe("Cargo (busca parcial)"),
+      cargo: z.string().optional().describe("Cargo, carreira ou especialidade (busca parcial, sem acento): casa `cargo` (a especialidade, ex.: \"analista de processo legislativo\"), `categoria` (a carreira, ex.: \"tecnico legislativo\", \"consultor legislativo\") ou `especialidade`"),
       limite: z.number().int().min(1).max(500).optional().default(50).describe("Máximo de resultados (padrão: 50)"),
     },
     async (params) => {
@@ -494,7 +523,11 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
         if (params.nome) lista = lista.filter((s) => matchesFiltro(s.nome, params.nome!));
         // lotacao is {sigla,nome} and cargo is {nome} — match against the subfields.
         if (params.lotacao) lista = lista.filter((s) => matchesFiltroCampo(s.lotacao, params.lotacao!));
-        if (params.cargo) lista = lista.filter((s) => matchesFiltroCampo(s.cargo, params.cargo!));
+        const antesDoCargo = lista;
+        if (params.cargo) lista = lista.filter((s) => cargoCasa(s, params.cargo!));
+        const avisoCargo = params.cargo && lista.length === 0 && antesDoCargo.length > 0
+          ? avisoCargoSemResultado(params.cargo, antesDoCargo)
+          : undefined;
         const limite = params.limite ?? 50;
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1/servidores/servidores/${situacao}`, {
           dataset_id: `servidores; situacao=${situacao}`, retrieved_at: fetchedAt,
@@ -519,6 +552,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
             total: sob.length,
             count: Math.min(sob.length, limite),
             ...(sob.length > limite ? { aviso: `Exibindo ${limite} de ${sob.length} servidores sob ${alvo.sigla ?? alvo.nome}. Refine com nome/cargo.` } : {}),
+            ...(avisoCargo ? { avisoCargo } : {}),
             servidores: sob.slice(0, limite),
             naoClassificados: {
               total: naoClassificados.total,
@@ -541,6 +575,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
           count: Math.min(lista.length, limite),
           total: lista.length,
           ...(lista.length > limite ? { aviso: `Exibindo ${limite} de ${lista.length} servidores. Refine os filtros.` } : {}),
+          ...(avisoCargo ? { aviso: avisoCargo } : {}),
           servidores: lista.slice(0, limite),
         }, prov);
       } catch (e) {

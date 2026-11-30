@@ -661,13 +661,14 @@ export const TOOL_CASES: ToolCase[] = [
   {
     id: "servidores-subordinadas-sgm",
     tool: "senado_servidores",
-    args: { subordinadasA: "SGM", limite: 2 },
+    args: { subordinadasA: "SGM", cargo: "tecnico legislativo", limite: 2 },
     fontes: ["adm", "local"],
-    protege: "a SGM resolve no organograma e traz centenas de servidores abaixo",
+    protege: "a SGM resolve no organograma, e o filtro cargo acha a CARREIRA técnico legislativo (dava 0)",
     check: (s) => {
       assert.equal(s.subordinadasA.sigla, "SGM");
-      assert.ok(s.total > 100, `total ${s.total}`);
+      assert.ok(s.total > 20, `total ${s.total}`);
       assert.equal(s.count, 2);
+      todos(s.servidores, (x: Json) => x.categoria?.nome === "TECNICO LEGISLATIVO", "servidores");
     },
   },
   {

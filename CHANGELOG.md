@@ -6,6 +6,25 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.32.0] - 2026-11-30
+
+### Changed
+
+- **`senado_processo_detalhe` recusa o filtro passado na seção em que ele não vale.** Até a 3.31.0 cada seção
+  montava o pedido só com os filtros dela e o resto caía em silêncio: `secao: emendas` com `codigoParlamentar`
+  (o filtro de RELATOR) devolvia as 837 emendas da PEC 45/2019 em vez das 32 do senador, e o modelo as
+  apresentava como dele. Agora vem um erro que nomeia o filtro certo (`codigoParlamentarAutor` em emendas,
+  `codigoParlamentar` em relatorias, `codigoColegiado` só em relatorias, `dataReferencia` só em
+  relatorias/prazos), que o modelo corrige na chamada seguinte.
+
+### Fixed
+
+- **O filtro `cargo` de `senado_servidores` acha a carreira.** Ele olhava só `cargo.nome`, que no cadastro é a
+  especialidade ("ANALISTA DE PROCESSO LEGISLATIVO"); a carreira — técnico legislativo, analista legislativo,
+  consultor legislativo — está em `categoria`. "Quantos técnicos legislativos há?" dava 0 em silêncio (707
+  ativos). Agora casa cargo, categoria ou especialidade, e quando zera a resposta diz que o vazio não é
+  ausência e lista as categorias que existem.
+
 ## [3.31.0] - 2026-11-30
 
 ### Changed
