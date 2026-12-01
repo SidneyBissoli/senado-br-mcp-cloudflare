@@ -67,6 +67,7 @@ import {
   extractDate,
   extractTime,
   buildConsultaResumo,
+  comPercentuaisDeUmaCasa,
   listarConsultasInternal,
   obterConsultaInternal,
   listarIdeiasInternal,
@@ -133,7 +134,7 @@ export const OBTER_CONSULTA_DATAS_AVISO =
  * espúrio; serve null (indisponível) em vez de sugerir "zero comentários".
  */
 export function buildConsultaDetalheResult(r: Record<string, unknown>): Record<string, unknown> {
-  return { ...r, comentarios: null, aviso: OBTER_CONSULTA_DATAS_AVISO };
+  return { ...comPercentuaisDeUmaCasa(r), comentarios: null, aviso: OBTER_CONSULTA_DATAS_AVISO };
 }
 
 /** URL canônica do item raspado (nível 3) quando o scraper a expõe; senão o caminho de fallback. */
@@ -439,7 +440,9 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   async function consultasOuCorpus(): Promise<{ items: ConsultaResumo[]; meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"] }> {
     const c3 = await consultasDaC3(db, corpusStaleMaxMin());
     if (c3) return c3;
-    return resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: 100 }), undefined, CORPUS_RESOLVE);
+    const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: 100 }), undefined, CORPUS_RESOLVE);
+    // Corpus e leitura ao vivo gravam o percentual inteiro; a resposta sai com uma casa, como a camada 3.
+    return { ...r, items: r.items.map(comPercentuaisDeUmaCasa) };
   }
 
   // Listas vêm do D1 (resolveList): o retrieved_at fiel é o lastScrapedAt da meta — a idade

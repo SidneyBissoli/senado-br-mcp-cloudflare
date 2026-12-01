@@ -6,6 +6,18 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.38.1] - 2026-12-01
+
+### Fixed
+
+- **Percentuais das consultas do e-Cidadania com uma casa decimal também fora da cópia diária.** As descrições
+  dizem "uma casa decimal", e a cópia do dataset (camada 3) cumpre. Mas a consulta lida do corpus ou ao vivo
+  (canal stdio/npm, D1 indisponível, consulta que ainda não entrou na cópia) saía arredondada para inteiro:
+  67 onde a cópia dá 66,7. Isso valia para a lista, o detalhe e as análises de consenso e polarização. A resposta
+  agora recalcula com a mesma conta do dataset. O valor gravado no D1 segue inteiro de propósito: mudar o
+  arredondamento na gravação mudaria a impressão digital de todas as linhas e encheria o histórico. Varredura
+  de lacunas, item 3.
+
 ## [3.38.0] - 2026-12-01
 
 ### Added

@@ -207,8 +207,25 @@ export interface ConsultaResumo {
  *
  * `totalVotos` is taken from the caller when provided (the REST endpoint reports its own total,
  * which may differ slightly from votosSim+votosNao) and otherwise derived as votosSim+votosNao.
- * Percentuais are always derived here with `Math.round`.
+ * Percentuais are always derived here with `Math.round` (inteiro) — é o que fica GRAVADO, e mudar o
+ * arredondamento aqui mudaria o `contentHash` de toda linha. A RESPOSTA das tools recalcula com uma casa
+ * (`comPercentuaisDeUmaCasa`), como o dataset publica: o ao vivo dava 67 onde a camada 3 dá 66,7.
  */
+/** Percentual de votos com uma casa decimal — a mesma conta do dataset (`scripts/publicacao/comum.ts`); 0 sem votos. */
+export function percentualDeVotos(parte: number, total: number): number {
+  return total > 0 ? Math.round((parte / total) * 1000) / 10 : 0;
+}
+
+/**
+ * A consulta com `percentualSim`/`percentualNao` recalculados com uma casa, a partir dos votos que ela traz.
+ * Para o que vem do corpus ou da leitura ao vivo (gravados inteiros); a camada 3 já vem com uma casa.
+ */
+export function comPercentuaisDeUmaCasa<T extends { votosSim?: unknown; votosNao?: unknown; totalVotos?: unknown }>(c: T): T {
+  const { votosSim, votosNao, totalVotos } = c;
+  if (typeof votosSim !== "number" || typeof votosNao !== "number" || typeof totalVotos !== "number") return c;
+  return { ...c, percentualSim: percentualDeVotos(votosSim, totalVotos), percentualNao: percentualDeVotos(votosNao, totalVotos) };
+}
+
 export function buildConsultaResumo(fields: {
   id: number; materia?: string; ementa?: string;
   votosSim: number; votosNao: number; totalVotos?: number;
