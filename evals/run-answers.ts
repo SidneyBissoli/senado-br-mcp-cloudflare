@@ -25,7 +25,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ANSWER_QUESTIONS, type AnswerQuestion } from './answers.js';
@@ -159,6 +159,15 @@ const lines = [
 ];
 mkdirSync(join(process.cwd(), 'evals', 'results'), { recursive: true });
 const file = join(process.cwd(), 'evals', 'results', `answers-${date}.md`);
-writeFileSync(file, lines.join('\n'));
+// Rodada parcial (`--only`) se ACRESCENTA ao relatório do dia: gravada por cima, apagava o registro
+// de outra rodada parcial do mesmo dia (01/12/2026: a da B03 sumiu sob a do F08). A completa
+// continua gravando por cima — ela é o retrato inteiro.
+if (ONLY.length > 0 && existsSync(file)) {
+  const hora = new Date().toISOString().slice(11, 16);
+  lines[0] = `# Answer eval — ${date} ${hora} UTC (parcial: ${ONLY.join(' ')})`;
+  appendFileSync(file, `\n\n---\n\n${lines.join('\n')}`);
+} else {
+  writeFileSync(file, lines.join('\n'));
+}
 console.log(`\n${outcomes.length - failed.length}/${outcomes.length} passed — ${file}`);
 process.exit(failed.length > 0 ? 1 : 0);
