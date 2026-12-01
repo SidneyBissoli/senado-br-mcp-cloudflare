@@ -1,5 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
-import { isStale, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../../src/scraper/store.js";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import {
+  _trocarEsperaDoD1,
+  ESPERAS_D1_MS,
+  erroPassageiroDoD1,
+  isStale,
+  lerD1ComRetentativa,
+  resolveList,
+  SERVIDOR_HOSPEDADO_MCP,
+  writeDetalheThrough,
+} from "../../src/scraper/store.js";
 import { contentHash } from "../../src/scraper/pipeline.js";
 
 const NOW = new Date("2026-06-14T12:00:00Z");
@@ -264,15 +273,30 @@ describe("resolveList — amostra ao vivo não passa por conjunto (achado de 30/
   });
 });
 
-describe("resolveList — falha do D1 (deploy da 3.33.0, 30/11/2026)", () => {
-  /** D1 cujas `falhas` primeiras leituras de ecidadania_current lançam. */
-  function d1QueFalha(falhas: number, rows: Array<{ scraped_at: string; payload_json: string }>) {
+/** A mensagem que o D1 de produção deu nas 6 leituras das 18:22:52–53 BRT de 30/11/2026 (import da ingestão). */
+const SOBRECARGA = "D1 DB is overloaded. Too many resources consumed within a 10 second window.";
+
+describe("resolveList — falha do D1 (import da ingestão, 30/11/2026)", () => {
+  let esperas: number[] = [];
+  let antes: (ms: number) => Promise<void>;
+  beforeEach(() => {
+    esperas = [];
+    antes = _trocarEsperaDoD1(async (ms) => {
+      esperas.push(ms);
+    });
+  });
+  afterEach(() => {
+    _trocarEsperaDoD1(antes);
+  });
+
+  /** D1 cujas `falhas` primeiras leituras de ecidadania_current lançam `msg`. */
+  function d1QueFalha(falhas: number, rows: Array<{ scraped_at: string; payload_json: string }>, msg = "D1_ERROR: Network connection lost.") {
     let n = 0;
     return {
       prepare: (sql: string) => ({
         bind: () => ({
           async all() {
-            if (sql.includes("ecidadania_current") && n++ < falhas) throw new Error("D1_ERROR: Network connection lost.");
+            if (sql.includes("ecidadania_current") && n++ < falhas) throw new Error(msg);
             return sql.includes("ecidadania_current") ? { results: rows } : { results: [] };
           },
           async first() {
@@ -304,5 +328,49 @@ describe("resolveList — falha do D1 (deploy da 3.33.0, 30/11/2026)", () => {
     expect(meta.aviso).toMatch(/Lista PARCIAL/);
     expect(meta.aviso).toMatch(/repita a chamada/);
     log.mockRestore();
+  });
+
+  it("banco ocupado pelo import (~5 s): espera e repete até ler, sem amostra ao vivo", async () => {
+    const live = vi.fn(async () => [{ id: 99 }]);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { items, meta } = await resolveList(d1QueFalha(3, [row(FRESH, { id: 1 }), row(FRESH, { id: 2 })], SOBRECARGA), "consultas", 360, live, NOW);
+    expect(items).toHaveLength(2);
+    expect(meta.fonte).toBe("d1");
+    expect(live).not.toHaveBeenCalled();
+    expect(esperas).toEqual(ESPERAS_D1_MS.slice(0, 3));
+    log.mockRestore();
+  });
+
+  it("as esperas somam mais que a janela medida de um import (~5 s)", () => {
+    expect(ESPERAS_D1_MS.reduce((a, b) => a + b, 0)).toBeGreaterThan(5_000);
+  });
+
+  it("falha passageira que não passa: esgota as esperas e só então cai para a amostra (d1-falhou)", async () => {
+    const live = vi.fn(async () => [{ id: 99 }]);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { meta } = await resolveList(d1QueFalha(99, [row(FRESH, { id: 1 })], SOBRECARGA), "consultas", 360, live, NOW, { fallbackOnStale: false });
+    expect(meta.motivo).toBe("d1-falhou");
+    expect(esperas).toEqual([...ESPERAS_D1_MS]);
+    log.mockRestore();
+  });
+
+  it("erro que esperar não conserta (SQL): uma nova tentativa imediata e desiste", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let n = 0;
+    await expect(
+      lerD1ComRetentativa("teste", async () => {
+        n++;
+        throw new Error("D1_ERROR: no such table: c3_consultas: SQLITE_ERROR");
+      }),
+    ).rejects.toThrow(/no such table/);
+    expect(n).toBe(2);
+    expect(esperas).toEqual([]);
+    log.mockRestore();
+  });
+
+  it("reconhece a mensagem de produção como passageira", () => {
+    expect(erroPassageiroDoD1(new Error(SOBRECARGA))).toBe(true);
+    expect(erroPassageiroDoD1(new Error("D1_ERROR: Network connection lost."))).toBe(true);
+    expect(erroPassageiroDoD1(new Error("D1_ERROR: no such column: x"))).toBe(false);
   });
 });

@@ -18,7 +18,7 @@
  * com parâmetros ligados (`?`).
  */
 
-import { avisarFalhaDoD1 } from "./store.js";
+import { avisarFalhaDoD1, lerD1ComRetentativa } from "./store.js";
 import { tabelaC3, TABELA_CONTROLE_C3 } from "./camada3-tabelas.js";
 import {
   type ConsultaResumo,
@@ -364,17 +364,19 @@ const COLS_PROPOSICAO = "id, data, transformadaPor, sexo, parlamentar, parlament
 export async function metaDaC3(db: D1Database | undefined, tabelas: readonly string[], staleMaxMin: number, now = new Date()): Promise<MetaC3 | null> {
   if (!db) return null;
   try {
-    const marcas = tabelas.map(() => "?").join(",");
-    const rs = await db
-      .prepare(`SELECT tabela, gerado_em, linhas FROM ${TABELA_CONTROLE_C3} WHERE tabela IN (${marcas})`)
-      .bind(...tabelas)
-      .all<{ tabela: string; gerado_em: string | null; linhas: number }>();
-    const linhas = rs.results ?? [];
-    if (linhas.length !== tabelas.length || linhas.some((l) => !l.linhas)) return null;
-    const geradoEm = linhas.map((l) => l.gerado_em ?? "").sort()[0] || null;
-    const idadeMin = geradoEm ? (now.getTime() - new Date(geradoEm).getTime()) / 60000 : Infinity;
-    const velha = idadeMin > staleMaxMin;
-    return { fonte: "camada3", lastScrapedAt: geradoEm, possivelDesatualizacao: velha, ...(velha ? { motivo: "camada3-desatualizada" } : {}) };
+    return await lerD1ComRetentativa("metaDaC3", async () => {
+      const marcas = tabelas.map(() => "?").join(",");
+      const rs = await db
+        .prepare(`SELECT tabela, gerado_em, linhas FROM ${TABELA_CONTROLE_C3} WHERE tabela IN (${marcas})`)
+        .bind(...tabelas)
+        .all<{ tabela: string; gerado_em: string | null; linhas: number }>();
+      const linhas = rs.results ?? [];
+      if (linhas.length !== tabelas.length || linhas.some((l) => !l.linhas)) return null;
+      const geradoEm = linhas.map((l) => l.gerado_em ?? "").sort()[0] || null;
+      const idadeMin = geradoEm ? (now.getTime() - new Date(geradoEm).getTime()) / 60000 : Infinity;
+      const velha = idadeMin > staleMaxMin;
+      return { fonte: "camada3", lastScrapedAt: geradoEm, possivelDesatualizacao: velha, ...(velha ? { motivo: "camada3-desatualizada" } : {}) };
+    });
   } catch (e) {
     avisarFalhaDoD1("metaDaC3", e);
     return null;
@@ -402,13 +404,15 @@ export async function consultasDaC3(db: D1Database | undefined, staleMaxMin: num
   const meta = await metaDaC3(db, [T.consultas], staleMaxMin);
   if (!meta || !db) return null;
   try {
-    const rs = await db.prepare(`SELECT ${COLS_CONSULTA} FROM ${T.consultas} ORDER BY id DESC`).all<LinhaConsultaC3>();
-    const extras = await doCorpusForaDaC3(db, "consultas", T.consultas, "id");
-    const items = [
-      ...extras.map((e) => ({ ...(e.payload as unknown as ConsultaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) })),
-      ...(rs.results ?? []).map(consultaDaC3),
-    ];
-    return { items, meta: { ...meta, itensDoCorpus: extras.length } };
+    return await lerD1ComRetentativa("consultasDaC3", async () => {
+      const rs = await db.prepare(`SELECT ${COLS_CONSULTA} FROM ${T.consultas} ORDER BY id DESC`).all<LinhaConsultaC3>();
+      const extras = await doCorpusForaDaC3(db, "consultas", T.consultas, "id");
+      const items = [
+        ...extras.map((e) => ({ ...(e.payload as unknown as ConsultaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) })),
+        ...(rs.results ?? []).map(consultaDaC3),
+      ];
+      return { items, meta: { ...meta, itensDoCorpus: extras.length } };
+    });
   } catch (e) {
     avisarFalhaDoD1("consultasDaC3", e);
     return null;
@@ -420,16 +424,18 @@ export async function eventosDaC3(db: D1Database | undefined, staleMaxMin: numbe
   const meta = await metaDaC3(db, [T.eventos], staleMaxMin);
   if (!meta || !db) return null;
   try {
-    const rs = await db.prepare(`SELECT ${COLS_EVENTO} FROM ${T.eventos} ORDER BY id DESC`).all<LinhaEventoC3>();
-    const extras = await doCorpusForaDaC3(db, "eventos", T.eventos, "id");
-    const items = [
-      ...extras.map((e) => {
-        const { pauta: _p, convidados: _c, ...resto } = e.payload as unknown as EventoResumo;
-        return { ...resto, ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe", "Comentarios"]) };
-      }),
-      ...(rs.results ?? []).map(eventoDaC3),
-    ];
-    return { items, meta: { ...meta, itensDoCorpus: extras.length } };
+    return await lerD1ComRetentativa("eventosDaC3", async () => {
+      const rs = await db.prepare(`SELECT ${COLS_EVENTO} FROM ${T.eventos} ORDER BY id DESC`).all<LinhaEventoC3>();
+      const extras = await doCorpusForaDaC3(db, "eventos", T.eventos, "id");
+      const items = [
+        ...extras.map((e) => {
+          const { pauta: _p, convidados: _c, ...resto } = e.payload as unknown as EventoResumo;
+          return { ...resto, ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe", "Comentarios"]) };
+        }),
+        ...(rs.results ?? []).map(eventoDaC3),
+      ];
+      return { items, meta: { ...meta, itensDoCorpus: extras.length } };
+    });
   } catch (e) {
     avisarFalhaDoD1("eventosDaC3", e);
     return null;
@@ -452,31 +458,33 @@ export async function acervoDaC3(
   const meta = await metaDaC3(db, [T.materias, T.votosUf], staleMaxMin);
   if (!meta || !db) return null;
   try {
-    const [ms, vs] = await Promise.all([
-      db.prepare(`SELECT codigo, materia, ementa, autoria, status, referencePeriod, votosSim, votosNao, totalVotos, url, origem, coletadoEm FROM ${T.materias}`).all<LinhaMateriaC3>(),
-      uf ? db.prepare(`SELECT codigo, uf, sim, nao, desde, ate FROM ${T.votosUf} WHERE uf = ?`).bind(uf).all<VotosUfC3>() : Promise.resolve({ results: [] as VotosUfC3[] }),
-    ]);
-    const daUf = votosPorUfDaC3(vs.results ?? []);
-    const extras = await doCorpusForaDaC3(db, "consultas_votos", T.materias, "codigo");
-    const doBanco = new Set<number>();
-    const items: MateriaDoAcervo[] = [
-      ...extras.map((e) => ({ ...(e.payload as unknown as ConsultaVotoResumo), origem: "corpus", coletadoEm: e.scrapedAt })),
-      ...(ms.results ?? []).map((m) => {
-        doBanco.add(m.codigo);
-        return materiaDaC3(m, daUf.get(m.codigo) ?? {});
-      }),
-    ];
-    const completar = async (itens: MateriaDoAcervo[]): Promise<MateriaDoAcervo[]> => {
-      const codigos = itens.filter((i) => doBanco.has(i.id)).map((i) => i.id);
-      if (!codigos.length) return itens;
-      const rs = await db
-        .prepare(`SELECT codigo, uf, sim, nao, desde, ate FROM ${T.votosUf} WHERE codigo IN (${codigos.map(() => "?").join(",")})`)
-        .bind(...codigos)
-        .all<VotosUfC3>();
-      const mapa = votosPorUfDaC3(rs.results ?? []);
-      return itens.map((i) => (doBanco.has(i.id) ? { ...i, votosPorUf: mapa.get(i.id) ?? {} } : i));
-    };
-    return { items, meta: { ...meta, itensDoCorpus: extras.length }, completar };
+    return await lerD1ComRetentativa("acervoDaC3", async () => {
+      const [ms, vs] = await Promise.all([
+        db.prepare(`SELECT codigo, materia, ementa, autoria, status, referencePeriod, votosSim, votosNao, totalVotos, url, origem, coletadoEm FROM ${T.materias}`).all<LinhaMateriaC3>(),
+        uf ? db.prepare(`SELECT codigo, uf, sim, nao, desde, ate FROM ${T.votosUf} WHERE uf = ?`).bind(uf).all<VotosUfC3>() : Promise.resolve({ results: [] as VotosUfC3[] }),
+      ]);
+      const daUf = votosPorUfDaC3(vs.results ?? []);
+      const extras = await doCorpusForaDaC3(db, "consultas_votos", T.materias, "codigo");
+      const doBanco = new Set<number>();
+      const items: MateriaDoAcervo[] = [
+        ...extras.map((e) => ({ ...(e.payload as unknown as ConsultaVotoResumo), origem: "corpus", coletadoEm: e.scrapedAt })),
+        ...(ms.results ?? []).map((m) => {
+          doBanco.add(m.codigo);
+          return materiaDaC3(m, daUf.get(m.codigo) ?? {});
+        }),
+      ];
+      const completar = async (itens: MateriaDoAcervo[]): Promise<MateriaDoAcervo[]> => {
+        const codigos = itens.filter((i) => doBanco.has(i.id)).map((i) => i.id);
+        if (!codigos.length) return itens;
+        const rs = await db
+          .prepare(`SELECT codigo, uf, sim, nao, desde, ate FROM ${T.votosUf} WHERE codigo IN (${codigos.map(() => "?").join(",")})`)
+          .bind(...codigos)
+          .all<VotosUfC3>();
+        const mapa = votosPorUfDaC3(rs.results ?? []);
+        return itens.map((i) => (doBanco.has(i.id) ? { ...i, votosPorUf: mapa.get(i.id) ?? {} } : i));
+      };
+      return { items, meta: { ...meta, itensDoCorpus: extras.length }, completar };
+    });
   } catch (e) {
     avisarFalhaDoD1("acervoDaC3", e);
     return null;
@@ -536,27 +544,29 @@ export async function paginaDeIdeiasDaC3(
   const meta = await metaDaC3(db, [T.ideias, T.proposicoes, T.linhaDoTempo], staleMaxMin);
   if (!meta || !db) return null;
   try {
-    const ordem = p.ordenarPorApoios ? `apoios ${p.ordenarPorApoios === "asc" ? "ASC" : "DESC"}, id DESC` : "id DESC";
-    const onde = p.status ? "WHERE status = ?" : "";
-    const ate = p.offset + p.limite;
-    const stmt = db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ORDER BY ${ordem} LIMIT ?`);
-    const rs = await (p.status ? stmt.bind(p.status, ate) : stmt.bind(ate)).all<LinhaIdeiaC3>();
-    const extras = (await doCorpusForaDaC3(db, "ideias", T.ideias, "id"))
-      .map((e) => ({ ...(e.payload as unknown as IdeiaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }))
-      .filter((i) => !p.status || i.status === p.status);
-    // Ordena e corta ANTES das proposições: elas são lidas só para a fatia (≤ 100 ids ligados no IN).
-    type Candidata = { item: IdeiaResumo & OrigensDoBloco; linha?: LinhaIdeiaC3 };
-    const todas: Candidata[] = [...extras.map((item) => ({ item })), ...(rs.results ?? []).map((linha) => ({ item: ideiaDaC3(linha), linha }))];
-    const cmp = (x: Candidata, y: Candidata) => {
-      const a = x.item, b = y.item;
-      return p.ordenarPorApoios === "asc" ? a.apoios - b.apoios || b.id - a.id : p.ordenarPorApoios === "desc" ? b.apoios - a.apoios || b.id - a.id : b.id - a.id;
-    };
-    const fatia = todas.sort(cmp).slice(p.offset, ate);
-    const props = await proposicoesDe(db, fatia.flatMap((c) => (c.linha ? [c.linha] : [])));
-    const items = fatia.map((c) => (c.linha ? ideiaDaC3(c.linha, props.get(c.linha.id)) : c.item));
-    const contagem = db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`);
-    const n = (await (p.status ? contagem.bind(p.status) : contagem).first<{ n: number }>())?.n ?? 0;
-    return { items, total: Number(n) + extras.length, meta: { ...meta, itensDoCorpus: extras.length } };
+    return await lerD1ComRetentativa("paginaDeIdeiasDaC3", async () => {
+      const ordem = p.ordenarPorApoios ? `apoios ${p.ordenarPorApoios === "asc" ? "ASC" : "DESC"}, id DESC` : "id DESC";
+      const onde = p.status ? "WHERE status = ?" : "";
+      const ate = p.offset + p.limite;
+      const stmt = db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ORDER BY ${ordem} LIMIT ?`);
+      const rs = await (p.status ? stmt.bind(p.status, ate) : stmt.bind(ate)).all<LinhaIdeiaC3>();
+      const extras = (await doCorpusForaDaC3(db, "ideias", T.ideias, "id"))
+        .map((e) => ({ ...(e.payload as unknown as IdeiaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }))
+        .filter((i) => !p.status || i.status === p.status);
+      // Ordena e corta ANTES das proposições: elas são lidas só para a fatia (≤ 100 ids ligados no IN).
+      type Candidata = { item: IdeiaResumo & OrigensDoBloco; linha?: LinhaIdeiaC3 };
+      const todas: Candidata[] = [...extras.map((item) => ({ item })), ...(rs.results ?? []).map((linha) => ({ item: ideiaDaC3(linha), linha }))];
+      const cmp = (x: Candidata, y: Candidata) => {
+        const a = x.item, b = y.item;
+        return p.ordenarPorApoios === "asc" ? a.apoios - b.apoios || b.id - a.id : p.ordenarPorApoios === "desc" ? b.apoios - a.apoios || b.id - a.id : b.id - a.id;
+      };
+      const fatia = todas.sort(cmp).slice(p.offset, ate);
+      const props = await proposicoesDe(db, fatia.flatMap((c) => (c.linha ? [c.linha] : [])));
+      const items = fatia.map((c) => (c.linha ? ideiaDaC3(c.linha, props.get(c.linha.id)) : c.item));
+      const contagem = db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`);
+      const n = (await (p.status ? contagem.bind(p.status) : contagem).first<{ n: number }>())?.n ?? 0;
+      return { items, total: Number(n) + extras.length, meta: { ...meta, itensDoCorpus: extras.length } };
+    });
   } catch (e) {
     avisarFalhaDoD1("paginaDeIdeiasDaC3", e);
     return null;
@@ -575,19 +585,21 @@ export async function ideiasParaEnqueteDaC3(
   const meta = await metaDaC3(db, [T.ideias], staleMaxMin);
   if (!meta || !db) return null;
   try {
-    const onde = o.apenasAbertas ? "WHERE status = 'aberta'" : "";
-    const e = o.apenasAbertas ? "AND" : "WHERE";
-    const [n, q, top] = await Promise.all([
-      db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`).first<{ n: number }>(),
-      db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde} ${e} apoios >= ?`).bind(o.minimo).first<{ n: number }>(),
-      db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ${e} apoios >= ? ORDER BY apoios DESC, id DESC LIMIT ?`).bind(o.minimo, o.topo).all<LinhaIdeiaC3>(),
-    ]);
-    const extras = (await doCorpusForaDaC3(db, "ideias", T.ideias, "id"))
-      .map((x) => ({ ...(x.payload as unknown as IdeiaResumo), ...origensDoCorpus(x.scrapedAt, ["Resumo", "Detalhe"]) }))
-      .filter((i) => !o.apenasAbertas || i.status === "aberta");
-    const extrasQ = extras.filter((i) => i.apoios >= o.minimo);
-    const topo = [...extrasQ, ...(top.results ?? []).map((l) => ideiaDaC3(l))].sort((a, b) => b.apoios - a.apoios || b.id - a.id).slice(0, o.topo);
-    return { analisadas: (n?.n ?? 0) + extras.length, qualificadas: (q?.n ?? 0) + extrasQ.length, topo, meta: { ...meta, itensDoCorpus: extras.length } };
+    return await lerD1ComRetentativa("ideiasParaEnqueteDaC3", async () => {
+      const onde = o.apenasAbertas ? "WHERE status = 'aberta'" : "";
+      const e = o.apenasAbertas ? "AND" : "WHERE";
+      const [n, q, top] = await Promise.all([
+        db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`).first<{ n: number }>(),
+        db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde} ${e} apoios >= ?`).bind(o.minimo).first<{ n: number }>(),
+        db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ${e} apoios >= ? ORDER BY apoios DESC, id DESC LIMIT ?`).bind(o.minimo, o.topo).all<LinhaIdeiaC3>(),
+      ]);
+      const extras = (await doCorpusForaDaC3(db, "ideias", T.ideias, "id"))
+        .map((x) => ({ ...(x.payload as unknown as IdeiaResumo), ...origensDoCorpus(x.scrapedAt, ["Resumo", "Detalhe"]) }))
+        .filter((i) => !o.apenasAbertas || i.status === "aberta");
+      const extrasQ = extras.filter((i) => i.apoios >= o.minimo);
+      const topo = [...extrasQ, ...(top.results ?? []).map((l) => ideiaDaC3(l))].sort((a, b) => b.apoios - a.apoios || b.id - a.id).slice(0, o.topo);
+      return { analisadas: (n?.n ?? 0) + extras.length, qualificadas: (q?.n ?? 0) + extrasQ.length, topo, meta: { ...meta, itensDoCorpus: extras.length } };
+    });
   } catch (e) {
     avisarFalhaDoD1("ideiasParaEnqueteDaC3", e);
     return null;
@@ -607,16 +619,18 @@ export async function ideiaInteiraDaC3(db: D1Database | undefined, id: number, s
   const meta = await metaDaC3(db, [T.ideias, T.proposicoes, T.linhaDoTempo, T.serieApoios, T.situacao], staleMaxMin);
   if (!meta || !db) return null;
   try {
-    const linha = await db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} WHERE id = ?`).bind(id).first<LinhaIdeiaC3>();
-    if (!linha) return null;
-    const [tl, ap, si, props] = await Promise.all([
-      db.prepare(`SELECT id, ordem, data, tipo, texto FROM ${T.linhaDoTempo} WHERE id = ? ORDER BY ordem`).bind(id).all<LinhaAcontecimentoC3>(),
-      db.prepare(`SELECT entity_id, origem, apoios, desde, ate, leituras FROM ${T.serieApoios} WHERE entity_id = ?`).bind(String(id)).all<PontoApoiosC3>(),
-      db.prepare(`SELECT entity_id, origem, situacao_codigo, situacao_nome, status, desde, ate, leituras FROM ${T.situacao} WHERE entity_id = ?`).bind(String(id)).all<PontoSituacaoC3>(),
-      proposicoesDe(db, [linha]),
-    ]);
-    const detalhe = detalheDaC3(linha, tl.results ?? [], props.get(id) ?? []);
-    return { linha, detalhe, serieApoios: ap.results ?? [], situacoes: si.results ?? [], meta };
+    return await lerD1ComRetentativa("ideiaInteiraDaC3", async () => {
+      const linha = await db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} WHERE id = ?`).bind(id).first<LinhaIdeiaC3>();
+      if (!linha) return null;
+      const [tl, ap, si, props] = await Promise.all([
+        db.prepare(`SELECT id, ordem, data, tipo, texto FROM ${T.linhaDoTempo} WHERE id = ? ORDER BY ordem`).bind(id).all<LinhaAcontecimentoC3>(),
+        db.prepare(`SELECT entity_id, origem, apoios, desde, ate, leituras FROM ${T.serieApoios} WHERE entity_id = ?`).bind(String(id)).all<PontoApoiosC3>(),
+        db.prepare(`SELECT entity_id, origem, situacao_codigo, situacao_nome, status, desde, ate, leituras FROM ${T.situacao} WHERE entity_id = ?`).bind(String(id)).all<PontoSituacaoC3>(),
+        proposicoesDe(db, [linha]),
+      ]);
+      const detalhe = detalheDaC3(linha, tl.results ?? [], props.get(id) ?? []);
+      return { linha, detalhe, serieApoios: ap.results ?? [], situacoes: si.results ?? [], meta };
+    });
   } catch (e) {
     avisarFalhaDoD1("ideiaInteiraDaC3", e);
     return null;
@@ -632,10 +646,12 @@ export async function consultaInteiraDaC3(
   const meta = await metaDaC3(db, [T.consultas, T.serieVotos], staleMaxMin);
   if (!meta || !db) return null;
   try {
-    const linha = await db.prepare(`SELECT ${COLS_CONSULTA} FROM ${T.consultas} WHERE id = ?`).bind(id).first<LinhaConsultaC3>();
-    if (!linha) return null;
-    const s = await db.prepare(`SELECT id, voto, votos, desde, ate, leituras, origem FROM ${T.serieVotos} WHERE id = ?`).bind(id).all<PontoVotosC3>();
-    return { linha, serie: s.results ?? [], meta };
+    return await lerD1ComRetentativa("consultaInteiraDaC3", async () => {
+      const linha = await db.prepare(`SELECT ${COLS_CONSULTA} FROM ${T.consultas} WHERE id = ?`).bind(id).first<LinhaConsultaC3>();
+      if (!linha) return null;
+      const s = await db.prepare(`SELECT id, voto, votos, desde, ate, leituras, origem FROM ${T.serieVotos} WHERE id = ?`).bind(id).all<PontoVotosC3>();
+      return { linha, serie: s.results ?? [], meta };
+    });
   } catch (e) {
     avisarFalhaDoD1("consultaInteiraDaC3", e);
     return null;
@@ -651,13 +667,15 @@ export async function eventoInteiroDaC3(
   const meta = await metaDaC3(db, [T.eventos, T.pauta, T.convidados], staleMaxMin);
   if (!meta || !db) return null;
   try {
-    const linha = await db.prepare(`SELECT ${COLS_EVENTO} FROM ${T.eventos} WHERE id = ?`).bind(id).first<LinhaEventoC3>();
-    if (!linha) return null;
-    const [p, c] = await Promise.all([
-      db.prepare(`SELECT texto FROM ${T.pauta} WHERE id = ? ORDER BY ordem`).bind(id).all<{ texto: string }>(),
-      db.prepare(`SELECT texto FROM ${T.convidados} WHERE id = ? ORDER BY ordem`).bind(id).all<{ texto: string }>(),
-    ]);
-    return { linha, pauta: (p.results ?? []).map((x) => x.texto), convidados: (c.results ?? []).map((x) => x.texto), meta };
+    return await lerD1ComRetentativa("eventoInteiroDaC3", async () => {
+      const linha = await db.prepare(`SELECT ${COLS_EVENTO} FROM ${T.eventos} WHERE id = ?`).bind(id).first<LinhaEventoC3>();
+      if (!linha) return null;
+      const [p, c] = await Promise.all([
+        db.prepare(`SELECT texto FROM ${T.pauta} WHERE id = ? ORDER BY ordem`).bind(id).all<{ texto: string }>(),
+        db.prepare(`SELECT texto FROM ${T.convidados} WHERE id = ? ORDER BY ordem`).bind(id).all<{ texto: string }>(),
+      ]);
+      return { linha, pauta: (p.results ?? []).map((x) => x.texto), convidados: (c.results ?? []).map((x) => x.texto), meta };
+    });
   } catch (e) {
     avisarFalhaDoD1("eventoInteiroDaC3", e);
     return null;

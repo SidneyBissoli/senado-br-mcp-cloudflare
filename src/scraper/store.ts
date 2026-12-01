@@ -25,13 +25,51 @@ export function avisarFalhaDoD1(leitura: string, erro: unknown): void {
   logger.warn("d1_leitura_falhou", { leitura, erro: erro instanceof Error ? `${erro.name}: ${erro.message}` : String(erro) });
 }
 
-/** Uma leitura do D1 com UMA retentativa: falha passageira não derruba a lista para a amostra ao vivo. */
+/**
+ * Erro do D1 que passa sozinho em segundos. O caso medido (30/11/2026, logs do Worker): cada arquivo que as
+ * ingestões aplicam com `wrangler d1 execute --file` (o caminho de import) deixa o banco recusando leituras
+ * com "D1 DB is overloaded. Too many resources consumed within a 10 second window" por alguns segundos —
+ * ~16 janelas por run, 6 ingestões por dia. Os demais são as quedas de conexão/reinício que a Cloudflare
+ * documenta como retentáveis.
+ */
+const ERRO_PASSAGEIRO_DO_D1 =
+  /overloaded|unavailable|Network connection lost|connection reset|reset because its code was updated|storage caused object to be reset|internal error|timed? ?out/i;
+
+export function erroPassageiroDoD1(erro: unknown): boolean {
+  return ERRO_PASSAGEIRO_DO_D1.test(erro instanceof Error ? erro.message : String(erro));
+}
+
+/**
+ * Esperas antes de cada nova tentativa, quando o erro é passageiro: somam ~6,5 s, mais que a janela medida de
+ * um import (~5 s). Uma tentativa imediata (3.33.1) caía dentro da mesma janela. Erro de outro tipo (SQL
+ * errado, tabela ausente) tenta UMA vez mais, sem esperar, e desiste — esperar não o conserta.
+ */
+export const ESPERAS_D1_MS = [500, 1_000, 2_000, 3_000] as const;
+
+let esperar = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** Só para testes: troca a espera real (devolve a função de antes). */
+export function _trocarEsperaDoD1(f: (ms: number) => Promise<void>): (ms: number) => Promise<void> {
+  const antes = esperar;
+  esperar = f;
+  return antes;
+}
+
+/**
+ * Uma leitura do D1 que não desiste na primeira falha: falha passageira não derruba a lista para a amostra
+ * ao vivo (nem para a leitura mais pesada do acervo). Toda falha vai ao log com o número da tentativa.
+ */
 export async function lerD1ComRetentativa<T>(leitura: string, f: () => Promise<T>): Promise<T> {
-  try {
-    return await f();
-  } catch (e) {
-    avisarFalhaDoD1(`${leitura} (1ª tentativa)`, e);
-    return await f();
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      return await f();
+    } catch (e) {
+      const passageiro = erroPassageiroDoD1(e);
+      const espera = passageiro ? ESPERAS_D1_MS[tentativa - 1] : tentativa === 1 ? 0 : undefined;
+      if (espera === undefined) throw e;
+      avisarFalhaDoD1(`${leitura} (tentativa ${tentativa}${passageiro ? `, nova em ${espera} ms` : ""})`, e);
+      if (espera > 0) await esperar(espera);
+    }
   }
 }
 
@@ -127,10 +165,12 @@ export async function readCurrentStatus(
 ): Promise<{ status: string; scrapedAt: string } | null> {
   if (!db) return null;
   try {
-    const row = await db
-      .prepare("SELECT status, scraped_at FROM ecidadania_current WHERE entidade = ? AND entity_id = ?")
-      .bind(entidade, entityId)
-      .first<{ status: string | null; scraped_at: string }>();
+    const row = await lerD1ComRetentativa("readCurrentStatus", () =>
+      db
+        .prepare("SELECT status, scraped_at FROM ecidadania_current WHERE entidade = ? AND entity_id = ?")
+        .bind(entidade, entityId)
+        .first<{ status: string | null; scraped_at: string }>(),
+    );
     return row && row.status ? { status: row.status, scrapedAt: row.scraped_at } : null;
   } catch (e) {
     avisarFalhaDoD1("readCurrentStatus", e);
