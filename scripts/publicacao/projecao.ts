@@ -24,7 +24,7 @@ import { DICIONARIO, type ColunaDoDicionario, type TabelaDoDicionario, type Tipo
 export const MAX_BYTES_STATEMENT = 90_000;
 /** Linhas por INSERT (o VALUES de várias linhas não tem limite no SQLite ≥ 3.8.8; isto é folga). */
 export const MAX_LINHAS_STATEMENT = 500;
-/** Tamanho de cada arquivo .sql aplicado de uma vez (`--file` é atômico do lado do servidor). */
+/** Tamanho de cada arquivo .sql (o aplicador o manda à `/query` em pedidos de ~1 MB; ver scripts/aplicar-d1.ts). */
 export const MAX_BYTES_ARQUIVO = 16 * 1024 * 1024;
 
 const TIPO_SQL: Record<TipoFrictionless, string> = {
@@ -231,7 +231,10 @@ export function planejar(
     [t.tabela, o.geradoEm, o.aplicadoEm, linhas.length, d.gravar.length, d.remover.length].map(sqlValue).join(", ") + ");";
   const stmts = [
     DDL_CONTROLE,
-    ...(completa ? [`DROP TABLE IF EXISTS ${ident(t.tabela)};`] : []),
+    // Refazer: a linha de controle antiga sai ANTES do DROP — senão, entre um pedido e outro da carga, o
+    // Worker lia a tabela pela metade como se estivesse completa (`metaDaC3` confia em `linhas`). Sem a
+    // linha, ele usa o corpus até a linha nova, a última instrução, gravar.
+    ...(completa ? [`DELETE FROM ${ident(TABELA_CONTROLE_C3)} WHERE "tabela" = ${sqlValue(t.tabela)};`, `DROP TABLE IF EXISTS ${ident(t.tabela)};`] : []),
     ...ddl(t),
     ...deletes(t, d.remover),
     ...inserts(t, d.gravar),

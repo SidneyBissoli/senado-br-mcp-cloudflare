@@ -14,7 +14,7 @@
  *          default 80%) if it returns far fewer rows than the last good corpus — guards against a
  *          degraded page fooling findLastPage. Override a genuine large shrink with --force / INGEST_FORCE=1.
  *   5. Emit out.sql (upsert + append-on-change history + run row, mirroring SQL.upsert/SQL.history),
- *      applied by the Action via `wrangler d1 execute senado-ecidadania --remote --file=out.sql`.
+ *      applied by the Action via `scripts/apply-d1.sh out.sql` (D1 `/query` API; see scripts/aplicar-d1.ts).
  *
  * Exit code: 0 when the run is 'ok', 1 otherwise (the Action still applies out.sql via if: always(),
  * so the 'erro'/'anomalo' run row is recorded even though the job is marked failed for visibility).

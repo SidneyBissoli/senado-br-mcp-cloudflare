@@ -6,6 +6,18 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Ingestões gravam no D1 sem bloquear as leituras.** `scripts/apply-d1.sh` (os sete pontos de escrita das
+  ingestões e a projeção da camada 3) agora aplica cada arquivo pela API de consulta do D1 (`/query`), em pedidos
+  de ~1 MB (`scripts/aplicar-d1.ts`), e não mais pelo import do `wrangler d1 execute --file`, que deixava o banco
+  recusando as leituras do Worker durante cada arquivo — a causa da falha de 30/11. Medido em produção com uma
+  carga de ~4 MB e leituras concorrentes: pior resposta da lista caiu de 2,9 s para 1,6 s (com a espera da
+  3.33.2 nenhuma das duas errou). Cada pedido é atômico (medido); o arquivo não — os geradores já deixam a
+  linha de run, o cursor e o controle da camada 3 por último, e a reconstrução completa de uma tabela da
+  camada 3 agora apaga o controle antigo antes do DROP, para o Worker não ler a tabela pela metade como
+  completa.
+
 ## [3.33.2] - 2026-11-30
 
 ### Fixed

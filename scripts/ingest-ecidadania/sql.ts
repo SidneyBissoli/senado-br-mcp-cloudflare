@@ -1,7 +1,7 @@
 /**
  * SQL generation for the off-Worker corpus load (§8 step 5).
  *
- * Emits a single .sql file applied with `wrangler d1 execute senado-ecidadania --remote --file=…`.
+ * Emits a single .sql file applied by `scripts/apply-d1.sh` (→ `aplicar-d1.ts`, D1 `/query` API in ~1 MB requests).
  * The statements MIRROR `SQL.upsert` / `SQL.history` / the scrape-runs insert in
  * `src/scraper/pipeline.ts` (same columns, same conflict target) so the off-Worker writer and the
  * in-Worker Cron stay byte-compatible. We reuse the `SyncRecord` shape and `contentHash` from the
@@ -52,11 +52,11 @@ export function runRowStmt(now: string, status: string, rowsScraped: number, row
 
 /**
  * Full load script for a healthy ('ok') run: all upserts, append-on-change history for changed rows,
- * and the run row last. No explicit BEGIN/COMMIT — D1 rejects SQL transaction control, and
- * `wrangler d1 execute --file` already runs the whole file atomically server-side (on failure the DB
- * returns to its original state), so this is all-or-nothing without it. The run row is last so it is
- * only recorded if every upsert/history statement applied. Upserts are idempotent (ON CONFLICT DO
- * UPDATE), so a retry after a failed apply is safe.
+ * and the run row last. No explicit BEGIN/COMMIT — D1 rejects SQL transaction control. Since 30/11/2026
+ * the file is applied by `scripts/aplicar-d1.ts` through the D1 `/query` API in ~1 MB requests (the
+ * import path behind `--file` made the DB refuse the Worker's reads): each REQUEST is atomic, the file
+ * as a whole is not. The run row is last so it is only recorded if every upsert/history statement
+ * applied. Upserts are idempotent (ON CONFLICT DO UPDATE), so a retry after a failed apply is safe.
  *
  * `rowsScraped` is the CRAWLED count (the open-set size that the catastrophic floor compares against),
  * passed explicitly because `annotated` also includes re-statused rows (§2) that were not crawled and
@@ -177,7 +177,7 @@ export function generateComentariosSqlBatches(
 /**
  * Same load as `generateLoadSql`, but split into multiple files of at most `maxStmtsPerFile`
  * statements each — for a large corpus (ideias is ~150k items → ~300k statements) a single .sql
- * file exceeds what `wrangler d1 execute --file` will apply in one shot.
+ * file was more than `wrangler d1 execute --file` would apply in one shot (files predate the `/query` applier).
  *
  * The 'ok' run row is the VERY LAST statement of the LAST file, so it is only recorded once every
  * data file before it applied. Unlike the single-file load (atomic server-side), a multi-file apply

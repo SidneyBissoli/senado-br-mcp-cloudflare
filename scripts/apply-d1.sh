@@ -2,6 +2,12 @@
 #
 # Aplica um ou mais arquivos .sql no D1, com retry.
 #
+# DESDE 30/11/2026 delega a scripts/aplicar-d1.ts, que aplica pela API de CONSULTA (/query), em
+# pedidos de ~1 MB, e nao mais pelo import do `wrangler d1 execute --file`: o import deixa o banco
+# indisponivel para as leituras do Worker durante cada arquivo (as listas do e-Cidadania caiam para a
+# amostra ao vivo). Detalhes e medicoes no cabecalho de aplicar-d1.ts. O historico abaixo segue valido
+# para as retentativas.
+#
 # POR QUE EXISTE, medido em 21/09/2026. A ingestao semanal de consultas_votos falhou com
 #
 #   ✘ [ERROR] D1 DB storage operation exceeded timeout which caused object to be reset.
@@ -12,12 +18,9 @@
 # aplicado em 9 segundos sete dias antes. Estourou em 42 s desta vez. Isso e blip do D1, e a
 # cura de blip e repetir.
 #
-# Repetir e seguro POR DESENHO, e o proprio wrangler diz isso em toda execucao:
-#   "Note: if the execution fails to complete, your DB will return to its original state and
-#    you can safely retry."
-# `--file` roda o arquivo inteiro atomicamente do lado do servidor. Ainda assim os arquivos
-# emitidos aqui sao upserts idempotentes, entao reaplicar um lote que talvez tenha passado
-# tambem nao faz estrago.
+# Repetir e seguro POR DESENHO: cada pedido a /query e uma transacao (medido: erro no fim desfaz o
+# pedido inteiro), e os arquivos emitidos aqui sao upserts idempotentes, com a linha de run / cursor /
+# controle por ultimo — reaplicar um pedido que talvez tenha passado nao faz estrago.
 #
 # Os sete pontos de escrita no D1 (dois workflows, quatro entidades + consultas_votos) passaram
 # a chamar este script em vez de invocar o wrangler cru, para a resiliencia nao depender de quem
@@ -30,41 +33,9 @@
 
 set -euo pipefail
 
-DB="${D1_DATABASE:-senado-ecidadania}"
-MAX_ATTEMPTS="${D1_APPLY_ATTEMPTS:-4}"
-BASE_DELAY_S="${D1_APPLY_DELAY_S:-15}"
-
 if [ "$#" -eq 0 ]; then
   echo "uso: apply-d1.sh <arquivo.sql> [arquivo.sql ...]" >&2
   exit 2
 fi
 
-apply_one() {
-  local f="$1"
-  local attempt=1
-  local wait_s
-
-  if [ ! -f "$f" ]; then
-    echo "::error::arquivo nao encontrado: $f" >&2
-    return 1
-  fi
-
-  while :; do
-    echo "Applying $f (tentativa $attempt/$MAX_ATTEMPTS)"
-    if npx wrangler d1 execute "$DB" --remote --file="$f"; then
-      return 0
-    fi
-    if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
-      echo "::error::$f nao aplicou em $MAX_ATTEMPTS tentativa(s)" >&2
-      return 1
-    fi
-    wait_s=$(( BASE_DELAY_S * attempt ))
-    echo "falhou; nova tentativa em ${wait_s}s"
-    sleep "$wait_s"
-    attempt=$(( attempt + 1 ))
-  done
-}
-
-for f in "$@"; do
-  apply_one "$f"
-done
+exec npx --no-install tsx "$(dirname "$0")/aplicar-d1.ts" "$@"
