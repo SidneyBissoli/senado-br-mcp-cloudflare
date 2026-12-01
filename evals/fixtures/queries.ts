@@ -86,6 +86,12 @@ export const FIXTURES: EvalFixture[] = [
     note: "Já tem o codigoMateria; secao=tramitacao em obter_materia.",
   },
   {
+    id: "mat-05",
+    query: "Quantos projetos de lei cada partido apresentou no Senado em 2025?",
+    expectedTools: ["senado_buscar_materias"],
+    note: "Contagem por partido (agruparPor=partido) — uma chamada, não paginar a busca.",
+  },
+  {
     id: "proc-01",
     query: "Detalha o processo legislativo de id 7654321, com objetivo e indexação.",
     expectedTools: ["senado_obter_processo"],

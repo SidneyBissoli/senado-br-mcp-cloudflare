@@ -44,7 +44,8 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
   { id: "a-senadores_afastados", tool: "senado_senadores_afastados", alsoOk: ["senado_listar_senadores"], question: "O senador Arolde de Oliveira está em exercício ou afastado? Consulte a lista de senadores fora de exercício.", mustMatch: [/Arolde/, /afastad|fora de exercício|não está em exercício|não está mais/i] },
 
   // ── Matérias e processos ─────────────────────────────────────────────────
-  { id: "a-buscar_materias", tool: "senado_buscar_materias", alsoOk: ["senado_search_processos"], question: "Qual o código da matéria da PEC 45/2019 no Senado?", mustMatch: [/158930/] },
+  { id: "a-buscar_materias-por-partido", tool: "senado_buscar_materias", question: "Em quantos projetos de lei apresentados ao Senado em 2025 havia ao menos um autor do PL, e qual partido vem em segundo?", mustMatch: [/\b156\b/, /republicanos/i] },
+  { id: "a-buscar_materias",tool: "senado_buscar_materias", alsoOk: ["senado_search_processos"], question: "Qual o código da matéria da PEC 45/2019 no Senado?", mustMatch: [/158930/] },
   { id: "a-obter_materia", tool: "senado_obter_materia", question: "Qual o apelido da matéria de código 158930 e quem é o autor?", mustMatch: [/reforma tributária/i, /Câmara/] },
   { id: "a-search_processos", tool: "senado_search_processos", alsoOk: ["senado_obter_processo", "senado_buscar_materias", "senado_obter_materia"], question: "Que emenda constitucional resultou da PEC 45/2019?", mustMatch: [/132/] },
   { id: "a-obter_processo", tool: "senado_obter_processo", question: "Qual a ementa do processo 8503515 do Senado?", mustMatch: [/Sistema Tributário Nacional/i] },

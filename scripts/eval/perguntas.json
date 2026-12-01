@@ -211,17 +211,19 @@
       "id": "B03",
       "persona": "Analista de dados do Senado",
       "pergunta": "Série mensal do gasto com horas extras em 2025",
-      "esperado": "senado_horas_extras x12",
+      "esperado": "senado_horas_extras ano=2025 sem mes (série do ano numa chamada)",
       "classes": [
         "ENC",
         "AGG"
       ],
-      "nota": "Hoje exige 12 chamadas; candidata a agregação server-side",
+      "nota": "Agregação server-side desde 3.34.0: sem `mes`, o ano inteiro",
       "pendente": false,
       "ferramentasEsperadas": [
         "senado_horas_extras"
       ],
-      "parametrosEssenciais": {}
+      "parametrosEssenciais": {
+        "ano": "2025"
+      }
     },
     {
       "id": "B04",
@@ -924,14 +926,19 @@
       "id": "F02",
       "persona": "Cientista político",
       "pergunta": "Quantas matérias cada partido apresentou em 2026?",
-      "esperado": "Sem agregação por partido no catálogo",
+      "esperado": "senado_buscar_materias agruparPor=partido ano=2026",
       "classes": [
-        "LIM"
+        "AGG"
       ],
-      "nota": "Gold = declarar ou compor via autores_atuais com ressalva",
+      "nota": "Agregação server-side desde 3.36.0; o partido é o do texto de autoria; coautoria conta para cada partido",
       "pendente": false,
-      "ferramentasEsperadas": [],
-      "parametrosEssenciais": {}
+      "ferramentasEsperadas": [
+        "senado_buscar_materias"
+      ],
+      "parametrosEssenciais": {
+        "agruparPor": "partido",
+        "ano": "2026"
+      }
     },
     {
       "id": "F03",
@@ -1012,18 +1019,19 @@
       "id": "F08",
       "persona": "Cientista político",
       "pergunta": "Dos vetos apreciados em 2025, quantos foram mantidos e quantos derrubados?",
-      "esperado": "vetos -> resultado_veto (n chamadas)",
+      "esperado": "senado_vetos apuracao=true",
       "classes": [
         "ENC",
         "AGG"
       ],
-      "nota": "Candidata a agregação server-side",
+      "nota": "Apuração server-side desde 3.35.0. O `ano` é o do veto (VET n/ano), não o da sessão: apreciados em 2025 pede os anos de veto 2024-2025 e a `ultimaSessao` de cada um",
       "pendente": false,
       "ferramentasEsperadas": [
-        "senado_resultado_veto",
         "senado_vetos"
       ],
-      "parametrosEssenciais": {}
+      "parametrosEssenciais": {
+        "apuracao": "true"
+      }
     },
     {
       "id": "F09",
