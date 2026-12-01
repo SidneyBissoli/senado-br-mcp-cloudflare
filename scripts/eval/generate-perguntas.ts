@@ -11,11 +11,18 @@
  *     validated against the live catalog (evals/catalog.ts runs the registrars,
  *     so a renamed tool breaks regeneration instead of silently drifting);
  *   - `parametrosEssenciais`: key=value pairs from the "Esperado" column.
+ *
+ * PROTEÇÃO DO GABARITO (01/12/2026). A spec vive fora do git (`docs/_local`) e cada máquina tem a
+ * sua cópia — ou nenhuma —, enquanto este JSON está no git. Em 01/12 o gabarito de B03, F08 e F02
+ * foi atualizado À MÃO aqui, com a spec longe (estava no desktop, a sessão no laptop): regenerar
+ * com a spec antiga desfaria a mudança calada. Agora, se o JSON gerado mudaria alguma pergunta que
+ * já existe (ou tiraria/acrescentaria perguntas), o script NÃO grava: lista as diferenças e sai com
+ * erro. Gravar mesmo assim exige `--sobrescrever` — só depois de conferir que a spec é a mais nova.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { CATALOG } from "../../evals/catalog.js";
 import type { GoldenQuestion, QuestionsFile } from "./types.js";
@@ -136,12 +143,60 @@ export function buildQuestions(markdown: string, known: Set<string>): GoldenQues
   return questions;
 }
 
+/** Campos do gabarito que a regeneração não pode trocar calada (`persona`/`pendente` incluídos). */
+const CAMPOS_COMPARADOS: (keyof GoldenQuestion)[] = [
+  "persona", "pergunta", "esperado", "classes", "nota", "pendente", "ferramentasEsperadas", "parametrosEssenciais",
+];
+
+/**
+ * O que a regeneração mudaria no gabarito em vigor: pergunta nova, pergunta que sumiria e, por id,
+ * cada campo que mudaria (valor atual → valor gerado). Lista vazia = a spec bate com o JSON.
+ */
+export function diferencasDoGabarito(atual: GoldenQuestion[], gerado: GoldenQuestion[]): string[] {
+  const porId = (qs: GoldenQuestion[]) => new Map(qs.map((q) => [q.id, q]));
+  const a = porId(atual);
+  const g = porId(gerado);
+  const out: string[] = [];
+  for (const id of a.keys()) if (!g.has(id)) out.push(`${id}: SUMIRIA (está no JSON, não na spec)`);
+  for (const id of g.keys()) if (!a.has(id)) out.push(`${id}: pergunta NOVA na spec`);
+  for (const [id, qa] of a) {
+    const qg = g.get(id);
+    if (!qg) continue;
+    for (const campo of CAMPOS_COMPARADOS) {
+      const va = JSON.stringify(qa[campo]);
+      const vg = JSON.stringify(qg[campo]);
+      if (va !== vg) out.push(`${id}.${campo}: ${va} → ${vg}`);
+    }
+  }
+  return out;
+}
+
 function main(): void {
+  if (!existsSync(SPEC_PATH)) {
+    console.error(`spec não encontrada: ${SPEC_PATH}. Ela fica fora do git (docs/_local) e não existe em toda máquina; o perguntas.json em vigor continua valendo.`);
+    process.exit(1);
+  }
   const markdown = readFileSync(SPEC_PATH, "utf8");
   const known = CATALOG.toolNames;
   const perguntas = buildQuestions(markdown, known);
   if (perguntas.length === 0) {
     throw new Error(`no question rows parsed from ${SPEC_PATH} — spec format changed?`);
+  }
+
+  if (existsSync(OUT_PATH) && !process.argv.includes("--sobrescrever")) {
+    const atual = (JSON.parse(readFileSync(OUT_PATH, "utf8")) as QuestionsFile).perguntas;
+    const diferencas = diferencasDoGabarito(atual, perguntas);
+    if (diferencas.length > 0) {
+      console.error(
+        `perguntas.json NÃO gravado: a spec mudaria ${diferencas.length} ponto(s) do gabarito em vigor ` +
+          "(que pode ter sido atualizado à mão com a spec longe — ver o cabeçalho deste script):",
+      );
+      for (const d of diferencas) console.error(`  ${d}`);
+      console.error(
+        "Leve ao spec o que o JSON tem de mais novo e rode de novo; ou, se a spec é a mais nova, repita com --sobrescrever.",
+      );
+      process.exit(1);
+    }
   }
 
   const file: QuestionsFile = {
@@ -166,4 +221,5 @@ function main(): void {
   }
 }
 
-main();
+// Só roda como script: o teste importa `diferencasDoGabarito` sem gerar nada.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
