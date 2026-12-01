@@ -49,7 +49,7 @@ export function queryD1<T = Record<string, unknown>>(sql: string, attempts = 3):
 
 /**
  * Aplica um arquivo .sql no D1 DURANTE o run (lotes parciais do detalhe), pelo mesmo `apply-d1.sh` do
- * workflow (retentativas contra o blip de storage do D1; `--file` é atômico, repetir é seguro). Falha
+ * workflow (pela `/query` em pedidos atômicos de ~1 MB, com retentativas; repetir é seguro). Falha
  * esgotada lança: o run para, e o que os lotes anteriores gravaram fica.
  */
 export function applyD1File(path: string): void {

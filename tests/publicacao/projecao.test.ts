@@ -89,6 +89,10 @@ describe("projeção da camada 3 no D1 — plano", () => {
     expect(p.gravadas).toBe(2);
     const sql = p.arquivos.join("");
     expect(sql.indexOf('DROP TABLE IF EXISTS "c3_ideias"')).toBeLessThan(sql.indexOf('CREATE TABLE IF NOT EXISTS "c3_ideias"'));
+    // A carga vai em vários pedidos (não é atômica): o controle antigo sai antes do DROP, para o Worker não
+    // ler a tabela pela metade como completa.
+    expect(sql.indexOf(`DELETE FROM "c3_projecao" WHERE "tabela" = 'c3_ideias';`)).toBeGreaterThan(-1);
+    expect(sql.indexOf(`DELETE FROM "c3_projecao"`)).toBeLessThan(sql.indexOf('DROP TABLE IF EXISTS "c3_ideias"'));
     expect(sql.trim().split("\n").at(-1)).toMatch(/^INSERT OR REPLACE INTO "c3_projecao" .*'c3_ideias', '2026-11-22T16:00:00.000Z', '2026-11-22T17:00:00.000Z', 2, 2, 0\);$/);
   });
 
