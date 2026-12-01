@@ -15,9 +15,9 @@ import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { toolError, errorFrom, buildParams, ensureArray, safeInt } from "../utils/validation.js";
-import { provenanceFor, resultWithProvenance, type FieldSource } from "../utils/provenance.js";
+import { derivado, NOTA_DERIVACAO_POR_PARTIDO, provenanceFor, resultWithProvenance, type FieldSource } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND, CACHE_DYNAMIC } from "../types.js";
-import { avisoDeCorte, carimboDaJanela, recusarJanelaInvertida } from "../utils/janela.js";
+import { avisoDeCorte, carimboDaJanela, dataBR, fatiar, hojeEmBrasilia, lerFatias, maisAntigo, recusarJanelaInvertida } from "../utils/janela.js";
 
 /** Convert YYYYMMDD → YYYY-MM-DD when needed (v3 endpoints require ISO dates). */
 export function ensureISODate(d: string | undefined): string | undefined {
@@ -46,6 +46,110 @@ export function parseProcessoResumo(p: any) {
     url: p.urlDocumento || null,
     codigo: p.codigoMateria ?? null,
     idProcesso: p.id ?? null,
+  };
+}
+
+/**
+ * Rótulos que a fonte usa para o MESMO partido (medido em 01/12/2026, processos de 2025: "PODEMOS" em
+ * 368 autorias, "PODE" — a sigla do Podemos no TSE — em 2). Juntados sob o rótulo mais usado.
+ */
+export const PARTIDOS_EQUIVALENTES: Readonly<Record<string, string>> = { PODE: "PODEMOS" };
+export const SEM_PARTIDO = "Sem partido";
+
+/**
+ * Partidos de um texto de autoria do `/processo`, na ordem em que aparecem (o primeiro é o do
+ * primeiro autor), sem repetição. O partido vem do parêntese "(PARTIDO/UF)" que a fonte põe depois
+ * de cada parlamentar — "Senador X (PL/RJ)", "Líder do PL X (PL/RJ)", "Deputado Federal X (PT/MG)";
+ * "(S/Partido/PB)" é sem partido. Comissões, Câmara, Presidência e afins não têm parêntese (e
+ * têm vírgula no nome: não se divide a autoria por vírgula). "e outros" = lista cortada pela fonte.
+ */
+export function partidosDaAutoria(autoria: string | null | undefined): { partidos: string[]; incompleta: boolean } {
+  const texto = autoria ?? "";
+  const partidos: string[] = [];
+  for (const m of texto.matchAll(/\(([^()]+)\/([A-Za-z]{2})\)/g)) {
+    const bruto = m[1].trim();
+    const p = /^s\/\s*partido$/i.test(bruto) ? SEM_PARTIDO : (PARTIDOS_EQUIVALENTES[bruto] ?? bruto);
+    if (!partidos.includes(p)) partidos.push(p);
+  }
+  return { partidos, incompleta: /\be outros\b/i.test(texto) };
+}
+
+/** O que a contagem por partido guarda de cada matéria (o cache do mês fica sem ementa nem URL). */
+export interface MateriaPorPartido {
+  id: number | string | null;
+  sigla: string;
+  partidos: string[];
+  /** Autoria sem parlamentar com partido (comissão, Câmara, Presidência…), para `outrosAutores`. */
+  outroAutor: string | null;
+  incompleta: boolean;
+}
+
+export function enxugarParaPartidos(p: ReturnType<typeof parseProcessoResumo>): MateriaPorPartido {
+  const { partidos, incompleta } = partidosDaAutoria(p.autor);
+  return {
+    id: p.idProcesso ?? p.codigo ?? p.identificacao,
+    sigla: p.sigla,
+    partidos,
+    outroAutor: partidos.length === 0 ? (p.autor?.trim() || "(autoria não informada)") : null,
+    incompleta,
+  };
+}
+
+/**
+ * Contagem do ano por partido. Uma matéria conta UMA vez para cada partido que tem ao menos um
+ * autor nela (coautoria de dois partidos conta para os dois — a soma das linhas passa do total de
+ * matérias); `comoPrimeiroAutor` conta só o partido do primeiro autor listado e soma exatamente
+ * `comAutorDePartido`. Matérias repetidas (mesmo `id`) contam uma vez.
+ */
+export function agregarPorPartido(itens: MateriaPorPartido[], topOutros = 10) {
+  const vistos = new Set<string>();
+  const porPartido = new Map<string, { materias: number; comoPrimeiroAutor: number; porSigla: Record<string, number> }>();
+  const outros = new Map<string, number>();
+  let total = 0, comAutorDePartido = 0, emCoautoriaDePartidos = 0, autoriaIncompleta = 0;
+  for (const m of itens) {
+    if (m.id != null) {
+      const k = String(m.id);
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+    }
+    total++;
+    if (m.incompleta) autoriaIncompleta++;
+    if (m.partidos.length === 0) {
+      const o = m.outroAutor ?? "(autoria não informada)";
+      outros.set(o, (outros.get(o) ?? 0) + 1);
+      continue;
+    }
+    comAutorDePartido++;
+    if (m.partidos.length > 1) emCoautoriaDePartidos++;
+    m.partidos.forEach((p, i) => {
+      const g = porPartido.get(p) ?? { materias: 0, comoPrimeiroAutor: 0, porSigla: {} };
+      g.materias++;
+      if (i === 0) g.comoPrimeiroAutor++;
+      const s = m.sigla || "?";
+      g.porSigla[s] = (g.porSigla[s] ?? 0) + 1;
+      porPartido.set(p, g);
+    });
+  }
+  const partidos = [...porPartido.entries()]
+    .map(([partido, g]) => ({
+      partido,
+      materias: g.materias,
+      comoPrimeiroAutor: g.comoPrimeiroAutor,
+      porSigla: Object.fromEntries(Object.entries(g.porSigla).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))),
+    }))
+    .sort((a, b) => b.materias - a.materias || a.partido.localeCompare(b.partido));
+  const outrosAutores = [...outros.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, topOutros)
+    .map(([autor, materias]) => ({ autor, materias }));
+  return {
+    totalMaterias: total,
+    comAutorDePartido,
+    semAutorDePartido: total - comAutorDePartido,
+    emCoautoriaDePartidos,
+    autoriaIncompleta,
+    partidos,
+    outrosAutores,
   };
 }
 
@@ -232,11 +336,73 @@ export function dicaBuscaVazia(palavraChave: string): string {
   );
 }
 
+/**
+ * F02 da varredura de lacunas (01/12/2026): "quantas matérias cada partido apresentou num ano" não
+ * tinha agregação. O ano inteiro do `/processo` vem numa ida só, mas pesa 4,4 a 4,7 MB (2019, 2023,
+ * 2025) — rente à guarda de 5 MB — e leva até 9 s, rente aos 10 s por tentativa. Por isso o ano é
+ * lido mês a mês (0,6 MB e 1,6 s no mês mais cheio medido, mar/2023), 4 por vez, e cada mês fica
+ * no cache só com sigla e partidos de cada matéria.
+ */
+async function materiasPorPartido(
+  params: { ano: number; sigla?: string; palavraChave?: string; autorNome?: string; tramitando?: boolean },
+  baseUrl: string,
+) {
+  const hoje = hojeEmBrasilia();
+  const inicio = `${params.ano}-01-01`;
+  const fimDoAno = `${params.ano}-12-31`;
+  if (inicio > hoje) {
+    return toolError(`O ano ${params.ano} ainda não começou: informe um ano já iniciado.`, "contrato");
+  }
+  const fim = fimDoAno < hoje ? fimDoAno : hoje;
+  const filtros = buildParams({
+    sigla: params.sigla?.toUpperCase(),
+    termo: params.palavraChave,
+    autor: params.autorNome,
+    tramitando: params.tramitando !== undefined ? (params.tramitando ? "S" : "N") : undefined,
+  });
+  const { lidas, falhas } = await lerFatias(fatiar(inicio, fim, "mes"), async (f) => {
+    const qp = { ...filtros, dataInicioApresentacao: f.inicio, dataFimApresentacao: f.fim };
+    const { value, fetchedAt } = await cachedFetchWithMeta(
+      "senado_materias_por_partido_mes", qp, CACHE_ON_DEMAND,
+      async () => ensureArray(await upstreamFetch("/processo", qp, baseUrl))
+        .map(parseProcessoResumo)
+        // A fonte pode devolver fora da janela pedida (ver o filtro local da busca comum).
+        .filter((m) => { const d = datePart(m.dataApresentacao); return d >= f.inicio && d <= f.fim; })
+        .map(enxugarParaPartidos),
+    );
+    return { itens: value as MateriaPorPartido[], fetchedAt: fetchedAt as string };
+  });
+  if (lidas.length === 0) throw falhas[0].erro;
+  const resumo = agregarPorPartido(lidas.flatMap((l) => l.valor.itens));
+  const avisos = [
+    falhas.length
+      ? `ATENÇÃO: a fonte falhou em ${falhas.length} de ${lidas.length + falhas.length} meses (${falhas.map((x) => x.fatia.inicio.slice(0, 7)).join(", ")}); as contagens estão INCOMPLETAS — repita a chamada.`
+      : "",
+    fim < fimDoAno ? `Ano em curso: contadas as matérias apresentadas até ${dataBR(fim)}.` : "",
+    resumo.autoriaIncompleta
+      ? `Em ${resumo.autoriaIncompleta} matéria(s) a fonte corta a lista de autores ("e outros"): só os partidos dos autores listados contam.`
+      : "",
+  ].filter(Boolean).join(" ");
+  const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/processo", {
+    dataset_id: `processos apresentados em ${params.ano}, lidos mês a mês${Object.keys(filtros).length ? `; ${Object.entries(filtros).map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
+    reference_period: carimboDaJanela(inicio, fim),
+    retrieved_at: maisAntigo(lidas.map((l) => l.valor.fetchedAt)),
+  });
+  return resultWithProvenance({
+    ano: params.ano,
+    modo: "porPartido",
+    ...(Object.keys(filtros).length ? { filtros } : {}),
+    ...resumo,
+    ...(falhas.length ? { periodosNaoLidos: falhas.map((x) => `${x.fatia.inicio}/${x.fatia.fim}`) } : {}),
+    ...(avisos ? { aviso: avisos } : {}),
+  }, derivado(prov, NOTA_DERIVACAO_POR_PARTIDO));
+}
+
 export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
   // B1. senado_buscar_materias
   server.tool(
     "senado_buscar_materias",
-    "Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave`, `ano` ou `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Ex.: `{ palavraChave: 'inteligência artificial', ano: 2025, limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO).",
+    "Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave`, `ano` ou `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Ex.: `{ palavraChave: 'inteligência artificial', ano: 2025, limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
     {
       sigla: z.string().optional().describe("Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc."),
       numero: z.number().int().positive().optional().describe("Número da matéria"),
@@ -250,9 +416,19 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Direção da ordenação quando ordenarPor=dataApresentacao"),
       limite: z.number().int().min(1).max(80).optional().default(50).describe("Máximo de matérias por página (padrão 50, máx. 80)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
+      agruparPor: z.enum(["partido"]).optional().describe("\"partido\" + `ano`: conta quantas matérias cada partido apresentou no ano (em vez de listar), numa só chamada; combina com `sigla`, `palavraChave`, `autorNome` e `tramitando`"),
     },
     async (params) => {
       try {
+        if (params.agruparPor === "partido") {
+          if (!params.ano) {
+            return toolError("A contagem por partido (`agruparPor` = partido) é feita por ano: informe `ano`.", "contrato", false, "Repita com `ano` (ex.: 2025).");
+          }
+          if (params.numero !== undefined || params.dataInicioApresentacao || params.dataFimApresentacao) {
+            return toolError("A contagem por partido não aceita `numero` nem `dataInicioApresentacao`/`dataFimApresentacao`: o período é o `ano` inteiro de apresentação.", "contrato", false, "Retire esses parâmetros e mantenha `ano`.");
+          }
+          return await materiasPorPartido({ ano: params.ano, sigla: params.sigla, palavraChave: params.palavraChave, autorNome: params.autorNome, tramitando: params.tramitando }, baseUrl);
+        }
         const invertida = recusarJanelaInvertida(params.dataInicioApresentacao, params.dataFimApresentacao);
         if (invertida) return invertida;
         const di = ensureISODate(params.dataInicioApresentacao);

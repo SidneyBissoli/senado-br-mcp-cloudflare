@@ -412,6 +412,9 @@ export const NOTA_DERIVACAO_LEGISLATURA =
 /** Vínculo do item do e-Cidadania com a matéria oficial (E1.d): o vínculo é do projeto, os autores são cópia. */
 export const NOTA_DERIVACAO_VINCULOS =
   "O vínculo com a matéria oficial (materiasOficiais: casa, código, método e situação da leitura) é feito pelo projeto, pelo número que o portal usa ou pelo link publicado na ideia, nunca por nome; os autores são cópia do que o Senado e a Câmara publicam.";
+/** Matérias por partido (`senado_buscar_materias` com `agruparPor: "partido"`): partido lido do texto de autoria. */
+export const NOTA_DERIVACAO_POR_PARTIDO =
+  "Matérias contadas por partido pelo servidor: o partido de cada autor é o que a fonte publica entre parênteses no texto de autoria (\"Senador X (PL/RJ)\") — a fonte não diz se é o partido do dia da apresentação ou o de hoje; coautoria conta uma vez para cada partido presente; \"PODE\" e \"PODEMOS\" são o mesmo partido e saem juntos. Os registros individuais permanecem os originais.";
 /** Apuração dos vetos de um ano (`senado_vetos` com `apuracao`): desfecho classificado pelo servidor. */
 export const NOTA_DERIVACAO_APURACAO_VETOS =
   "O desfecho de cada veto (derrubado, derrubado em parte, mantido, prejudicado, não apreciado) e as contagens do ano são classificados pelo servidor a partir da situação de cada dispositivo publicada pela fonte, que permanece a original.";

@@ -6,6 +6,21 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.36.0] - 2026-12-01
+
+### Added
+
+- **`senado_buscar_materias` conta matérias por partido.** Com `agruparPor: "partido"` e `ano` (o ano de apresentação
+  no Senado), devolve quantas matérias cada partido apresentou, quantas teve como primeiro autor e a divisão por
+  tipo (`porSigla`), mais as matérias sem autor com partido (comissões, Câmara, Presidência) em `outrosAutores`.
+  Combina com `sigla`, `palavraChave`, `autorNome` e `tramitando`. Antes não havia agregação: o gabarito da bateria
+  era declarar o limite (varredura de lacunas de 30/11, F02). O partido vem do texto de autoria da fonte
+  ("Senador X (PL/RJ)"); coautoria conta uma vez para cada partido presente; "PODE" e "PODEMOS", que a fonte usa
+  para o mesmo partido, saem juntos; "(S/Partido/UF)" sai como sem partido; lista cortada pela fonte ("e outros")
+  é contada e avisada. O ano é lido mês a mês, 4 por vez: o ano inteiro numa ida pesa até 4,7 MB (2023), rente à
+  guarda de 5 MB, e leva até 9 s; o mês mais cheio medido pesa 0,6 MB. Medido: PLs de 2025 em 4 s em janela
+  fria — 1.121 projetos, PL com autor em 156 (primeiro autor em 135), REPUBLICANOS em 119.
+
 ## [3.35.0] - 2026-12-01
 
 ### Added

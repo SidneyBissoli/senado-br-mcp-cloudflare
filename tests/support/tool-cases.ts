@@ -169,6 +169,26 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "buscar_materias-2025-pl-por-partido",
+    tool: "senado_buscar_materias",
+    args: { ano: 2025, sigla: "PL", agruparPor: "partido" },
+    fontes: ["legis"],
+    protege: "os PLs apresentados em 2025 contados por partido: 12 meses lidos, primeiro autor soma o total com partido",
+    check: (s) => {
+      assert.equal(s.modo, "porPartido");
+      assert.equal(s.periodosNaoLidos, undefined);
+      assert.equal(s.comAutorDePartido + s.semAutorDePartido, s.totalMaterias);
+      const primeiro = s.partidos.reduce((a: number, p: Json) => a + p.comoPrimeiroAutor, 0);
+      assert.equal(primeiro, s.comAutorDePartido);
+      todos(s.partidos, (p: Json) => p.materias >= p.comoPrimeiroAutor && p.porSigla.PL === p.materias, "partidos");
+      assert.equal(s.partidos.some((p: Json) => p.partido === "PODE"), false, "PODE junta-se a PODEMOS");
+      // Lido em 01/12/2026 (ano encerrado): 1121 PLs; Câmara à frente dos outros autores.
+      assert.equal(s.totalMaterias, 1121);
+      assert.deepEqual(s.partidos[0], { partido: "PL", materias: 156, comoPrimeiroAutor: 135, porSigla: { PL: 156 } });
+      assert.equal(s.outrosAutores[0].autor, "Câmara dos Deputados");
+    },
+  },
+  {
     id: "obter_materia-158930",
     tool: "senado_obter_materia",
     args: { codigoMateria: 158930 },
