@@ -140,16 +140,17 @@ export const TENTATIVAS_LIMITE_LOCAL = 8;
  * as outras: volta em `falhas`, para a resposta dizer o que ficou de fora. Recusa do nosso
  * próprio limitador (`LimiteLocalError`) não é falha da fonte: a fatia espera a vez e tenta de
  * novo — medido em 30/10/2026, sem isso 12 de 30 dias da agenda voltavam "Taxa de requisições
- * excedida" e saíam como não lidos.
+ * excedida" e saíam como não lidos. A fatia é, por padrão, uma janela de datas; qualquer chave
+ * serve (os meses de um ano em `senado_horas_extras`).
  */
-export async function lerFatias<T>(
-  fatias: Fatia[],
-  ler: (f: Fatia) => Promise<T>,
+export async function lerFatias<T, F = Fatia>(
+  fatias: F[],
+  ler: (f: F) => Promise<T>,
   concorrencia = 4,
-): Promise<{ lidas: Array<{ fatia: Fatia; valor: T }>; falhas: Array<{ fatia: Fatia; erro: unknown }> }> {
-  const resultados: Array<{ fatia: Fatia; valor?: T; erro?: unknown; ok: boolean }> = new Array(fatias.length);
+): Promise<{ lidas: Array<{ fatia: F; valor: T }>; falhas: Array<{ fatia: F; erro: unknown }> }> {
+  const resultados: Array<{ fatia: F; valor?: T; erro?: unknown; ok: boolean }> = new Array(fatias.length);
   let proxima = 0;
-  async function lerComVez(f: Fatia): Promise<T> {
+  async function lerComVez(f: F): Promise<T> {
     for (let tentativa = 1; ; tentativa++) {
       try {
         return await ler(f);

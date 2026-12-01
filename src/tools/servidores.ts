@@ -44,6 +44,8 @@ import {
   type CasamentoAproximado,
 } from "../estrutura/resolver.js";
 import { withFieldSources, type Provenance } from "../utils/provenance.js";
+import { RecursoAusenteError } from "../throttle/upstream.js";
+import { hojeEmBrasilia, lerFatias, maisAntigo } from "../utils/janela.js";
 
 /** Parse a civil-servant list item (snake_case). */
 /** A página comum sem a lista: a tool devolve os itens no campo de nome próprio (`servidores`). */
@@ -302,16 +304,131 @@ export function parseHoraExtra(h: any) {
  */
 export function resumirDiasDeHoraExtra(detalhe: unknown): { dias: number; horas: string; setores: string[] } {
   const dias = ensureArray(detalhe as any) as any[];
-  let minutos = 0;
   const setores = new Set<string>();
   for (const d of dias) {
-    const m = /^(\d+)h(\d{2})$/.exec(String(d?.quantidade ?? ""));
-    if (m) minutos += Number(m[1]) * 60 + Number(m[2]);
     const sigla = d?.setor_prestacao?.sigla;
     if (sigla) setores.add(String(sigla));
   }
-  const horas = `${String(Math.floor(minutos / 60)).padStart(2, "0")}h${String(minutos % 60).padStart(2, "0")}`;
-  return { dias: dias.length, horas, setores: [...setores] };
+  return { dias: dias.length, horas: formatarHoras(minutosDeHoraExtra(detalhe)), setores: [...setores] };
+}
+
+/** "dd/mm/aaaa" → "aaaa-mm-dd" para ordenar o dia a dia; o que não casa fica como veio. */
+const diaOrdenavel = (dia: unknown): string => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(dia ?? ""));
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : String(dia ?? "");
+};
+
+/**
+ * Funde as linhas que a FONTE repartiu. Medido 01/12/2026: `/horas-extras/{ano}/{mes}` às vezes
+ * devolve UMA linha de pagamento em N linhas — mesmo `sequencial` (o servidor), mesma competência,
+ * mesmo pagamento, o MESMO `valorTotal` repetido em cada uma — com o dia a dia repartido entre
+ * elas (dias disjuntos em todos os 12 meses de 2025). O número de cópias muda de uma leitura para
+ * outra (jan/2025, um servidor: 2 cópias em 30/11, 5 em 01/12, a MESMA união de 9 dias), então somar
+ * as linhas inflava o total e o tornava instável: jan/2025 lia 755.299,57 num dia e 764.580,48 no
+ * outro; fundido, 750.900,85 nas duas leituras. Em 2025: 0,4% do ano, até 2,5% num mês (out).
+ * Linhas do mesmo servidor com competência ou valor diferentes são pagamentos distintos e ficam.
+ */
+export function fundirLinhasRepartidas(linhas: unknown[]): { linhas: any[]; fundidas: number } {
+  const porChave = new Map<string, any>();
+  const saida: any[] = [];
+  let fundidas = 0;
+  for (const h of linhas as any[]) {
+    if (h?.sequencial === undefined || h?.sequencial === null) {
+      saida.push(h);
+      continue;
+    }
+    const chave = [h.sequencial, h.mes_ano_prestacao, h.mes_ano_pagamento, h.valorTotal].join("|");
+    const ja = porChave.get(chave);
+    if (!ja) {
+      const copia = { ...h, horas_extras: [...(ensureArray(h.horas_extras) as any[])] };
+      porChave.set(chave, copia);
+      saida.push(copia);
+      continue;
+    }
+    ja.horas_extras.push(...(ensureArray(h.horas_extras) as any[]));
+    ja.horas_extras.sort((a: any, b: any) => diaOrdenavel(a?.dia).localeCompare(diaOrdenavel(b?.dia)));
+    fundidas++;
+  }
+  return { linhas: saida, fundidas };
+}
+
+/** Soma, em minutos, as quantidades "HHhMM" do dia a dia de uma linha de horas extras. */
+export function minutosDeHoraExtra(detalhe: unknown): number {
+  let minutos = 0;
+  for (const d of ensureArray(detalhe as any) as any[]) {
+    const m = /^(\d+)h(\d{2})$/.exec(String(d?.quantidade ?? ""));
+    if (m) minutos += Number(m[1]) * 60 + Number(m[2]);
+  }
+  return minutos;
+}
+
+/** Minutos → "HHhMM" (as horas passam de 99 numa soma anual; o zero à esquerda só completa 2 dígitos). */
+export function formatarHoras(minutos: number): string {
+  return `${String(Math.floor(minutos / 60)).padStart(2, "0")}h${String(minutos % 60).padStart(2, "0")}`;
+}
+
+/**
+ * A linha de horas extras sem o dia a dia, para o modo ANUAL (sem `mes`). O detalhe diário é quase
+ * todo o peso de um mês (medido 01/12/2026: 0,7–1,4 MB por mês em 2025–2026); o ano guarda só o que
+ * a série e as estatísticas leem, e é ESTA forma que fica no cache — doze meses crus no cache em
+ * memória do Worker passariam de 15 MB.
+ */
+export function enxugarHoraExtra(h: any): { nome: string; valorTotal: number; competencia: string | null; pagamento: string | null; minutos: number } {
+  const p = parseHoraExtra(h);
+  return { nome: p.nome, valorTotal: p.valorTotal, competencia: p.competencia, pagamento: p.pagamento, minutos: minutosDeHoraExtra(p.horasExtras) };
+}
+
+export type LinhaEnxutaDeHoraExtra = ReturnType<typeof enxugarHoraExtra>;
+
+/**
+ * Série mensal de um ano (varredura de lacunas 30/11/2026, B03: a série custava ao modelo 12
+ * chamadas e a soma à mão). O mês é o da CHAVE da fonte (`/horas-extras/{ano}/{mes}`), que é o mês de
+ * PAGAMENTO — medido 01/12/2026: `/2026/12` já trazia 56 linhas prestadas em 10/2026 e pagas em
+ * 12/2026. `linhas: null` = mês fora da cobertura publicada (404 da fonte): sai da série e é nomeado.
+ * `servidores` conta NOMES distintos (a fonte não publica matrícula nesta lista).
+ */
+export function serieAnualHorasExtras(meses: ReadonlyArray<{ mes: number; linhas: LinhaEnxutaDeHoraExtra[] | null }>) {
+  const nomesDoAno = new Set<string>();
+  let valorAno = 0;
+  let minutosAno = 0;
+  let linhasAno = 0;
+  const serie: Array<{ mes: number; servidores: number; linhas: number; valorTotal: number; horas: string }> = [];
+  const foraDaCobertura: number[] = [];
+  for (const { mes, linhas } of [...meses].sort((a, b) => a.mes - b.mes)) {
+    if (linhas === null) {
+      foraDaCobertura.push(mes);
+      continue;
+    }
+    const nomes = new Set(linhas.map((l) => l.nome));
+    const valor = linhas.reduce((s, l) => s + l.valorTotal, 0);
+    const minutos = linhas.reduce((s, l) => s + l.minutos, 0);
+    for (const n of nomes) nomesDoAno.add(n);
+    valorAno += valor;
+    minutosAno += minutos;
+    linhasAno += linhas.length;
+    serie.push({ mes, servidores: nomes.size, linhas: linhas.length, valorTotal: Math.round(valor * 100) / 100, horas: formatarHoras(minutos) });
+  }
+  return {
+    valorTotal: Math.round(valorAno * 100) / 100,
+    horas: formatarHoras(minutosAno),
+    linhas: linhasAno,
+    servidores: nomesDoAno.size,
+    serie,
+    foraDaCobertura,
+  };
+}
+
+/**
+ * O aviso do modo anual: meses fora da cobertura, meses que falharam (a série fica PARCIAL e diz
+ * isso — somar um ano faltando um mês sem avisar é o erro que esta agregação existe para evitar) e o
+ * ano que ainda não terminou (meses recentes crescem com lançamentos novos). `undefined` = nada a dizer.
+ */
+export function avisoDoAnoDeHorasExtras(ano: number, foraDaCobertura: number[], naoLidos: number[], anoCorrente: number): string | undefined {
+  const partes: string[] = [];
+  if (naoLidos.length) partes.push(`ATENÇÃO: a fonte falhou nos meses ${naoLidos.join(", ")} — os totais do ano estão INCOMPLETOS; repita a chamada.`);
+  if (foraDaCobertura.length) partes.push(`Meses ${foraDaCobertura.join(", ")} de ${ano} ainda não publicados pela fonte (fora da cobertura).`);
+  if (ano >= anoCorrente) partes.push(`${ano} ainda não terminou: os meses recentes podem crescer com lançamentos novos.`);
+  return partes.length ? partes.join(" ") : undefined;
 }
 
 /**
@@ -503,6 +620,73 @@ export function provenanceServidoresSubordinadas(
   ]), NOTA_DERIVACAO_SUBORDINADAS);
 }
 
+/**
+ * `senado_horas_extras` sem `mes`: lê os 12 meses do ano (no máximo 4 idas por vez; a recusa do nosso
+ * próprio limitador espera a vez — ver `lerFatias`) e devolve a série mensal ou, com `estatisticas`,
+ * a distribuição do ano. Cada mês fica no cache já ENXUTO (sem o dia a dia). Um mês com 404 está fora
+ * da cobertura (ano corrente, meses futuros) e sai nomeado; um mês que FALHOU deixa a resposta parcial
+ * com aviso; todos falhando, a falha sobe.
+ */
+async function horasExtrasDoAno(
+  params: { ano: number; nome?: string; estatisticas?: boolean; agruparPor?: "nome" | "competencia"; topN?: number },
+  admBaseUrl: string,
+) {
+  const meses = Array.from({ length: 12 }, (_, i) => i + 1);
+  const { lidas, falhas } = await lerFatias(meses, async (mes) => {
+    try {
+      const { value, fetchedAt } = await cachedFetchWithMeta(
+        "senado_horas_extras_enxuto",
+        { ano: params.ano, mes },
+        CACHE_STATIC,
+        async () => {
+          const { linhas, fundidas } = fundirLinhasRepartidas(ensureArray(await admFetch(`/servidores/horas-extras/${params.ano}/${mes}`, {}, admBaseUrl)));
+          return { linhas: linhas.map(enxugarHoraExtra), fundidas };
+        },
+      );
+      return { mes, linhas: value.linhas as LinhaEnxutaDeHoraExtra[] | null, fundidas: value.fundidas, fetchedAt: fetchedAt as string | null };
+    } catch (e) {
+      if (e instanceof RecursoAusenteError) return { mes, linhas: null, fundidas: 0, fetchedAt: null };
+      throw e;
+    }
+  });
+  if (lidas.length === 0) throw falhas[0].erro;
+  const porMes = lidas.map((l) => l.valor);
+  const fundidas = porMes.reduce((s, m) => s + m.fundidas, 0);
+  const naoLidos = falhas.map((f) => f.fatia).sort((a, b) => a - b);
+  const filtrar = (linhas: LinhaEnxutaDeHoraExtra[] | null) =>
+    linhas && params.nome ? linhas.filter((h) => matchesFiltro(h.nome, params.nome!)) : linhas;
+  const resumo = serieAnualHorasExtras(porMes.map((m) => ({ mes: m.mes, linhas: filtrar(m.linhas) })));
+  const aviso = avisoDoAnoDeHorasExtras(params.ano, resumo.foraDaCobertura, naoLidos, Number(hojeEmBrasilia().slice(0, 4)));
+  const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1/servidores/horas-extras/${params.ano}/{1..12}`, {
+    dataset_id: `horas-extras; ${params.ano}/01-12`,
+    reference_period: String(params.ano),
+    retrieved_at: maisAntigo(porMes.flatMap((m) => (m.fetchedAt ? [m.fetchedAt] : []))),
+  });
+  if (params.estatisticas) {
+    const todas = porMes.flatMap((m) => filtrar(m.linhas) ?? []);
+    const { aviso: avisoDosGrupos, ...est } = estatisticasHorasExtras(todas, { agruparPor: params.agruparPor, topN: params.topN ?? 10 }) as Record<string, unknown> & { aviso?: string };
+    const avisos = [aviso, avisoDosGrupos].filter(Boolean).join(" ");
+    return resultWithProvenance({
+      ano: params.ano,
+      modo: "estatisticas",
+      total: todas.length,
+      valorTotal: resumo.valorTotal,
+      ...(fundidas ? { linhasRepartidasFundidas: fundidas } : {}),
+      ...(avisos ? { aviso: avisos } : {}),
+      ...est,
+    }, derivadoDeEstatisticas(prov));
+  }
+  const { foraDaCobertura: _fora, ...semFora } = resumo;
+  return resultWithProvenance({
+    ano: params.ano,
+    modo: "serie",
+    ...(params.nome ? { nome: params.nome } : {}),
+    ...semFora,
+    ...(fundidas ? { linhasRepartidasFundidas: fundidas } : {}),
+    ...(aviso ? { aviso } : {}),
+  }, derivado(prov, NOTA_DERIVACAO_SOMAS));
+}
+
 export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: string) {
   // P1. senado_servidores
   server.tool(
@@ -674,10 +858,10 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
   // P3. senado_horas_extras
   server.tool(
     "senado_horas_extras",
-    "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
+    "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). **Sem `mes`, responde o ANO inteiro numa chamada só**: `{ ano, modo: 'serie', valorTotal, horas, linhas, servidores, serie[], aviso? }`, uma linha por mês de pagamento com `servidores` (nomes distintos), `linhas`, `valorTotal` e `horas` (soma, HHhMM) — use para 'evolução mensal', 'série do ano', 'total pago no ano'; com `estatisticas=true` e sem `mes`, as estatísticas valem sobre o ano (ex.: `agruparPor='nome'` = quem mais recebeu no ano); `nome` filtra a série a um servidor. O mês é o de PAGAMENTO (a chave da fonte); o mês da prestação é a `competencia`. A fonte às vezes reparte UMA linha de pagamento em várias, repetindo o valor em cada uma: o servidor as funde antes de contar e somar e diz quantas em `linhasRepartidasFundidas`. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
     {
       ano: z.number().int().min(2013).max(2100).describe("Ano de referência"),
-      mes: z.number().int().min(1).max(12).describe("Mês de referência"),
+      mes: z.number().int().min(1).max(12).optional().describe("Mês de referência (de pagamento). Omitido = o ano inteiro: série mensal, ou estatísticas sobre o ano com `estatisticas=true`"),
       estatisticas: z.boolean().optional().default(false).describe("Computa estatísticas (min/máx/média/mediana/percentis) + ranking top/bottom sobre todas as linhas filtradas. Use para 'quem recebeu mais/menos', 'média', 'mediana', 'ranking'"),
       agruparPor: z.enum(["nome", "competencia"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = quem mais recebeu): `nome` soma as linhas do mesmo servidor no mês, `competencia` agrupa por mês de prestação. Cada grupo traz sua mini-distribuição"),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true sem agruparPor (padrão: 10, máx: 100)"),
@@ -687,13 +871,15 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
     },
     async (params) => {
       try {
+        if (params.mes === undefined) return await horasExtrasDoAno(params, admBaseUrl);
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_horas_extras",
           { ano: params.ano, mes: params.mes },
           CACHE_STATIC,
           () => admFetch(`/servidores/horas-extras/${params.ano}/${params.mes}`, {}, admBaseUrl),
         );
-        let itens = ensureArray(response).map(parseHoraExtra);
+        const { linhas: brutas, fundidas } = fundirLinhasRepartidas(ensureArray(response));
+        let itens = brutas.map(parseHoraExtra);
         if (params.nome) itens = itens.filter((h) => matchesFiltro(h.nome, params.nome!));
         const valorTotal = Math.round(itens.reduce((s, h) => s + h.valorTotal, 0) * 100) / 100;
         const limite = params.limite ?? 100;
@@ -709,6 +895,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
             modo: "estatisticas",
             total: itens.length,
             valorTotal,
+            ...(fundidas ? { linhasRepartidasFundidas: fundidas } : {}),
             ...estatisticasHorasExtras(itens, { agruparPor: params.agruparPor, topN: params.topN ?? 10 }),
           }, derivadoDeEstatisticas(prov));
         }
@@ -719,6 +906,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
           mes: params.mes,
           ...pagina,
           valorTotal,
+          ...(fundidas ? { linhasRepartidasFundidas: fundidas } : {}),
           horasExtras: comDetalhe
             ? daPagina
             : daPagina.map(({ horasExtras, ...h }) => ({ ...h, ...resumirDiasDeHoraExtra(horasExtras) })),

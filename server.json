@@ -3,7 +3,7 @@
   "name": "io.github.SidneyBissoli/senado-br-mcp-cloudflare",
   "title": "Dados Abertos Senado BR MCP",
   "description": "MCP server for Brazilian Federal Senate open data (legislative, administrative, e-Cidadania).",
-  "version": "3.33.2",
+  "version": "3.34.0",
   "websiteUrl": "https://senado.sidneybissoli.com",
   "icons": [
     {
@@ -29,7 +29,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "senado-br-mcp",
-      "version": "3.33.2",
+      "version": "3.34.0",
       "transport": {
         "type": "stdio"
       }
@@ -42,8 +42,8 @@
         "spec": "https://github.com/SidneyBissoli/mcp-br-commons/blob/main/packages/mcp-surface/SPEC.md",
         "endpoint": "https://senado.sidneybissoli.com/mcp",
         "declared": {
-          "sha256": "ddbb13b30ce6b8d19b9e90d99468371e74d51e4953b2889ed390ac6fc4311867",
-          "lockedAt": "3.33.0"
+          "sha256": "221b8334feb3a3104b6652adb17c3a8552ec53747ef7a30e0efe12b804be2caf",
+          "lockedAt": "3.34.0"
         },
         "anonymous": {
           "sha256": "ade1bd429bdfc63453a924614520010bb782ffd8d24fdd6483aa17d5b36b61a4",

@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "3.33.2",
+  "version": "3.34.0",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -12746,7 +12746,7 @@
         "readOnlyHint": true,
         "title": "Horas extras de servidores"
       },
-      "description": "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
+      "description": "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). **Sem `mes`, responde o ANO inteiro numa chamada só**: `{ ano, modo: 'serie', valorTotal, horas, linhas, servidores, serie[], aviso? }`, uma linha por mês de pagamento com `servidores` (nomes distintos), `linhas`, `valorTotal` e `horas` (soma, HHhMM) — use para 'evolução mensal', 'série do ano', 'total pago no ano'; com `estatisticas=true` e sem `mes`, as estatísticas valem sobre o ano (ex.: `agruparPor='nome'` = quem mais recebeu no ano); `nome` filtra a série a um servidor. O mês é o de PAGAMENTO (a chave da fonte); o mês da prestação é a `competencia`. A fonte às vezes reparte UMA linha de pagamento em várias, repetindo o valor em cada uma: o servidor as funde antes de contar e somar e diz quantas em `linhasRepartidasFundidas`. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -12778,7 +12778,7 @@
             "type": "integer"
           },
           "mes": {
-            "description": "Mês de referência",
+            "description": "Mês de referência (de pagamento). Omitido = o ano inteiro: série mensal, ou estatísticas sobre o ano com `estatisticas=true`",
             "maximum": 12,
             "minimum": 1,
             "type": "integer"
@@ -12803,8 +12803,7 @@
           }
         },
         "required": [
-          "ano",
-          "mes"
+          "ano"
         ],
         "type": "object"
       },

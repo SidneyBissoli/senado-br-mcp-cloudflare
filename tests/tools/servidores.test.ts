@@ -7,6 +7,11 @@ import {
   estatisticasRemuneracoes,
   parseHoraExtra,
   estatisticasHorasExtras,
+  fundirLinhasRepartidas,
+  enxugarHoraExtra,
+  serieAnualHorasExtras,
+  avisoDoAnoDeHorasExtras,
+  formatarHoras,
 } from "../../src/tools/servidores.js";
 import { unwrapAdmEnvelope } from "../../src/utils/upstream-parse.js";
 import { ensureArray, parseBRL } from "../../src/utils/validation.js";
@@ -294,5 +299,87 @@ describe("estatisticasHorasExtras", () => {
     const grupos = Object.fromEntries(out.grupos.map((g: any) => [g.grupo, g]));
     expect(grupos["02/2024"].soma).toBe(1500); // 1000 + 300 + 200
     expect(grupos["01/2024"].soma).toBe(400);
+  });
+});
+
+describe("horas extras — linhas que a fonte reparte (medido 01/12/2026)", () => {
+  // Forma real de jan/2025: a MESMA linha de pagamento (servidor 2543117, competência 12/2024,
+  // R$ 2.832,62) chegou em 2 cópias numa leitura e em 5 na outra, sempre com a mesma união de dias.
+  const dia = (d: string, q = "02h00") => ({ dia: d, quantidade: q, setor_prestacao: { sigla: "GSX", nome: "Gabinete X" } });
+  const linha = (seq: number, comp: string, valor: string, dias: unknown[]) =>
+    ({ sequencial: seq, nome: "SERVIDOR " + seq, valorTotal: valor, mes_ano_prestacao: comp, mes_ano_pagamento: "01/2025", horas_extras: dias });
+
+  it("funde as cópias num pagamento só, juntando e ordenando os dias", () => {
+    const { linhas, fundidas } = fundirLinhasRepartidas([
+      linha(1, "12/2024", "2.832,62", [dia("19/12/2024")]),
+      linha(1, "12/2024", "2.832,62", [dia("03/12/2024"), dia("10/12/2024")]),
+      linha(1, "12/2024", "2.832,62", [dia("05/12/2024", "01h52")]),
+    ]);
+    expect(fundidas).toBe(2);
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].horas_extras.map((d: any) => d.dia)).toEqual(["03/12/2024", "05/12/2024", "10/12/2024", "19/12/2024"]);
+    expect(parseHoraExtra(linhas[0]).valorTotal).toBe(2832.62);
+  });
+
+  it("o total não depende de quantas cópias a fonte mandou", () => {
+    const duas = [linha(1, "12/2024", "100,00", [dia("01/12/2024"), dia("02/12/2024")]), linha(1, "12/2024", "100,00", [dia("03/12/2024")])];
+    const tres = [linha(1, "12/2024", "100,00", [dia("01/12/2024")]), linha(1, "12/2024", "100,00", [dia("02/12/2024")]), linha(1, "12/2024", "100,00", [dia("03/12/2024")])];
+    const resumo = (l: unknown[]) => serieAnualHorasExtras([{ mes: 1, linhas: fundirLinhasRepartidas(l).linhas.map(enxugarHoraExtra) }]);
+    expect(resumo(duas)).toEqual(resumo(tres));
+    expect(resumo(tres).valorTotal).toBe(100);
+    expect(resumo(tres).horas).toBe("06h00");
+  });
+
+  it("pagamentos distintos do mesmo servidor ficam (outra competência ou outro valor)", () => {
+    const { linhas, fundidas } = fundirLinhasRepartidas([
+      linha(2, "11/2024", "8.914,01", [dia("05/11/2024")]),
+      linha(2, "01/2025", "2.832,62", [dia("26/01/2025")]),
+      linha(2, "01/2025", "783,05", [dia("27/01/2025")]),
+    ]);
+    expect(fundidas).toBe(0);
+    expect(linhas).toHaveLength(3);
+  });
+
+  it("não muta a entrada e deixa passar linha sem sequencial", () => {
+    const entrada = [linha(3, "12/2024", "1,00", [dia("01/12/2024")]), linha(3, "12/2024", "1,00", [dia("02/12/2024")]), { nome: "SEM ID", valorTotal: "1,00" }];
+    const copia = JSON.parse(JSON.stringify(entrada));
+    const { linhas } = fundirLinhasRepartidas(entrada);
+    expect(entrada).toEqual(copia);
+    expect(linhas).toHaveLength(2);
+  });
+});
+
+describe("horas extras — série anual (varredura B03)", () => {
+  const l = (nome: string, valor: number, minutos: number) => ({ nome, valorTotal: valor, competencia: "01/2025", pagamento: "02/2025", minutos });
+
+  it("soma por mês e no ano, conta nomes distintos e nomeia meses fora da cobertura", () => {
+    const r = serieAnualHorasExtras([
+      { mes: 2, linhas: [l("B", 10.005, 30)] },
+      { mes: 1, linhas: [l("A", 100, 60), l("A", 50.5, 90), l("B", 1, 0)] },
+      { mes: 3, linhas: [] },
+      { mes: 12, linhas: null },
+    ]);
+    expect(r.serie.map((m) => m.mes)).toEqual([1, 2, 3]);
+    expect(r.serie[0]).toEqual({ mes: 1, servidores: 2, linhas: 3, valorTotal: 151.5, horas: "02h30" });
+    expect(r.serie[2]).toEqual({ mes: 3, servidores: 0, linhas: 0, valorTotal: 0, horas: "00h00" });
+    expect(r.valorTotal).toBe(161.51);
+    expect(r.servidores).toBe(2);
+    expect(r.linhas).toBe(4);
+    expect(r.horas).toBe("03h00");
+    expect(r.foraDaCobertura).toEqual([12]);
+  });
+
+  it("formata somas anuais acima de 99 horas", () => {
+    expect(formatarHoras(182939 * 60 + 19)).toBe("182939h19");
+    expect(formatarHoras(5)).toBe("00h05");
+  });
+
+  it("avisa ano em curso, mês fora da cobertura e, antes de tudo, mês que falhou", () => {
+    expect(avisoDoAnoDeHorasExtras(2025, [], [], 2026)).toBeUndefined();
+    expect(avisoDoAnoDeHorasExtras(2026, [], [], 2026)).toMatch(/ainda não terminou/);
+    expect(avisoDoAnoDeHorasExtras(2026, [12], [], 2026)).toMatch(/Meses 12 de 2026 ainda não publicados/);
+    const parcial = avisoDoAnoDeHorasExtras(2025, [], [3, 7], 2026)!;
+    expect(parcial.startsWith("ATENÇÃO")).toBe(true);
+    expect(parcial).toMatch(/3, 7.*INCOMPLETOS/);
   });
 });

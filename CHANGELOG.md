@@ -6,6 +6,29 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.34.0] - 2026-12-01
+
+### Added
+
+- **`senado_horas_extras` responde o ano inteiro numa chamada.** Sem `mes`, devolve a série mensal do ano
+  (`modo: "serie"`: por mês de pagamento, servidores, linhas, valor e horas; totais do ano) — antes eram 12
+  chamadas e a soma à mão (varredura de lacunas de 30/11, B03). Com `estatisticas=true` e sem `mes`, a
+  distribuição e o ranking valem sobre o ano (`agruparPor: "nome"` = quem mais recebeu no ano); `nome` filtra a
+  série a um servidor. Os 12 meses são lidos com no máximo 4 idas por vez, esperando a vez quando o nosso
+  próprio limitador recusa; mês com 404 sai nomeado como fora da cobertura; mês que falha deixa a resposta
+  parcial com aviso. Medido ao vivo, em janela fria: 2–3 s por ano, resposta de ~2 mil caracteres. Cada mês
+  fica no cache já sem o dia a dia (doze meses crus passariam de 15 MB no cache em memória).
+
+### Fixed
+
+- **Horas extras: linhas que a fonte reparte não inflam mais o total.** A API às vezes devolve UMA linha de
+  pagamento (mesmo servidor, competência, pagamento e valor) em várias, cada uma com parte do dia a dia e o
+  valor inteiro repetido; o número de cópias muda de uma leitura para outra (jan/2025, um servidor: 2 cópias em
+  30/11, 5 em 01/12, com a mesma união de 9 dias). O total de jan/2025 lia 755.299,57 num dia e 764.580,48 no
+  outro; agora as cópias são fundidas antes de contar e somar (dias juntados) e o mês dá 750.900,85 nas duas
+  leituras. Em 2025, o excesso era 0,4% do ano e até 2,5% num mês (out/2025). A resposta diz quantas linhas
+  fundiu em `linhasRepartidasFundidas`. Vale para o modo mensal (lista e estatísticas) e para o anual.
+
 ### Changed
 
 - **Ingestões gravam no D1 sem bloquear as leituras.** `scripts/apply-d1.sh` (os sete pontos de escrita das

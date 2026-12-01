@@ -107,7 +107,8 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
   // Filtro que zerava (c): técnico legislativo é CATEGORIA, não cargo.
   { id: "a-servidores-tecnicos-legislativos", tool: "senado_servidores", alsoOk: ["senado_pessoal_tabelas"], question: "Quantos técnicos legislativos ativos há no Senado?", mustMatch: [/\b\d{3}\b/], mustNotMatch: [/\b(nenhum|zero)\b/i] },
   { id: "a-remuneracoes_servidores", tool: "senado_remuneracoes_servidores", question: "Quantos registros teve a folha de pagamento do Senado em janeiro de 2025?", mustMatch: [/14[.,]?973/] },
-  { id: "a-horas_extras", tool: "senado_horas_extras", question: "Qual o valor total pago em horas extras a servidores do Senado em janeiro de 2025?", mustMatch: [/755/] },
+  { id: "a-horas_extras", tool: "senado_horas_extras", question: "Qual o valor total pago em horas extras a servidores do Senado em janeiro de 2025?", mustMatch: [/750[.,]?900/] },
+  { id: "a-horas_extras-serie", tool: "senado_horas_extras", question: "Em que mês de 2025 o Senado pagou mais horas extras a servidores, e quanto?", mustMatch: [/julho/i, /4[.,]3\d* mi|4[.,]?3\d\d[.,]?\d{3}/i] },
   { id: "a-pessoal_tabelas", tool: "senado_pessoal_tabelas", question: "Quantas funções comissionadas de nível FC-4 o Senado tem?", mustMatch: [/\b33\b/] },
   { id: "a-contratos", tool: "senado_contratos", alsoOk: ["senado_empresas_contratadas"], question: "Que contrato o Senado tem com o fornecedor de CNPJ 61.993.160/0001-73?", mustMatch: [/20240160/] },
   { id: "a-contratacao_detalhe", tool: "senado_contratacao_detalhe", question: "Qual o valor do primeiro termo aditivo do contrato de id 7900 do Senado?", mustMatch: [/34[.,]?170[.,]?283/] },

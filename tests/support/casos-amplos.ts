@@ -46,6 +46,8 @@ export const CASOS_AMPLOS: CasoAmplo[] = [
   { tool: "senado_estrutura_organizacional", args: {"unidade":"DGER"}, antes: 22732 },
   { tool: "senado_execucao_orcamentaria", args: {"tipo":"despesas","ano":2023,"modo":"detalhe"}, antes: 28365 },
   { tool: "senado_horas_extras", args: {"ano":2025,"mes":1}, antes: 287683 },
+  // Modo anual (sem `mes`, 01/12/2026): o pior caso é o ranking do ano por servidor (50 grupos; 39,6 mil).
+  { tool: "senado_horas_extras", args: {"ano":2025,"estatisticas":true,"agruparPor":"nome"} },
   { tool: "senado_licitacoes", args: {"objeto":"serviço"}, antes: 102747 },
   { tool: "senado_liderancas", args: {}, antes: 163293 },
   { tool: "senado_listar_blocos", args: {}, antes: 4406 },
