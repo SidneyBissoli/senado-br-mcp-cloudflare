@@ -75,6 +75,7 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
   { id: "a-resultado_plenario", tool: "senado_resultado_plenario", question: "Qual foi o resultado da sessão deliberativa do plenário do Senado em 8/11/2023?", mustMatch: [/PEC|reforma tributária|Sistema Tributário/i] },
   { id: "a-orientacao_bancada", tool: "senado_orientacao_bancada", question: "Como os partidos orientaram suas bancadas na votação da reforma tributária no plenário do Senado em 8/11/2023?", mustMatch: [/PSDB/, /orienta/i] },
   { id: "a-vetos", tool: "senado_vetos", question: "Quantos vetos presidenciais foram apresentados ao Congresso em 2023?", mustMatch: [/\b49\b/] },
+  { id: "a-vetos-apuracao", tool: "senado_vetos", question: "Dos vetos presidenciais de 2019, quantos o Congresso derrubou, total ou parcialmente, e quantos manteve?", mustMatch: [/\b13\b/, /\b8\b/, /\b41\b/] },
   { id: "a-resultado_veto", tool: "senado_resultado_veto", alsoOk: ["senado_vetos"], question: "Qual é o veto de código 16269 e a que projeto de lei ele foi aposto?", mustMatch: [/49\/2023|VET 49/, /3\.?626/] },
   { id: "a-encontro_plenario", tool: "senado_encontro_plenario", question: "Quando ocorreu o encontro plenário de código 368878 e que tipo de sessão foi?", mustMatch: [DATA_08_11_2023] },
   { id: "a-tabelas_plenario", tool: "senado_tabelas_plenario", alsoOk: ["senado_tabelas_referencia"], question: "Quando começa e quando termina a 57ª legislatura?", mustMatch: [/2023/, /2027/] },

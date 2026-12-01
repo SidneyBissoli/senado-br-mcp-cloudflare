@@ -7,6 +7,11 @@ import {
   parseSessaoResultado,
   parseOrientacaoVotacao,
   parseVeto,
+  contarDispositivos,
+  desfechoDoVeto,
+  enxugarResultadoVeto,
+  apurarVetos,
+  type VetoApurado,
 } from "../../src/tools/plenario.js";
 
 describe("parseSessaoAgenda (BUG-016)", () => {
@@ -199,6 +204,79 @@ describe("parseVeto", () => {
 
   it("maps a total veto (Total = 'Sim')", () => {
     expect(parseVeto({ Codigo: "1", Total: "Sim" }).tipo).toBe("total");
+  });
+});
+
+describe("apuração dos vetos de um ano (F08)", () => {
+  const disp = (...situacoes: string[]) => situacoes.map((Situacao) => ({ Situacao }));
+
+  it("conta os quatro rótulos medidos na fonte, com e sem acento", () => {
+    expect(contarDispositivos(disp("Rejeitado", "Mantido", "Mantido", "Prejudicado", "Não Apreciado", "Nao Apreciado")))
+      .toEqual({ rejeitados: 1, mantidos: 2, prejudicados: 1, naoApreciados: 2 });
+  });
+
+  it("dispositivo sem situação conta como não apreciado; rótulo novo vai para outras", () => {
+    expect(contarDispositivos([{}, { Situacao: "Retirado" }]))
+      .toEqual({ rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 1, outras: { Retirado: 1 } });
+  });
+
+  it("classifica o desfecho pelos dispositivos já votados", () => {
+    const c = (rejeitados: number, mantidos: number, prejudicados: number, naoApreciados: number) =>
+      desfechoDoVeto({ rejeitados, mantidos, prejudicados, naoApreciados });
+    expect(c(4, 0, 0, 0)).toBe("derrubado");
+    expect(c(7, 3, 0, 4)).toBe("derrubadoEmParte"); // VET 46/2023: parte votada, parte pendente
+    expect(c(0, 11, 27, 0)).toBe("mantido");
+    expect(c(0, 0, 3, 0)).toBe("prejudicado");
+    expect(c(0, 0, 0, 44)).toBe("naoApreciado");
+    expect(c(0, 0, 1, 2)).toBe("naoApreciado"); // ainda falta votar: não é prejudicado
+    expect(c(50, 0, 4, 340)).toBe("derrubado");
+  });
+
+  it("enxuga o resultado bruto: contagem e a última sessão com votação", () => {
+    const bruto = {
+      ResultadoVetoItemCN: {
+        Metadados: {},
+        Veto: {
+          Codigo: "16150",
+          Dispositivos: { Dispositivo: [
+            { Situacao: "Rejeitado", DataSessao: "2024-05-09", Conteudo: "texto longo" },
+            { Situacao: "Mantido", DataSessao: "2024-03-14" },
+            { Situacao: "Não Apreciado" },
+          ] },
+        },
+      },
+    };
+    expect(enxugarResultadoVeto(bruto)).toEqual({
+      dispositivos: { rejeitados: 1, mantidos: 1, prejudicados: 0, naoApreciados: 1 },
+      ultimaSessao: "2024-05-09",
+    });
+  });
+
+  it("veto total vem com um dispositivo só (objeto, não lista)", () => {
+    const bruto = { ResultadoVetoItemCN: { Veto: { Dispositivos: { Dispositivo: { Situacao: "Rejeitado" } } } } };
+    expect(enxugarResultadoVeto(bruto).dispositivos.rejeitados).toBe(1);
+  });
+
+  it("veto ainda não votado (objeto vazio) sai sem dispositivos", () => {
+    expect(enxugarResultadoVeto({})).toEqual({
+      dispositivos: { rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 0 },
+      ultimaSessao: null,
+    });
+  });
+
+  it("soma os totais do ano e conta vetos com dispositivos pendentes", () => {
+    const v = (desfecho: VetoApurado["desfecho"], d: VetoApurado["dispositivos"]): VetoApurado => ({
+      codigo: 1, identificacao: "VET 1/2023", materiaVetada: null, tipo: "parcial", assunto: null,
+      emTramitacao: false, desfecho, dispositivos: d, ultimaSessao: null,
+    });
+    const t = apurarVetos([
+      v("derrubado", { rejeitados: 2, mantidos: 0, prejudicados: 0, naoApreciados: 0 }),
+      v("derrubadoEmParte", { rejeitados: 1, mantidos: 1, prejudicados: 0, naoApreciados: 3 }),
+      v("naoApreciado", { rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 5, outras: { Retirado: 1 } }),
+    ]);
+    expect(t.desfechos).toEqual({ derrubado: 1, derrubadoEmParte: 1, mantido: 0, prejudicado: 0, naoApreciado: 1 });
+    expect(t.comDispositivosNaoApreciados).toBe(1);
+    expect(t.dispositivos).toEqual({ total: 13, rejeitados: 3, mantidos: 1, prejudicados: 0, naoApreciados: 8 });
   });
 });
 

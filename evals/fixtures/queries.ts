@@ -195,6 +195,12 @@ export const FIXTURES: EvalFixture[] = [
     expectedTools: ["senado_resultado_veto"],
     note: "Resultado de um veto específico — neighbor de senado_vetos.",
   },
+  {
+    id: "vet-03",
+    query: "Quantos vetos de 2022 o Congresso derrubou e quantos manteve?",
+    expectedTools: ["senado_vetos"],
+    note: "Apuração do ano (apuracao: true) — uma chamada, não N × senado_resultado_veto.",
+  },
 
   // --- discursos / taquigrafia ------------------------------------------
   {
