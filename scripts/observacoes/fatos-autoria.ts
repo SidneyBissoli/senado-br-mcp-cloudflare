@@ -68,7 +68,9 @@ export function fatosDaListaDeProcessos(json: unknown, codigoMateria: number): F
 
 export function fatosDoProcesso(json: unknown, id: number): Fato[] {
   conferirDetalheDoProcesso(json, id);
-  const p = json as Record<string, unknown> & { autoriaIniciativa: Record<string, unknown>[]; documento?: { autoria?: unknown; resumoAutoria?: unknown } };
+  const p = json as Record<string, unknown> & { autoriaIniciativa?: Record<string, unknown>[]; documento?: { autoria?: unknown; resumoAutoria?: unknown } };
+  // Ausente na fonte (SUG, PL vindo da Câmara — ver `conferirDetalheDoProcesso`): sem linha de iniciativa, nada inventado.
+  const iniciativa = p.autoriaIniciativa ?? [];
   const texto = Array.isArray(p.documento?.autoria) ? (p.documento!.autoria as Record<string, unknown>[]) : [];
   return [
     { campo: "statusHttp", valor: "200" },
@@ -77,7 +79,7 @@ export function fatosDoProcesso(json: unknown, id: number): Fato[] {
     { campo: "resumoAutoria", valor: txt(p.documento?.resumoAutoria) },
     { campo: "casaIniciadora", valor: txt(p.siglaCasaIniciadora) },
     { campo: "idProcessoCasaInicial", valor: txt(int(p.idProcessoCasaInicial)) },
-    ...p.autoriaIniciativa.map((a, i) => autorDoSenado("iniciativa", a, i)),
+    ...iniciativa.map((a, i) => autorDoSenado("iniciativa", a, i)),
     ...texto.map((a, i) => autorDoSenado("texto", a, i)),
   ];
 }

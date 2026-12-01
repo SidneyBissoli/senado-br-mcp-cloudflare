@@ -59,6 +59,17 @@ describe("leiturasAutoria", () => {
     expect(a).toMatchObject({ papel: "camara", posicao: 0, ordem: 1, autor: "Maria do Rosário", idDeputado: 74398, proponente: 1 });
   });
 
+  it("detalhe sem autoriaIniciativa na fonte: só o papel texto, nenhuma iniciativa inventada", () => {
+    const c = { foraDoMolde: 0 };
+    const [pl] = leiturasAutoria(linha(`${S}/processo/8755974`), ler("processo-8755974-pl-da-camara.json"), c);
+    const [sug] = leiturasAutoria(linha(`${S}/processo/7994535`), ler("processo-7994535-sug.json"), c);
+    expect(c.foraDoMolde).toBe(0);
+    const autores = (l: typeof pl) => l.fatos.filter((f) => f.campo === "autor").map((f) => JSON.parse(f.valor!));
+    expect(autores(pl).map((a) => [a.papel, a.autor])).toEqual([["texto", "Câmara dos Deputados"]]);
+    expect(autores(sug).map((a) => [a.papel, a.autor])).toEqual([["texto", "Ente Jurídico"]]);
+    expect(pl.fatos.find((f) => f.campo === "identificacao")?.valor).toBe("PL 3800/2024");
+  });
+
   it("404 vira só statusHttp; resposta fora do molde vira erroLeitura e é contada", () => {
     expect(leiturasAutoria(linha(`${S}/processo?codigoMateria=9`, 404), "", { foraDoMolde: 0 })[0].fatos).toEqual([{ campo: "statusHttp", valor: "404" }]);
     const c = { foraDoMolde: 0 };

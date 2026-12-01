@@ -4,6 +4,7 @@
  * detalhe com o mesmo `id` e `autoriaIniciativa[]`).
  */
 
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
   alvoDoLinkDaProposicao, filaDaAutoria, idsDaListaDeProcessos, conferirDetalheDoProcesso, conferirAutoresDaCamara,
@@ -70,7 +71,17 @@ describe("respostas da API", () => {
   it("detalhe: mesmo id e autoriaIniciativa[] (vazia vale)", () => {
     expect(() => conferirDetalheDoProcesso({ id: 5, autoriaIniciativa: [] }, 5)).not.toThrow();
     expect(() => conferirDetalheDoProcesso({ id: 6, autoriaIniciativa: [] }, 5)).toThrow(/respondeu o processo 6/);
-    expect(() => conferirDetalheDoProcesso({ id: 5 }, 5)).toThrow(/sem autoriaIniciativa/);
+    expect(() => conferirDetalheDoProcesso({ id: 5 }, 5)).toThrow(/sem autoriaIniciativa\[\] nem documento\.autoria/);
+    expect(() => conferirDetalheDoProcesso({ id: 5, autoriaIniciativa: {} }, 5)).toThrow(/não é lista/);
+  });
+
+  it("detalhe SEM autoriaIniciativa vale quando há documento.autoria[] (SUG, PL vindo da Câmara — medido 01/12)", () => {
+    // Antes: recusado, a matéria não ganhava estado e voltava à fila toda noite (4 falhas desde 27/11).
+    for (const f of ["processo-8755974-pl-da-camara.json", "processo-7994535-sug.json"]) {
+      const json = JSON.parse(readFileSync(`tests/fixtures/autoria-2026-11/${f}`, "utf8"));
+      expect("autoriaIniciativa" in json).toBe(false);
+      expect(() => conferirDetalheDoProcesso(json, json.id)).not.toThrow();
+    }
     expect(() => conferirDetalheDoProcesso([], 5)).toThrow(AutoriaForaDoMoldeError);
   });
 
