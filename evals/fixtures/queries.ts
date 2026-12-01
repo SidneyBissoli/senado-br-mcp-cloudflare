@@ -308,6 +308,12 @@ export const FIXTURES: EvalFixture[] = [
     note: "Horas extras — neighbor de remuneracoes_servidores.",
   },
   {
+    id: "ser-05",
+    query: "Como evoluiu, mês a mês, o gasto do Senado com horas extras de servidores em 2025?",
+    expectedTools: ["senado_horas_extras"],
+    note: "Série anual numa chamada (sem `mes`) — B03 da varredura de 30/11/2026.",
+  },
+  {
     id: "ser-02",
     query: "Qual a remuneração bruta média dos servidores do Senado em janeiro de 2024?",
     expectedTools: ["senado_remuneracoes_servidores"],

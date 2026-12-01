@@ -688,12 +688,29 @@ export const TOOL_CASES: ToolCase[] = [
     tool: "senado_horas_extras",
     args: { ano: 2025, mes: 1, estatisticas: true },
     fontes: ["adm"],
-    protege: "a distribuição das horas extras de jan/2025 é coerente (soma, mediana)",
+    protege: "a distribuição das horas extras de jan/2025 é coerente (soma, mediana) e as linhas que a fonte reparte são fundidas (o total não muda com o número de cópias: 755.299,57 em 30/11 e 764.580,48 em 01/12 sem fundir)",
     check: (s) => {
       assert.equal(s.modo, "estatisticas");
       assert.equal(s.distribuicao.n, s.total);
       assert.ok(Math.abs(s.distribuicao.soma - s.valorTotal) < 0.01);
+      assert.ok(Math.abs(s.valorTotal - 750900.85) < 0.01, `valorTotal ${s.valorTotal}`);
       algum(s.distribuicao.percentis, (p: Json) => p.percentil === 50 && p.valor === s.distribuicao.mediana, "percentis");
+    },
+  },
+  {
+    id: "horas_extras-2021-serie",
+    tool: "senado_horas_extras",
+    args: { ano: 2021 },
+    fontes: ["adm"],
+    protege: "sem `mes`, o ano inteiro numa chamada: 12 meses que somam o total do ano (B03 da varredura)",
+    check: (s) => {
+      assert.equal(s.modo, "serie");
+      assert.deepEqual(s.serie.map((m: Json) => m.mes), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      const soma = s.serie.reduce((t: number, m: Json) => t + m.valorTotal, 0);
+      assert.ok(Math.abs(soma - s.valorTotal) < 0.05, `série ${soma} × ano ${s.valorTotal}`);
+      assert.ok(Math.abs(s.valorTotal - 5701869.99) < 0.01, `valorTotal ${s.valorTotal}`);
+      assert.equal(s.servidores, 364);
+      assert.equal(s.aviso, undefined);
     },
   },
   {
