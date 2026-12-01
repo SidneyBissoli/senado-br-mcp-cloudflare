@@ -189,6 +189,18 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "buscar_materias-mar-abr-2023-por-mes",
+    tool: "senado_buscar_materias",
+    args: { dataInicioApresentacao: "2023-03-01", dataFimApresentacao: "2023-04-30", ordem: "asc", limite: 3 },
+    fontes: ["legis"],
+    protege: "janela de dois meses sem filtro é lida mês a mês e o total junta os dois",
+    check: (s) => {
+      assert.equal(s.total, 1155, "o mesmo total da ida única (conferido em 01/12/2026)");
+      assert.doesNotMatch(String(s.aviso ?? ""), /INCOMPLETOS/);
+      todos(s.materias, (m: Json) => String(m.dataApresentacao).startsWith("2023-03"), "materias");
+    },
+  },
+  {
     id: "obter_materia-158930",
     tool: "senado_obter_materia",
     args: { codigoMateria: 158930 },
@@ -209,6 +221,21 @@ export const TOOL_CASES: ToolCase[] = [
     check: (s) => {
       algum(s.processos, (p: Json) => p.id === 8503515 && p.codigoMateria === 158930, "processos");
       contem(s.processos[0].normaGerada, "Emenda Constitucional nº 132", "normaGerada");
+    },
+  },
+  {
+    id: "search_processos-1960-por-tramitacao",
+    tool: "senado_search_processos",
+    args: { ano: 1960, limite: 3 },
+    fontes: ["legis"],
+    protege: "`ano` sozinho é lido em duas idas (em tramitação e fora dela) e juntado na ordem da fonte",
+    check: (s) => {
+      assert.equal(typeof s.total, "number");
+      assert.equal(s.total, 333, "o mesmo total da ida única (conferido em 01/12/2026)");
+      assert.equal(s.count, 3);
+      assert.doesNotMatch(String(s.aviso ?? ""), /INCOMPLETOS/);
+      const datas = s.processos.map((p: Json) => String(p.dataApresentacao));
+      assert.deepEqual(datas, [...datas].sort(), "ordem crescente de apresentação");
     },
   },
   {

@@ -9,6 +9,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
+import { avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -246,7 +247,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
   // C1. senado_search_processos
   server.tool(
     "senado_search_processos",
-    "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `autoria` (compactada: primeiros autores + total), `totalAutores`, `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Use o `id` retornado em `senado_obter_processo` para detalhes. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
+    "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `autoria` (compactada: primeiros autores + total), `totalAutores`, `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Use o `id` retornado em `senado_obter_processo` para detalhes. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
     {
       sigla: z.string().optional().describe("Sigla do tipo de processo (ex: PL, PEC)"),
       numero: z.number().int().optional().describe("Número do processo"),
@@ -276,13 +277,10 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         if (Object.keys(qp).length === 0) {
           return toolError("É obrigatório informar pelo menos um parâmetro de busca.", "contrato");
         }
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_search_processos",
-          qp,
-          CACHE_ON_DEMAND,
-          () => upstreamFetch("/processo", qp, baseUrl),
-        );
-        const todos = ensureArray(response).map(parseProcessoResumo);
+        const plano = planoDeLeitura(qp);
+        if (plano.tipo === "recusa") return toolError(plano.mensagem, "contrato");
+        const { itens, fetchedAt, naoLidos } = await lerProcessos("senado_search_processos", qp, plano, baseUrl);
+        const todos = itens.map(parseProcessoResumo);
         const limite = params.limite ?? 20;
         const pagina = params.pagina ?? 1;
         const processos = todos.slice((pagina - 1) * limite, pagina * limite);
@@ -292,7 +290,8 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined,
           retrieved_at: fetchedAt,
         });
-        const aviso = avisoDeCorte(todos, limite, (p) => p.dataApresentacao, "processos", pagina);
+        const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCorte(todos, limite, (p) => p.dataApresentacao, "processos", pagina)]
+          .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           count: processos.length,
           total: todos.length,

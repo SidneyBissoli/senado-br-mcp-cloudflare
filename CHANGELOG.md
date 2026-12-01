@@ -6,6 +6,19 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.37.0] - 2026-12-01
+
+### Fixed
+
+- **Busca de matérias e de processos de um ano inteiro não fica mais rente aos tetos.** Sem filtro que estreite
+  (sigla, número, palavra-chave, autor), a fonte entrega a busca numa ida só: um ano de apresentação pesava 4,4 a
+  4,7 MB (2023 = 4,67 MB, contra a guarda de 5 MB) e levava até 9,3 s (contra 10 s por tentativa) — um ano mais
+  cheio daria erro. Agora `senado_buscar_materias` e `senado_search_processos` leem período maior que um mês mês a
+  mês (o mês mais cheio medido: 0,6 MB) e `ano` sozinho em duas idas, em tramitação e fora dela; a lista é juntada
+  na ordem da fonte, sem repetir. Período sem filtro acima de 24 meses é recusado pedindo um filtro (hoje já
+  falhava na guarda). Mês que falha deixa a lista com aviso de incompleta. Conferido: os totais por fatias batem
+  com a ida única (1960: 333; mar–abr/2023: 1.155). Achado no F02.
+
 ## [3.36.0] - 2026-12-01
 
 ### Added
