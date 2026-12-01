@@ -1,6 +1,6 @@
 {
   "name": "senado-br-mcp",
-  "version": "3.36.0",
+  "version": "3.37.0",
   "description": "MCP server for Brazilian Senate open data — runs hosted on Cloudflare Workers or locally via npx (stdio)",
   "keywords": [
     "mcp",
