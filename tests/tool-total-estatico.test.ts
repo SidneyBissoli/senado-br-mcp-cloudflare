@@ -11,8 +11,11 @@
  * como a contagem. Objetos fora de handler (funções auxiliares) seguem a mesma regra, salvo as exceções
  * listadas com motivo; exceção que deixa de casar reprova.
  *
- * O TypeScript 7 não expõe o parser ao JavaScript, então o recorte do objeto é feito aqui: pula
- * strings, templates e comentários e casa chaves — só o necessário para achar o objeto de cada `count:`.
+ * O recorte do objeto é feito aqui: pula strings, templates e comentários e casa chaves — só o
+ * necessário para achar o objeto de cada `count:`. O TypeScript 7.0.2 tem parser acessível do JS, mas
+ * como API INSTÁVEL (`typescript/unstable/sync` + `unstable/ast`, um cliente que sobe o compilador
+ * nativo); na 7.1 (beta em 20/10/2026) ela vira `typescript/sync` / `typescript/ast`. Trocar este
+ * scanner pelo parser oficial quando a 7.1 sair estável (conferido em 01/12/2026).
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
