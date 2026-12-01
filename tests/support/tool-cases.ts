@@ -423,6 +423,34 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "vetos-2019-apuracao",
+    tool: "senado_vetos",
+    args: { ano: 2019, apuracao: true, limite: 80 },
+    fontes: ["legis"],
+    protege: "a apuração de 2019 lê os 62 vetos e os totais por desfecho somam o ano",
+    check: (s) => {
+      assert.equal(s.modo, "apuracao");
+      assert.equal(s.totalVetos, 62);
+      assert.equal(s.vetosApurados, 62);
+      assert.equal(s.naoLidos, undefined);
+      assert.equal(s.aviso, undefined);
+      assert.equal(s.vetos.length, 62);
+      const soma = Object.values(s.desfechos as Record<string, number>).reduce((a, b) => a + b, 0);
+      assert.equal(soma, 62);
+      for (const d of ["derrubado", "derrubadoEmParte", "mantido"] as const) {
+        assert.equal(s.vetos.filter((v: Json) => v.desfecho === d).length, s.desfechos[d], d);
+      }
+      const disp = s.dispositivos;
+      assert.equal(disp.total, disp.rejeitados + disp.mantidos + disp.prejudicados + disp.naoApreciados);
+      // Lido em 01/12/2026; ano encerrado, nenhum dispositivo pendente.
+      assert.deepEqual(s.desfechos, { derrubado: 13, derrubadoEmParte: 8, mantido: 41, prejudicado: 0, naoApreciado: 0 });
+      assert.equal(disp.total, 640);
+      assert.equal(disp.rejeitados, 81);
+      const recine = s.vetos.find((v: Json) => v.identificacao === "VET 62/2019");
+      assert.equal(recine?.desfecho, "derrubado");
+    },
+  },
+  {
     id: "resultado_veto-16269",
     tool: "senado_resultado_veto",
     args: { codigo: 16269 },

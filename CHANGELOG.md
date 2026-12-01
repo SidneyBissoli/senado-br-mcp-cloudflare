@@ -6,6 +6,22 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.35.0] - 2026-12-01
+
+### Added
+
+- **`senado_vetos` apura o ano numa chamada.** Com `ano` e `apuracao: true`, o servidor lê o resultado de cada
+  veto do ano e devolve quantos foram derrubados, derrubados em parte, mantidos, prejudicados ou não apreciados,
+  a contagem de dispositivos por situação e a lista enxuta dos vetos, cada um com o desfecho e a última sessão
+  que o votou (varredura de lacunas de 30/11, F08). Antes eram a lista do ano mais uma chamada a
+  `senado_resultado_veto` por veto (49 a 65 por ano) e a conta à mão. O desfecho vem dos dispositivos já
+  votados: derrubar um dispositivo é derrubar o veto naquele ponto, e veto parcial com parte derrubada e parte
+  mantida sai `derrubadoEmParte`; dispositivos pendentes contam à parte. Os resultados são lidos 4 por vez,
+  dentro do limitador global, esperando a vez quando ele recusa; veto cujo resultado falha sai em `naoLidos`,
+  com aviso de totais incompletos. Medido: 62 vetos de 2019 em 12 s em janela fria, resposta de 28 mil
+  caracteres; 2019 dá 13 derrubados, 8 derrubados em parte e 41 mantidos. Cada resultado fica no cache só com a
+  contagem (o bruto de um veto da LOA passa de 500 KB).
+
 ## [3.34.0] - 2026-12-01
 
 ### Added

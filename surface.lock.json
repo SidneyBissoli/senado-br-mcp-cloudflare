@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "3.34.0",
-    "sha256": "d663633e84e3e6d7e63a6a2e29c1ed5911e183412ccf92bf4d6e5fc5f21d1409",
+    "versao": "3.35.0",
+    "sha256": "65524aa0623df9e62482fd336f82f390aca3f596610a0f4bc4e95bcd4bda3ebd",
     "conteudo": {
       "full": {
         "initialize": {
@@ -29103,7 +29103,7 @@
               "readOnlyHint": true,
               "title": "Vetos presidenciais"
             },
-            "description": "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Paginado por `limite` (padrão 50, máx. 80) e `pagina` (`aviso` indica que há mais). Informe `ano` OU `status` (tramitando/antes-rcn/encerrados). Para o resultado da votação de um veto use `senado_resultado_veto`.",
+            "description": "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Paginado por `limite` (padrão 50, máx. 80) e `pagina` (`aviso` indica que há mais). Informe `ano` OU `status` (tramitando/antes-rcn/encerrados). Para contar quantos vetos de um ano foram derrubados ou mantidos, use `ano` com `apuracao: true`: o servidor lê o resultado de cada veto e devolve `{ modo: \"apuracao\", totalVetos, desfechos: { derrubado, derrubadoEmParte, mantido, prejudicado, naoApreciado }, comDispositivosNaoApreciados, dispositivos, vetos }`, cada veto com `desfecho`, contagem de dispositivos por situação e `ultimaSessao`. O desfecho vem dos dispositivos já votados (derrubar um dispositivo é derrubar o veto naquele ponto; veto parcial com parte derrubada e parte mantida é `derrubadoEmParte`). O `ano` é o do veto (VET nº/ano), não o da sessão que o votou. A apuração leva alguns segundos (uma leitura por veto); `naoLidos` + `aviso` dizem se algum resultado ficou de fora. Para o resultado detalhado de UM veto (texto de cada dispositivo, PDF nominal) use `senado_resultado_veto`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -29113,6 +29113,10 @@
                   "maximum": 2100,
                   "minimum": 1990,
                   "type": "integer"
+                },
+                "apuracao": {
+                  "description": "Com `ano`: lê o resultado de cada veto do ano e devolve quantos foram derrubados, derrubados em parte, mantidos, prejudicados ou não apreciados, mais a contagem de dispositivos, numa só chamada",
+                  "type": "boolean"
                 },
                 "limite": {
                   "default": 50,

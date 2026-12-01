@@ -679,7 +679,7 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 | `senado_agenda_plenario` | Plenary schedule — by day, month or Congress (escopo dia/mes/cn) |
 | `senado_resultado_plenario` | Session results: items deliberated, opinions, outcomes (SF/CN/month) |
 | `senado_orientacao_bancada` | Party leadership voting instructions per vote, with tallies |
-| `senado_vetos` | Presidential vetoes by year or tramitation status |
+| `senado_vetos` | Presidential vetoes by year or tramitation status; with `apuracao`, how many of a year's vetoes were overridden, partly overridden or upheld, in one call |
 | `senado_resultado_veto` | Nominal veto vote results (by veto, vetoed bill or device) |
 | `senado_encontro_plenario` | Legislative session detail, agenda items, results or summary |
 | `senado_tabelas_plenario` | Session types, attendance types, legislatures list |

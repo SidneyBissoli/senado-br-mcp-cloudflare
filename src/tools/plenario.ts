@@ -13,10 +13,10 @@ import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { toolError, errorFrom, ensureArray, safeInt } from "../utils/validation.js";
-import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
+import { toolError, errorFrom, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
+import { derivado, NOTA_DERIVACAO_APURACAO_VETOS, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND, CACHE_STATIC } from "../types.js";
-import { carimboDaJanela, carimboDoDia, carimboDoMes, paraISO, recusarJanelaInvertida } from "../utils/janela.js";
+import { carimboDaJanela, carimboDoDia, carimboDoMes, lerFatias, maisAntigo, paraISO, recusarJanelaInvertida } from "../utils/janela.js";
 
 function formatDateYMD(d: Date): string {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
@@ -167,6 +167,92 @@ export function parseVeto(v: any) {
   };
 }
 
+/** Situação de cada dispositivo de veto, contada. `outras` só aparece se a fonte trouxer um rótulo novo. */
+export interface ContagemDispositivos {
+  rejeitados: number;
+  mantidos: number;
+  prejudicados: number;
+  naoApreciados: number;
+  outras?: Record<string, number>;
+}
+
+export type DesfechoVeto = "derrubado" | "derrubadoEmParte" | "mantido" | "prejudicado" | "naoApreciado";
+
+
+/**
+ * Conta os dispositivos por situação. Rótulos medidos em 01/12/2026 (vetos de 2019, 2022, 2023 e
+ * 2025): "Rejeitado", "Mantido", "Prejudicado", "Não Apreciado". Dispositivo sem `Situacao` conta
+ * como não apreciado; rótulo desconhecido vai para `outras`, com o texto da fonte.
+ */
+export function contarDispositivos(dispositivos: unknown[]): ContagemDispositivos {
+  const c: ContagemDispositivos = { rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 0 };
+  for (const d of dispositivos) {
+    const bruto = typeof (d as any)?.Situacao === "string" ? (d as any).Situacao as string : "";
+    const s = normalizeText(bruto).trim();
+    if (s === "rejeitado") c.rejeitados++;
+    else if (s === "mantido") c.mantidos++;
+    else if (s === "prejudicado") c.prejudicados++;
+    else if (s === "" || s === "nao apreciado") c.naoApreciados++;
+    else (c.outras ??= {})[bruto.trim()] = (c.outras[bruto.trim()] ?? 0) + 1;
+  }
+  return c;
+}
+
+/**
+ * Desfecho do veto pelos dispositivos JÁ votados: derrubar um dispositivo é derrubar o veto
+ * naquele ponto. Um veto parcial com dispositivos derrubados e outros mantidos é
+ * `derrubadoEmParte`; dispositivos ainda não apreciados não mudam o desfecho do que foi votado
+ * (contam à parte). `prejudicado` só quando nada foi votado e nada falta votar.
+ */
+export function desfechoDoVeto(c: ContagemDispositivos): DesfechoVeto {
+  if (c.rejeitados > 0) return c.mantidos > 0 ? "derrubadoEmParte" : "derrubado";
+  if (c.mantidos > 0) return "mantido";
+  if (c.prejudicados > 0 && c.naoApreciados === 0) return "prejudicado";
+  return "naoApreciado";
+}
+
+/** O que a apuração guarda do resultado de um veto: contagem e a última sessão com votação. */
+export function enxugarResultadoVeto(resposta: unknown): { dispositivos: ContagemDispositivos; ultimaSessao: string | null } {
+  // Caminho explícito: `stripWrapper` desembrulharia chaves únicas até dentro do dispositivo de
+  // um veto total (Veto > Dispositivos > Dispositivo, cada um com uma chave só).
+  const r = resposta as any;
+  const veto = (r?.ResultadoVetoItemCN ?? r)?.Veto;
+  const lista = ensureArray(veto?.Dispositivos?.Dispositivo);
+  const datas = lista.map((d: any) => d?.DataSessao).filter((x: unknown): x is string => typeof x === "string" && x.length > 0).sort();
+  return { dispositivos: contarDispositivos(lista), ultimaSessao: datas.at(-1) ?? null };
+}
+
+export interface VetoApurado {
+  codigo: number | null;
+  identificacao: string | null;
+  materiaVetada: string | null;
+  tipo: string | null;
+  assunto: string | null;
+  emTramitacao: boolean;
+  desfecho: DesfechoVeto;
+  dispositivos: ContagemDispositivos;
+  ultimaSessao: string | null;
+}
+
+/** Totais do ano: vetos por desfecho e dispositivos por situação, sobre os vetos lidos. */
+export function apurarVetos(vetos: VetoApurado[]) {
+  const desfechos: Record<DesfechoVeto, number> = { derrubado: 0, derrubadoEmParte: 0, mantido: 0, prejudicado: 0, naoApreciado: 0 };
+  const dispositivos = { total: 0, rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 0 };
+  let comDispositivosNaoApreciados = 0;
+  for (const v of vetos) {
+    desfechos[v.desfecho]++;
+    const d = v.dispositivos;
+    dispositivos.rejeitados += d.rejeitados;
+    dispositivos.mantidos += d.mantidos;
+    dispositivos.prejudicados += d.prejudicados;
+    dispositivos.naoApreciados += d.naoApreciados;
+    dispositivos.total += d.rejeitados + d.mantidos + d.prejudicados + d.naoApreciados
+      + Object.values(d.outras ?? {}).reduce((s, n) => s + n, 0);
+    if (d.naoApreciados > 0 && v.desfecho !== "naoApreciado") comDispositivosNaoApreciados++;
+  }
+  return { desfechos, comDispositivosNaoApreciados, dispositivos };
+}
+
 /**
  * Tira os `usosPalavra` (quem falou, com resumo) de um encontro, em qualquer profundidade, e conta
  * as falas DISTINTAS (as dos itens de pauta repetem as do encontro). Varredura de lacunas de
@@ -194,6 +280,77 @@ export function podarUsosPalavra(o: unknown, codigos: Set<string> = new Set()): 
     return x;
   };
   return { podado: podar(o), codigos };
+}
+
+/**
+ * F08 da varredura de lacunas (01/12/2026): "quantos vetos de um ano foram derrubados" pedia a
+ * lista do ano e mais uma chamada por veto (49 a 65 por ano), somadas à mão pelo modelo. Aqui o
+ * servidor lê o resultado de cada veto (4 por vez, dentro do balde global: medido 65 vetos em
+ * 8,5 s a 8 pedidos/s, sem recusa da fonte), guarda só a contagem por situação e classifica.
+ * Veto cujo resultado não pôde ser lido sai em `naoLidos` e os totais avisam que estão incompletos.
+ */
+async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUrl: string) {
+  const pathLista = `/materia/vetos/${ano}`;
+  const { value: response, fetchedAt: listaEm } = await cachedFetchWithMeta(
+    "senado_vetos", { path: pathLista }, CACHE_ON_DEMAND,
+    () => upstreamFetch(pathLista, {}, baseUrl),
+  );
+  const body = stripWrapper(response);
+  const lista = ensureArray((body as any)?.Vetos?.Veto ?? firstArrayDeep(body)).map(parseVeto);
+  const comCodigo = lista.filter((v) => v.codigo != null);
+  const { lidas, falhas } = await lerFatias(comCodigo, async (v) => {
+    const path = `/plenario/resultado/veto/${v.codigo}`;
+    const { value, fetchedAt } = await cachedFetchWithMeta(
+      "senado_resultado_veto_enxuto", { codigo: v.codigo }, CACHE_STATIC,
+      async () => enxugarResultadoVeto(await upstreamFetch(path, {}, baseUrl)),
+    );
+    return { ...value, fetchedAt: fetchedAt as string | null };
+  });
+  if (comCodigo.length > 0 && lidas.length === 0) throw falhas[0].erro;
+  const porCodigo = new Map(lidas.map((l) => [l.fatia.codigo, l.valor]));
+  const apurados: VetoApurado[] = comCodigo.flatMap((v) => {
+    const r = porCodigo.get(v.codigo);
+    if (!r) return [];
+    return [{
+      codigo: v.codigo,
+      identificacao: v.identificacao,
+      materiaVetada: v.materiaVetada?.identificacao ?? null,
+      tipo: v.tipo,
+      assunto: v.assunto,
+      emTramitacao: v.emTramitacao,
+      desfecho: desfechoDoVeto(r.dispositivos),
+      dispositivos: r.dispositivos,
+      ultimaSessao: r.ultimaSessao,
+    }];
+  });
+  const naoLidos = [
+    ...falhas.map((f) => f.fatia.identificacao ?? String(f.fatia.codigo)),
+    ...lista.filter((v) => v.codigo == null).map((v) => v.identificacao ?? "(veto sem código)"),
+  ];
+  const totais = apurarVetos(apurados);
+  const { itens: vetos, aviso: avisoDaPagina, ...cabecalho } = paginar(apurados, limite, pagina, "vetos");
+  const avisos = [
+    naoLidos.length
+      ? `ATENÇÃO: o resultado de ${naoLidos.length} de ${lista.length} vetos não pôde ser lido agora (${naoLidos.join(", ")}); os totais estão INCOMPLETOS — repita a chamada.`
+      : "",
+    avisoDaPagina ?? "",
+  ].filter(Boolean).join(" ");
+  const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/plenario/resultado/veto/{codigo}", {
+    dataset_id: `vetos de ${ano} (${pathLista}) e o resultado de cada um`,
+    reference_period: String(ano),
+    retrieved_at: maisAntigo([listaEm as string, ...lidas.flatMap((l) => (l.valor.fetchedAt ? [l.valor.fetchedAt] : []))]),
+  });
+  return resultWithProvenance({
+    ano,
+    modo: "apuracao",
+    totalVetos: lista.length,
+    vetosApurados: apurados.length,
+    ...totais,
+    ...(naoLidos.length ? { naoLidos } : {}),
+    ...(avisos ? { aviso: avisos } : {}),
+    ...cabecalho,
+    vetos,
+  }, derivado(prov, NOTA_DERIVACAO_APURACAO_VETOS));
 }
 
 export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
@@ -333,15 +490,22 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F4. senado_vetos
   server.tool(
     "senado_vetos",
-    "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Paginado por `limite` (padrão 50, máx. 80) e `pagina` (`aviso` indica que há mais). Informe `ano` OU `status` (tramitando/antes-rcn/encerrados). Para o resultado da votação de um veto use `senado_resultado_veto`.",
+    "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Paginado por `limite` (padrão 50, máx. 80) e `pagina` (`aviso` indica que há mais). Informe `ano` OU `status` (tramitando/antes-rcn/encerrados). Para contar quantos vetos de um ano foram derrubados ou mantidos, use `ano` com `apuracao: true`: o servidor lê o resultado de cada veto e devolve `{ modo: \"apuracao\", totalVetos, desfechos: { derrubado, derrubadoEmParte, mantido, prejudicado, naoApreciado }, comDispositivosNaoApreciados, dispositivos, vetos }`, cada veto com `desfecho`, contagem de dispositivos por situação e `ultimaSessao`. O desfecho vem dos dispositivos já votados (derrubar um dispositivo é derrubar o veto naquele ponto; veto parcial com parte derrubada e parte mantida é `derrubadoEmParte`). O `ano` é o do veto (VET nº/ano), não o da sessão que o votou. A apuração leva alguns segundos (uma leitura por veto); `naoLidos` + `aviso` dizem se algum resultado ficou de fora. Para o resultado detalhado de UM veto (texto de cada dispositivo, PDF nominal) use `senado_resultado_veto`.",
     {
       ano: z.number().int().min(1990).max(2100).optional().describe("Vetos do ano informado"),
       status: z.enum(["tramitando", "antes-rcn", "encerrados"]).optional().describe("tramitando = pós-RCN 1/2013 em tramitação (padrão); antes-rcn = anteriores à RCN; encerrados = tramitação encerrada"),
       limite: z.number().int().min(1).max(80).optional().default(50).describe("Máximo de vetos por página (padrão 50, máx. 80)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
+      apuracao: z.boolean().optional().describe("Com `ano`: lê o resultado de cada veto do ano e devolve quantos foram derrubados, derrubados em parte, mantidos, prejudicados ou não apreciados, mais a contagem de dispositivos, numa só chamada"),
     },
     async (params) => {
       try {
+        if (params.apuracao) {
+          if (!params.ano) {
+            return toolError("A apuração (`apuracao: true`) é feita por ano: informe `ano`.", "contrato", false, "Repita a chamada com `ano` (ex.: 2023).");
+          }
+          return await apuracaoDoAno(params.ano, params.limite ?? 50, params.pagina ?? 1, baseUrl);
+        }
         const path = params.ano
           ? `/materia/vetos/${params.ano}`
           : params.status === "antes-rcn"

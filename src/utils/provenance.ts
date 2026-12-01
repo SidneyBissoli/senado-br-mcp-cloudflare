@@ -412,6 +412,9 @@ export const NOTA_DERIVACAO_LEGISLATURA =
 /** Vínculo do item do e-Cidadania com a matéria oficial (E1.d): o vínculo é do projeto, os autores são cópia. */
 export const NOTA_DERIVACAO_VINCULOS =
   "O vínculo com a matéria oficial (materiasOficiais: casa, código, método e situação da leitura) é feito pelo projeto, pelo número que o portal usa ou pelo link publicado na ideia, nunca por nome; os autores são cópia do que o Senado e a Câmara publicam.";
+/** Apuração dos vetos de um ano (`senado_vetos` com `apuracao`): desfecho classificado pelo servidor. */
+export const NOTA_DERIVACAO_APURACAO_VETOS =
+  "O desfecho de cada veto (derrubado, derrubado em parte, mantido, prejudicado, não apreciado) e as contagens do ano são classificados pelo servidor a partir da situação de cada dispositivo publicada pela fonte, que permanece a original.";
 
 /**
  * Acrescenta sub-fontes às que o bloco já tem (`withFieldSources` sozinho as SUBSTITUI). O topo passa
