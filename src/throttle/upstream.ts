@@ -410,7 +410,16 @@ export async function upstreamFetch(
 
   const startTime = Date.now();
   const call = upstreamCall();
-  const attemptsBefore = call.attempts;
+  // Tentativas DESTA ida. O coletor (`call.attempts`) é da CHAMADA inteira: com idas em paralelo
+  // (agenda em fatias, horas extras do ano), a diferença antes/depois somava as tentativas das
+  // vizinhas — visto 01/12/2026: "retries 4" numa ida de 316 ms. O pacote chama o `retryOn` da ida
+  // uma vez por tentativa que FALHA nela; uma ida que termina em sucesso teve todas as anteriores
+  // falhas, então tentativas = falhas contadas + 1. A decisão continua a do `retryUpstream`.
+  let falhasDaIda = 0;
+  const retryOnDaIda = (ctx: RetryContext): boolean => {
+    falhasDaIda++;
+    return retryUpstream(ctx);
+  };
   const retriesFeitos = (attempts: number): void => {
     for (let i = 1; i < attempts; i++) incr("upstreamRetries");
   };
@@ -439,6 +448,7 @@ export async function upstreamFetch(
         "User-Agent": USER_AGENT,
       },
       signal: prazo.signal,
+      retryOn: retryOnDaIda,
     });
   } catch (err) {
     if (!(err instanceof PkgUpstreamError)) throw err;
@@ -472,7 +482,8 @@ export async function upstreamFetch(
   } finally {
     inFlight--;
   }
-  retriesFeitos(call.attempts - attemptsBefore);
+  const tentativasDaIda = falhasDaIda + 1;
+  retriesFeitos(tentativasDaIda);
   options.onHeaders?.(response.headers);
 
   // Check response size via Content-Length header
@@ -496,7 +507,7 @@ export async function upstreamFetch(
 
   const latency = Date.now() - startTime;
   incr("upstreamCalls");
-  log("upstream", path, response.status, latency, call.attempts - attemptsBefore - 1);
+  log("upstream", path, response.status, latency, tentativasDaIda - 1);
 
   if (!text.trim()) {
     // `nao_encontrado`, como a frase já dava ("vazi"): um corpo vazio é como o

@@ -330,6 +330,34 @@ describe("upstreamFetch — coletor de rede e retrieval", () => {
     });
   });
 
+  it("idas em paralelo: cada uma conta as SUAS tentativas (log e métrica), o coletor soma todas", async () => {
+    // Visto 01/12/2026: "retries 4" numa ida de 316 ms — a conta lia o coletor da CHAMADA, e as
+    // falhas da vizinha entravam. Aqui /rapida só responde depois das duas falhas de /lenta.
+    let liberar!: () => void;
+    const portao = new Promise<void>((r) => (liberar = r));
+    let lenta = 0;
+    mockFetch.mockImplementation(async (url: string) => {
+      if (String(url).includes("/lenta")) {
+        lenta++;
+        if (lenta === 2) liberar();
+        return lenta < 3 ? jsonResponse({}, 503) : jsonResponse({ l: 1 });
+      }
+      await portao;
+      return jsonResponse({ r: 1 });
+    });
+    const { log } = await import("../../src/utils/logger.js");
+    const { incr } = await import("../../src/metrics.js");
+    await withUpstreamCall(async () => {
+      await Promise.all([upstreamFetch("/lenta"), upstreamFetch("/rapida")]);
+      expect(currentRetrieval()).toMatchObject({ requests: 2, attempts: 4 });
+    });
+    const retriesDoLog = (path: string) =>
+      vi.mocked(log).mock.calls.filter((c) => c[1] === path).map((c) => c[4]);
+    expect(retriesDoLog("/lenta")).toEqual([2]);
+    expect(retriesDoLog("/rapida")).toEqual([0]);
+    expect(vi.mocked(incr).mock.calls.filter((c) => c[0] === "upstreamRetries")).toHaveLength(2);
+  });
+
   it("chamada aninhada reusa o coletor aberto (a tool de fora não perde as idas de dentro)", async () => {
     // Uma Response NOVA por chamada: o corpo só pode ser lido uma vez.
     mockFetch.mockImplementation(() => jsonResponse({}));

@@ -6,6 +6,17 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.38.2] - 2026-12-01
+
+### Fixed
+
+- **Telemetria de retentativas conta só as tentativas de cada ida.** Com idas em paralelo numa chamada
+  (agenda em fatias, horas extras do ano, busca anual mês a mês), o `retries` do log `upstream` e a métrica
+  `upstreamRetries` liam a diferença no contador da CHAMADA inteira. Assim somavam as tentativas das idas
+  vizinhas: visto "retries 4" numa ida de 316 ms. Agora cada ida conta as próprias falhas pelo `retryOn` da ida,
+  que o `@sbissoli/mcp-upstream` chama uma vez por tentativa que falha. A decisão de repetir é a mesma, e o pacote
+  não precisou mudar. Só telemetria: resposta e bloco `retrieval`, que soma a chamada de propósito, não mudam.
+
 ## [3.38.1] - 2026-12-01
 
 ### Fixed
