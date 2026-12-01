@@ -134,6 +134,18 @@ export async function limitesDasTools(): Promise<Map<string, LimiteDaTool>> {
   return out;
 }
 
+export interface PropriedadeAnunciada {
+  description?: string;
+  default?: unknown;
+}
+
+/** As propriedades do `inputSchema` de cada tool, como `tools/list` as anuncia. */
+export async function esquemasDasTools(): Promise<Map<string, Record<string, PropriedadeAnunciada>>> {
+  const c = await conectar();
+  const { tools } = await c.listTools();
+  return new Map(tools.map((t) => [t.name, (t.inputSchema?.properties ?? {}) as Record<string, PropriedadeAnunciada>]));
+}
+
 export async function fecharCliente(): Promise<void> {
   await cliente?.close();
   cliente = undefined;

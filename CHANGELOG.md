@@ -6,6 +6,23 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.38.0] - 2026-12-01
+
+### Added
+
+- **Parâmetro informado num modo em que não vale agora vem com aviso na resposta.** Várias tools têm modos
+  (`tipo`, `modo`, `estatisticas`), e alguns parâmetros só um deles lê. Passado no modo errado, o parâmetro
+  sumia em silêncio e a resposta parecia atendê-lo: `codigoParlamentar` em `senado_distribuicao_materias` com
+  `tipo=relatoria` devolvia o ranking da comissão inteira. Agora a resposta traz `parametrosSemEfeito`
+  (`parametro`, `valeEm`) e `avisoParametros`, também em texto. Nada é recusado nem muda nos dados. O mecanismo
+  é um só, no registro comum das tools (`src/utils/parametros-de-modo.ts`). Ele cobre 9 tools e 36 parâmetros:
+  `senado_orcamento_parlamentar`, `senado_distribuicao_materias`, `senado_notas_taquigraficas`,
+  `senado_search_votacoes` (`dias` com datas) e os modos de estatísticas de `senado_execucao_orcamentaria`,
+  `senado_ceaps`, `senado_remuneracoes_servidores`, `senado_horas_extras` e `senado_suprimento_fundos`. O valor
+  padrão do esquema não conta como informado. Portão novo derivado de `tools/list`: todo parâmetro cuja
+  descrição diz depender do modo precisa de regra ou de exceção com motivo, e cada regra é provada pelo próprio
+  exemplo. Varredura de lacunas, padrão (c).
+
 ## [3.37.0] - 2026-12-01
 
 ### Fixed

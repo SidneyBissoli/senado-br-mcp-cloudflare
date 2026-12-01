@@ -416,6 +416,18 @@ export const TOOL_CASES: ToolCase[] = [
       assert.deepEqual(q, [...q].sort((a: number, b: number) => b - a), "ordem decrescente");
     },
   },
+  {
+    id: "distribuicao_materias-ccj-relatoria-com-parlamentar",
+    tool: "senado_distribuicao_materias",
+    args: { siglaComissao: "CCJ", tipo: "relatoria", codigoParlamentar: 4994 },
+    fontes: ["legis"],
+    protege: "parâmetro de modo: `codigoParlamentar` em relatoria não filtra, e a resposta diz isso (varredura (c))",
+    check: (s) => {
+      assert.ok(s.parlamentares.length > 1, "o ranking é o da comissão inteira, não de um parlamentar");
+      assert.deepEqual(s.parametrosSemEfeito, [{ parametro: "codigoParlamentar", valeEm: "tipo=autoria" }]);
+      assert.match(s.avisoParametros, /NÃO teve efeito/);
+    },
+  },
 
   // ── Plenário ─────────────────────────────────────────────────────────────
   {
