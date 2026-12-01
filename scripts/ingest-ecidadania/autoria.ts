@@ -95,12 +95,23 @@ export function idsDaListaDeProcessos(json: unknown, codigoMateria: number): num
   return ids;
 }
 
-/** Confere que o detalhe é do processo pedido e traz a autoria (pode vir vazia, nunca ausente). */
+/**
+ * Confere que o detalhe é do processo pedido e traz alguma autoria. `autoriaIniciativa[]` pode vir
+ * vazia OU AUSENTE — medido 01/12/2026: a fonte não a publica nas sugestões legislativas (SUG 26/2020,
+ * SUG 32/2020: autoria "Ente Jurídico") nem em PL vindo da Câmara (PL 3800/2024, PL 5809/2025: só
+ * "Câmara dos Deputados" no texto); recusar fazia a matéria voltar à fila toda noite (4 falhas desde
+ * 27/11). Sem ela, vale `documento.autoria[]` (o papel `texto`); sem nenhuma das duas, é molde novo.
+ */
 export function conferirDetalheDoProcesso(json: unknown, id: number): void {
-  const o = json as { id?: unknown; autoriaIniciativa?: unknown } | null;
+  const o = json as { id?: unknown; autoriaIniciativa?: unknown; documento?: { autoria?: unknown } } | null;
   if (!o || typeof o !== "object" || Array.isArray(o)) throw new AutoriaForaDoMoldeError(`detalhe do processo ${id} não é um objeto`);
   if (o.id !== id) throw new AutoriaForaDoMoldeError(`detalhe pedido ${id} respondeu o processo ${String(o.id)}`);
-  if (!Array.isArray(o.autoriaIniciativa)) throw new AutoriaForaDoMoldeError(`detalhe do processo ${id} sem autoriaIniciativa[]`);
+  if (o.autoriaIniciativa !== undefined && !Array.isArray(o.autoriaIniciativa)) {
+    throw new AutoriaForaDoMoldeError(`detalhe do processo ${id} com autoriaIniciativa que não é lista`);
+  }
+  if (o.autoriaIniciativa === undefined && !Array.isArray(o.documento?.autoria)) {
+    throw new AutoriaForaDoMoldeError(`detalhe do processo ${id} sem autoriaIniciativa[] nem documento.autoria[]`);
+  }
 }
 
 /** Confere a resposta dos autores na Câmara: `{ dados: [...] }`. */

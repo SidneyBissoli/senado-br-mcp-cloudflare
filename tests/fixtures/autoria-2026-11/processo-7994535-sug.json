@@ -1,0 +1,21 @@
+{
+  "_captura": {
+    "url": "https://legis.senado.leg.br/dadosabertos/processo/7994535",
+    "em": "2026-12-01",
+    "recorte": "só as chaves que o leitor usa; valores intactos; a fonte NÃO publica autoriaIniciativa"
+  },
+  "id": 7994535,
+  "codigoMateria": 145179,
+  "identificacao": "SUG 26/2020",
+  "documento": {
+    "autoria": [
+      {
+        "autor": "Ente Jurídico",
+        "siglaTipo": "ENTE_JURIDICO",
+        "descricaoTipo": "ENTE_JURIDICO",
+        "outrosAutoresNaoInformados": "Não"
+      }
+    ],
+    "resumoAutoria": "Ente Jurídico"
+  }
+}

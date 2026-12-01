@@ -1,0 +1,28 @@
+{
+  "_captura": {
+    "url": "https://legis.senado.leg.br/dadosabertos/processo/8755974",
+    "em": "2026-12-01",
+    "recorte": "só as chaves que o leitor usa; valores intactos; a fonte NÃO publica autoriaIniciativa"
+  },
+  "id": 8755974,
+  "codigoMateria": 166277,
+  "identificacao": "PL 3800/2024",
+  "siglaCasaIniciadora": "CD",
+  "idProcessoCasaInicial": 8755973,
+  "documento": {
+    "autoria": [
+      {
+        "autor": "Câmara dos Deputados",
+        "siglaTipo": "CAMARA",
+        "descricaoTipo": "CAMARA",
+        "ordem": 1,
+        "outrosAutoresNaoInformados": "Não",
+        "idEnte": 2,
+        "siglaEnte": "CD",
+        "casaEnte": "CD",
+        "ente": "Câmara dos Deputados"
+      }
+    ],
+    "resumoAutoria": "Câmara dos Deputados"
+  }
+}
