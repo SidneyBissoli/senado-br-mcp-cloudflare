@@ -6,6 +6,20 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.33.2] - 2026-11-30
+
+### Fixed
+
+- **Banco ocupado pela ingestão não derruba mais as listas do e-Cidadania.** Causa da falha de 30/11 provada
+  pelos logs do Worker: as 6 leituras que falharam (18:22:52–53 BRT) voltaram com "D1 DB is overloaded. Too
+  many resources consumed within a 10 second window" — exatamente a janela em que a ingestão agendada aplicava
+  um arquivo com `wrangler d1 execute --file`, que deixa o banco recusando leituras por alguns segundos (~16
+  janelas por run, 6 ingestões por dia). Não teve relação com o deploy. A retentativa única e imediata da
+  3.33.1 caía dentro da mesma janela. Agora, erro passageiro do D1 (sobrecarga, indisponível, conexão
+  perdida) espera e repete — 0,5 s, 1 s, 2 s, 3 s, mais que a janela medida — e isso vale também para as
+  leituras da camada 3, que antes desistiam na primeira falha e caíam para a leitura mais pesada do acervo.
+  Erro que esperar não conserta (SQL, tabela ausente) tenta uma vez mais, sem espera, como antes.
+
 ## [3.33.1] - 2026-11-30
 
 ### Fixed
