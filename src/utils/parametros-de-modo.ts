@@ -41,8 +41,8 @@ export const PARAMETROS_DE_MODO: Record<string, RegraDeParametro[]> = {
     { parametro: "incluirEmendas", valeEm: "tipo=oficios", vale: (a) => a.tipo === "oficios", exemplo: { tipo: "emendas", incluirEmendas: true } },
     { parametro: "agruparPor", valeEm: "tipo=emendas", vale: (a) => a.tipo === "emendas", exemplo: { tipo: "oficios", agruparPor: "autor" } },
     { parametro: "topN", valeEm: "tipo=emendas com agruparPor", vale: (a) => a.tipo === "emendas" && a.agruparPor !== undefined, exemplo: { tipo: "emendas", topN: 5 } },
-    { parametro: "limite", valeEm: "listas (sem agruparPor; o ranking usa topN)", vale: (a) => a.tipo === "oficios" || a.agruparPor === undefined, exemplo: { tipo: "emendas", agruparPor: "autor", limite: 20 } },
-    { parametro: "pagina", valeEm: "listas (sem agruparPor; o ranking usa topN)", vale: (a) => a.tipo === "oficios" || a.agruparPor === undefined, exemplo: { tipo: "emendas", agruparPor: "autor", pagina: 2 } },
+    { parametro: "limite", valeEm: "listas sem agruparPor; o ranking usa topN", vale: (a) => a.tipo === "oficios" || a.agruparPor === undefined, exemplo: { tipo: "emendas", agruparPor: "autor", limite: 20 } },
+    { parametro: "pagina", valeEm: "listas sem agruparPor; o ranking usa topN", vale: (a) => a.tipo === "oficios" || a.agruparPor === undefined, exemplo: { tipo: "emendas", agruparPor: "autor", pagina: 2 } },
   ],
   senado_distribuicao_materias: [
     { parametro: "codigoParlamentar", valeEm: "tipo=autoria", vale: (a) => a.tipo === "autoria", exemplo: { siglaComissao: "CCJ", tipo: "relatoria", codigoParlamentar: 4994 } },
@@ -78,7 +78,7 @@ export const PARAMETROS_DE_MODO: Record<string, RegraDeParametro[]> = {
     ...soComEstatisticas(["agruparPor", "topN"], { ano: 2025, mes: 1, agruparPor: "nome", topN: 5 }),
     ...["limite", "pagina"].map((p): RegraDeParametro => ({
       parametro: p,
-      valeEm: "um `mes` sem estatisticas (o ano inteiro é uma série mensal, sem página)",
+      valeEm: "um `mes` sem estatisticas; o ano inteiro é uma série mensal, sem página",
       vale: (a) => a.estatisticas !== true && a.mes !== undefined,
       exemplo: { ano: 2025, [p]: p === "limite" ? 20 : 2 },
     })),
@@ -87,7 +87,7 @@ export const PARAMETROS_DE_MODO: Record<string, RegraDeParametro[]> = {
     ...soComEstatisticas(["campo", "agruparPor", "topN"], { ano: 2025, tipo: "transacoes", campo: "valor", agruparPor: "fornecedor", topN: 5 }),
     ...["limite", "pagina"].map((p): RegraDeParametro => ({
       parametro: p,
-      valeEm: "listas (sem estatisticas)",
+      valeEm: "listas sem estatisticas",
       // Em tipo sem coluna de valor, `estatisticas` devolve a lista paginada com aviso próprio.
       vale: (a) => a.estatisticas !== true || !TIPOS_COM_VALOR_SUPRIMENTO.includes(String(a.tipo)),
       exemplo: { ano: 2025, tipo: "transacoes", estatisticas: true, [p]: p === "limite" ? 20 : 2 },

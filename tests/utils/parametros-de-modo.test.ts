@@ -73,6 +73,11 @@ describe("parâmetro de modo — portão derivado de tools/list", () => {
     expect(orfas).toEqual([]);
   });
 
+  it("`valeEm` sem parênteses: o aviso já o põe entre parênteses (redação, 01/12/2026)", () => {
+    const comParenteses = Object.entries(PARAMETROS_DE_MODO).flatMap(([t, rs]) => rs.filter((r) => /[()]/.test(r.valeEm)).map((r) => `${t}.${r.parametro}`));
+    expect(comParenteses).toEqual([]);
+  });
+
   it("o exemplo de cada regra (com os padrões anunciados) dispara o aviso dela", () => {
     const falham: string[] = [];
     for (const [tool, regras] of Object.entries(PARAMETROS_DE_MODO)) {

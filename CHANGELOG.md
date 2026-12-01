@@ -6,6 +6,18 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.38.4] - 2026-12-01
+
+### Changed
+
+- **Guarda de `total` em todos os modos.** A guarda do replay só via o modo do caso gravado de cada tool, e 79
+  valores de modo, tipo, seção e status das tools paginadas não tinham caso. A guarda nova
+  (`tests/tool-total-estatico.test.ts`) lê o código das tools e reprova qualquer objeto com `count` e sem `total`
+  dentro do handler de uma tool que anuncia `limite`, em qualquer modo. Hoje nenhum caminho falha. Provado por
+  mutação: tirar o `total` de `senado_buscar_materias` reprova, apontando arquivo, linha e tool.
+- Redação do aviso de parâmetro sem efeito: os textos de onde o parâmetro vale não têm mais parênteses dentro dos
+  parênteses do aviso (orçamento, horas extras, suprimento). Um teste prende a regra.
+
 ## [3.38.3] - 2026-12-01
 
 ### Fixed
