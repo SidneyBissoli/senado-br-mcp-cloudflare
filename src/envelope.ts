@@ -220,26 +220,53 @@ export class LeitorDeEnvelope {
 }
 
 /**
- * Consome um stream inteiro e devolve os desfechos por `id`. Nunca lança: se o
- * stream for cortado no meio (cliente desconectou, container caiu), vale o que
- * deu para ler até ali e o resto fica sem desfecho.
+ * Prazo da leitura do envelope. Ela corre em `ctx.waitUntil`, e a Cloudflare cancela o que passa de
+ * 30 s depois do fim da invocação, com o aviso "waitUntil() tasks did not complete…" (9–22 por hora nos
+ * logs até 01/12/2026). Medido nesse dia pelo `wrangler tail`: a causa é o `subscriptions/listen` do
+ * protocolo 2026-07-28 (cliente Cowork), um POST cujo stream fica aberto enquanto o cliente quiser
+ * ouvir — 272 s no caso visto, terminando `canceled` quando o cliente saiu. A leitura esperava o fim
+ * de um stream que não tem fim, era cortada, e a linha de telemetria daquela chamada nunca era gravada.
+ * Com o prazo, ela para antes do corte e grava com o que leu (sem desfecho = vale o HTTP, como sempre).
+ */
+export const PRAZO_LEITURA_ENVELOPE_MS = 20_000;
+
+/**
+ * Consome um stream e devolve os desfechos por `id`. Nunca lança: se o stream for cortado no meio
+ * (cliente desconectou, container caiu) ou passar de `prazoMs` sem terminar (stream longo, como o
+ * `subscriptions/listen`), vale o que deu para ler até ali e o resto fica sem desfecho. Cancelar
+ * este ramo do `tee` não afeta o ramo do cliente.
  */
 export async function desfechosDoCorpo(
   corpo: ReadableStream<Uint8Array>,
+  prazoMs = PRAZO_LEITURA_ENVELOPE_MS,
 ): Promise<Map<string, Desfecho>> {
   const leitor = new LeitorDeEnvelope();
   const decoder = new TextDecoder();
   const reader = corpo.getReader();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const venceu = new Promise<"prazo">((resolve) => {
+    timer = setTimeout(() => resolve("prazo"), prazoMs);
+  });
+  let cortadoPeloPrazo = false;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) leitor.push(decoder.decode(value, { stream: true }));
+      const r = await Promise.race([reader.read(), venceu]);
+      if (r === "prazo") {
+        cortadoPeloPrazo = true;
+        break;
+      }
+      if (r.done) break;
+      if (r.value) leitor.push(decoder.decode(r.value, { stream: true }));
     }
-    leitor.push(decoder.decode());
+    if (!cortadoPeloPrazo) leitor.push(decoder.decode());
   } catch {
     // Stream interrompido: o que já foi lido continua valendo.
   } finally {
+    clearTimeout(timer);
+    if (cortadoPeloPrazo) {
+      // Solta o ramo de leitura do tee: sem isto ele seguiria acumulando o que o cliente recebe.
+      reader.cancel().catch(() => {});
+    }
     try {
       reader.releaseLock();
     } catch {

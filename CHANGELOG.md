@@ -6,6 +6,18 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.38.3] - 2026-12-01
+
+### Fixed
+
+- **Fim dos avisos `waitUntil() tasks did not complete` nos logs do Worker** (9 a 22 por hora). Medido com o
+  `wrangler tail` em 01/12: a causa é o `subscriptions/listen` do protocolo MCP 2026-07-28 (cliente Cowork), um
+  POST cujo stream fica aberto enquanto o cliente quiser ouvir (272 s no caso visto). A leitura do envelope da
+  resposta, que roda depois dela para gravar o desfecho na telemetria, esperava o fim de um stream sem fim e era
+  cortada pela Cloudflare, e a linha de telemetria dessa chamada nunca era gravada. Agora a leitura tem prazo de
+  20 s (`PRAZO_LEITURA_ENVELOPE_MS`): para antes do corte, grava com o que leu e solta o ramo de leitura. O ramo do
+  cliente não muda. Nenhum dado, cache ou gravação do e-Cidadania dependia desse ramo.
+
 ## [3.38.2] - 2026-12-01
 
 ### Fixed

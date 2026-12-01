@@ -26,6 +26,7 @@ import {
   MAX_EVENTO_BYTES,
   desfechoDaResposta,
   desfechosDoCorpo,
+  teeResposta,
   resolveDesfecho,
   type Desfecho,
 } from "../src/envelope.js";
@@ -218,6 +219,39 @@ describe("desfechosDoCorpo — leitura do stream", () => {
       },
     });
     expect((await desfechosDoCorpo(s)).get("6")).toEqual({ erro: true, classe: "nao_encontrado" });
+  });
+
+  it("stream que NÃO termina (subscriptions/listen) para no prazo, grava o que leu e solta o ramo", async () => {
+    // Medido 01/12/2026 no wrangler tail: o POST `subscriptions/listen` do cliente Cowork ficou aberto
+    // 272 s; a leitura esperava o fim, a Cloudflare a cortava ("waitUntil() tasks did not complete…").
+    const enc = new TextEncoder();
+    let cancelado = false;
+    const s = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(enc.encode(SSE.metodoInexistente));
+        // e nunca fecha
+      },
+      cancel() {
+        cancelado = true;
+      },
+    });
+    const t0 = Date.now();
+    const d = await desfechosDoCorpo(s, 50);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(d.get("1")).toEqual({ erro: true, classe: "contrato" });
+    expect(cancelado).toBe(true);
+  });
+
+  it("cortar o ramo de leitura do tee no prazo não corta o ramo do cliente", async () => {
+    const enc = new TextEncoder();
+    let ctl!: ReadableStreamDefaultController<Uint8Array>;
+    const origem = new ReadableStream<Uint8Array>({ start: (c) => { ctl = c; } });
+    const { paraCliente, paraLeitura } = teeResposta(new Response(origem));
+    ctl.enqueue(enc.encode("data: um\n\n"));
+    await desfechosDoCorpo(paraLeitura!, 30);
+    ctl.enqueue(enc.encode("data: dois\n\n"));
+    ctl.close();
+    expect(await paraCliente.text()).toBe("data: um\n\ndata: dois\n\n");
   });
 });
 
