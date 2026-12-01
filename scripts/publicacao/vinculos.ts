@@ -69,10 +69,15 @@ export interface LinhaAutor {
 const SENADO = "https://legis.senado.leg.br/dadosabertos";
 const CAMARA = "https://dadosabertos.camara.leg.br/api/v2";
 
-/** A vigia da decisão 4. null = nada a comparar (sem texto do portal ou sem resumo). */
+/**
+ * A vigia da decisão 4. null = nada a comparar (sem texto do portal ou sem resumo).
+ * Espaço antes da vírgula não conta: medido 01/12/2026, a fonte escreve "Programa Jovem Senador ,
+ * Jovem Senador …" (SUG 19/2025, 36, 37 e 38/2026) e o portal "Programa Jovem Senador" — a vigia
+ * deixava fora quatro vínculos certos.
+ */
 export function confereComPortal(resumo: string | null, portal: string | null): "sim" | "nao" | null {
   if (resumo === null || portal === null) return null;
-  const n = (s: string) => s.replace(/\s+/g, " ").trim();
+  const n = (s: string) => s.replace(/\s+/g, " ").replace(/ ,/g, ",").trim();
   const r = n(resumo);
   const p = n(portal);
   if (!p) return null;

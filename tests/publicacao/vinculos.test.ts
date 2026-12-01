@@ -52,6 +52,9 @@ describe("confereComPortal (vigia da decisão 4)", () => {
     expect(confereComPortal("Comissão Mista de Planos, Orçamentos Públicos e Fiscalização", "Comissão Mista de Planos")).toBe("sim");
     expect(confereComPortal("Senador A  (P/UF)", " Senador A (P/UF)")).toBe("sim");
     expect(confereComPortal("Senador AB (P/UF)", "Senador A")).toBe("nao");
+    // Espaço antes da vírgula na fonte (SUG 19/2025, medido 01/12/2026).
+    expect(confereComPortal("Programa Jovem Senador , Jovem Senador Erick Emanuel Lima Souza", "Programa Jovem Senador")).toBe("sim");
+    expect(confereComPortal("Programa Jovem Senadora , X", "Programa Jovem Senador")).toBe("nao");
     expect(confereComPortal("Câmara dos Deputados", "Senador A (P/UF)")).toBe("nao");
     expect(confereComPortal(null, "x")).toBeNull();
     expect(confereComPortal("x", null)).toBeNull();
