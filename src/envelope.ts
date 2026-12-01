@@ -1,296 +1,54 @@
 /**
- * Leitura do ENVELOPE da resposta — o que transforma "o container devolveu
- * HTTP 200" em "esta mensagem deu certo / esta falhou, e por quê".
+ * Leitura do ENVELOPE da resposta — o que transforma "o servidor devolveu HTTP 200" em "esta
+ * mensagem JSON-RPC deu certo / falhou, e por quê" (recusa de esquema sai 200 com `isError`;
+ * ferramenta inexistente sai 200 com −32602 — medido em produção em 24/09/2026).
  *
- * O PROBLEMA QUE ESTE ARQUIVO RESOLVE, E QUE AQUI É PIOR QUE NO `sih`. A
- * telemetria deste Worker decide o desfecho pelo HTTP da resposta, e em cima
- * disso `protocolNamesFromBody` (em src/instrument.ts) tinha a linha `if (status < 400) continue`, com
- * o comentário "o hook de tools já gravou esta". A reconciliação era por STATUS,
- * e supunha que 200 implica que o hook gravou. Quando a tool NÃO CHEGA A RODAR
- * — recusa de esquema do zod, antes do handler — ninguém grava, e o `continue`
- * fecha a única outra porta. O `sih` carimbava `ok` numa falha: número errado.
- * Aqui não havia número NENHUM: a chamada não era contada nem como chamada.
- *
- * Medido na produção em 24/09/2026, pela rota do dono, no ilo, uis, senado e
- * bcb — os quatro idênticos, e são DUAS formas, não uma: recusa de esquema sai
- * HTTP 200 com `result.isError: true` e SEM código JSON-RPC; ferramenta
- * inexistente sai HTTP 200 com o código −32602 (não −32601). Os dois são 200,
- * então os dois caíam no `continue`.
- *
- * POR QUE NÃO BUFFERIZAR. Este Worker não é proxy — quem produz a resposta é o
- * `createMcpHandler` aqui dentro —, mas a técnica é a mesma e pelo mesmo motivo:
- * segurar bytes para ler o fim trocaria um defeito de medição por um defeito de
- * produto (a lição do `sih`, cuja série de 34 anos leva ~30 s). O corpo é TEADO
- * (`ReadableStream.tee()`): um ramo segue intocado para o cliente, no mesmo
- * ritmo de antes, e o outro é lido aqui em `ctx.waitUntil`, depois que a
- * resposta já saiu.
- *
- * O TEE RESOLVE, DE QUEBRA, UM PROBLEMA DE TEMPO. O hook de tools escreve
- * durante a execução da tool, que num transporte SSE pode terminar DEPOIS de o
- * handler já ter devolvido a Response. Ler o envelope até o fim do stream é,
- * por construção, esperar a tool acabar — é só então que se sabe o que o hook
- * gravou, e a reconciliação por nome (src/instrument.ts) só vale aí.
- *
- * REGRA DE OURO DESTE MÓDULO: ele nunca lança e nunca segura bytes. Qualquer
- * coisa que ele não entenda vira "sem desfecho", e quem chama cai no critério
- * antigo (o HTTP). Medir pior é aceitável; atrapalhar a resposta do usuário não é.
- *
- * DOIS TETOS, pelo mesmo motivo. Um evento SSE acumulado passa de
- * `MAX_EVENTO_BYTES` → é descartado sem parsear (o `isError` pode estar no fim
- * do JSON, mas mensagem de erro é curta: evento gigante é quase certamente
- * resultado feliz, e o teto troca uma classificação improvável por um limite de
- * memória e de CPU garantido). Mais de `MAX_DESFECHOS` respostas no mesmo corpo
- * → o resto é ignorado; lote JSON-RPC de verdade tem punhado de mensagens.
- *
- * O CAMINHO DE ERRO-MOLE FICA DE FORA, de propósito. Ferramenta que responde
- * ausência como DADO — uma resposta de SUCESSO cujo payload diz "não há" — está
- * funcionando, e continua sendo `ok`. O que conta como falha é `isError: true`
- * ou um erro JSON-RPC, nada mais. (No `sih`, de onde este arquivo vem, isso é a
- * decisão 38 e seis ferramentas dependem dela; aqui o erro de tool já nasce de
- * `IlostatUserError` / `IlostatUpstreamError` e vira `isError`.)
- *
- * Cópia de sih-br-mcp/worker/src/envelope.ts, porque o classificador não pode
- * divergir entre os sete. O que muda é só este cabeçalho e o `teeResposta` do
- * fim, que lá não existe: o `sih` monta a Response do zero a partir do upstream
- * e teia no caminho; aqui a Response já vem pronta do handler.
+ * Desde 01/12/2026 a leitura mora no `@sbissoli/mcp-telemetry` (mcp-br-commons): os sete servidores
+ * copiavam este arquivo, e as cópias já divergiam (232 a 296 linhas). O pacote leva também o PRAZO
+ * da leitura, que este servidor estreou na 3.38.3 (o `subscriptions/listen` do protocolo 2026-07-28
+ * deixa o stream aberto e a leitura em `waitUntil` era cancelada pela Cloudflare — 9 a 22 avisos por
+ * hora nos logs). Aqui fica só o que é DESTE servidor: a regra de classe do `call-shape.ts`, ligada
+ * ao pacote, com os nomes de sempre (index.ts, instrument.ts e os testes não mudam).
  */
 
+import {
+  LeitorDeEnvelope as LeitorDoPacote,
+  MAX_DESFECHOS,
+  MAX_EVENTO_BYTES,
+  PRAZO_LEITURA_ENVELOPE_MS,
+  desfechoDaResposta as desfechoDoPacote,
+  desfechosDoCorpo as desfechosDoPacote,
+  resolveDesfecho,
+  teeResposta,
+  type ClassificadorDeErro,
+  type Desfecho as DesfechoDoPacote,
+} from "@sbissoli/mcp-telemetry";
 import { classeDoErroRpc, classifyError, errorText, type ErrorClass } from "./call-shape.js";
 
-/** Teto de bytes acumulados por evento SSE (ou por linha) antes de desistir dele. */
-export const MAX_EVENTO_BYTES = 64 * 1024;
-/** Teto de respostas rastreadas por corpo. */
-export const MAX_DESFECHOS = 64;
+export { MAX_DESFECHOS, MAX_EVENTO_BYTES, PRAZO_LEITURA_ENVELOPE_MS, resolveDesfecho, teeResposta };
 
-/** Desfecho de UMA mensagem JSON-RPC: falhou, e com que classe. */
-export interface Desfecho {
-  erro: boolean;
-  /** Classe do vocabulário fechado; "" quando não houve erro. */
-  classe: ErrorClass | "";
-}
+/** A regra de classe deste servidor: código JSON-RPC reservado decide; fora dele, a frase. */
+export const CLASSIFICADOR: ClassificadorDeErro<ErrorClass> = {
+  erroRpc: (codigo, mensagem) => classeDoErroRpc(codigo, mensagem),
+  erroDeFerramenta: (result) => classifyError(errorText(result)),
+};
 
-/**
- * Desfecho de uma resposta JSON-RPC, com o `id` que a liga ao pedido.
- * `null` quando o objeto não é uma resposta identificável:
- *  - sem `id` (ou `id: null`, que é a resposta a um pedido que nem parseou) —
- *    não há a que ligar, e o chamador fica com o critério do HTTP;
- *  - sem `result` e sem `error` — não é resposta (é notificação, ou lixo).
- */
+/** Desfecho de UMA mensagem JSON-RPC, no vocabulário deste servidor. */
+export type Desfecho = DesfechoDoPacote<ErrorClass>;
+
 export function desfechoDaResposta(msg: unknown): { id: string; desfecho: Desfecho } | null {
-  if (!msg || typeof msg !== "object" || Array.isArray(msg)) return null;
-  const m = msg as { id?: unknown; result?: unknown; error?: unknown };
-  if (typeof m.id !== "string" && typeof m.id !== "number") return null;
-  const id = String(m.id);
-
-  if (m.error && typeof m.error === "object") {
-    const e = m.error as { code?: unknown; message?: unknown };
-    const code = typeof e.code === "number" ? e.code : undefined;
-    const texto = typeof e.message === "string" ? e.message : "";
-    return { id, desfecho: { erro: true, classe: classeDoErroRpc(code, texto) } };
-  }
-
-  if (m.result && typeof m.result === "object") {
-    const r = m.result as { isError?: unknown };
-    if (r.isError === true) {
-      return { id, desfecho: { erro: true, classe: classifyError(errorText(m.result)) } };
-    }
-    return { id, desfecho: { erro: false, classe: "" } };
-  }
-  // `result` primitivo (o SDK responde `{}` em alguns métodos, mas nunca um
-  // escalar) ainda é sucesso; o que não é resposta é o objeto sem os dois.
-  if (m.result !== undefined) return { id, desfecho: { erro: false, classe: "" } };
-  return null;
+  return desfechoDoPacote(msg, CLASSIFICADOR);
 }
 
-/**
- * O desfecho de UMA mensagem do pedido, já com o CRITÉRIO DE RESERVA aplicado.
- *
- * Regra: vale o que o envelope disse. Quando o envelope não disse nada — `id`
- * ausente (notificação), stream cortado, evento grande demais, resposta que
- * não parseou —, vale o HTTP do container, que era o critério único até
- * 24/09/2026. Nunca se inventa classe: sem leitura, a classe é "".
- */
-export function resolveDesfecho(
-  id: string,
-  desfechos: Map<string, Desfecho>,
-  falhouHttp: boolean,
-): Desfecho {
-  const lido = id === "" ? undefined : desfechos.get(id);
-  return lido ?? { erro: falhouHttp, classe: "" };
-}
-
-/**
- * Lê o corpo da resposta aos pedaços e vai colhendo desfechos por `id`.
- *
- * Aceita os dois formatos que o transporte Streamable HTTP usa: SSE (`data:`
- * por evento, evento fechado por linha em branco, várias linhas `data:` do
- * mesmo evento juntadas por `\n`) e JSON cru (resposta direta, sem stream).
- * Linhas `event:`, `id:`, `retry:` e comentários (`:`) são ignoradas.
- */
-export class LeitorDeEnvelope {
-  private resto = "";
-  private descartandoLinha = false;
-  private evento: string[] = [];
-  private bytesDoEvento = 0;
-  private eventoEstourado = false;
-  private viuSse = false;
-  private cru = "";
-  /** Desfechos colhidos, por `id` de mensagem JSON-RPC. */
-  readonly desfechos = new Map<string, Desfecho>();
-
-  /** Entrega mais um pedaço de TEXTO já decodificado. Nunca lança. */
-  push(texto: string): void {
-    if (!this.viuSse && this.cru.length < MAX_EVENTO_BYTES) this.cru += texto;
-    this.resto += texto;
-    for (;;) {
-      const quebra = this.resto.indexOf("\n");
-      if (quebra < 0) break;
-      const linha = this.resto.slice(0, quebra);
-      this.resto = this.resto.slice(quebra + 1);
-      if (this.descartandoLinha) {
-        // Fim da linha gigante que foi descartada: o evento inteiro cai junto,
-        // porque o JSON dele está incompleto.
-        this.descartandoLinha = false;
-        this.eventoEstourado = true;
-        continue;
-      }
-      this.linha(linha.endsWith("\r") ? linha.slice(0, -1) : linha);
-    }
-    // Linha sem fim à vista e já maior que o teto: para de acumular em vez de
-    // crescer com o corpo (uma resposta de 34 anos é uma única linha `data:`).
-    if (this.resto.length > MAX_EVENTO_BYTES) {
-      this.resto = "";
-      this.descartandoLinha = true;
-    }
-  }
-
-  /** Fecha o que ficou pendente. Chamar uma vez, ao fim do stream. */
-  end(): void {
-    if (this.resto !== "" && !this.descartandoLinha) {
-      const linha = this.resto.endsWith("\r") ? this.resto.slice(0, -1) : this.resto;
-      this.resto = "";
-      this.linha(linha);
-    }
-    this.fechaEvento();
-    // Corpo que nunca teve uma linha `data:` é JSON cru.
-    if (!this.viuSse) this.registra(this.cru);
-  }
-
-  private linha(linha: string): void {
-    if (linha === "") {
-      this.fechaEvento();
-      return;
-    }
-    if (!linha.startsWith("data:")) return;
-    this.viuSse = true;
-    const pedaco = linha.slice(5).replace(/^ /, "");
-    this.bytesDoEvento += pedaco.length;
-    if (this.bytesDoEvento > MAX_EVENTO_BYTES) {
-      this.eventoEstourado = true;
-      this.evento = [];
-      return;
-    }
-    this.evento.push(pedaco);
-  }
-
-  private fechaEvento(): void {
-    const partes = this.evento;
-    const estourou = this.eventoEstourado;
-    this.evento = [];
-    this.bytesDoEvento = 0;
-    this.eventoEstourado = false;
-    if (estourou || partes.length === 0) return;
-    this.registra(partes.join("\n"));
-  }
-
-  private registra(json: string): void {
-    if (json === "" || this.desfechos.size >= MAX_DESFECHOS) return;
-    let obj: unknown;
-    try {
-      obj = JSON.parse(json);
-    } catch {
-      return; // pedaço cortado ao meio, ou não era JSON: fica sem desfecho
-    }
-    for (const item of Array.isArray(obj) ? obj : [obj]) {
-      if (this.desfechos.size >= MAX_DESFECHOS) return;
-      const d = desfechoDaResposta(item);
-      if (d) this.desfechos.set(d.id, d.desfecho);
-    }
+export class LeitorDeEnvelope extends LeitorDoPacote<ErrorClass> {
+  constructor() {
+    super(CLASSIFICADOR);
   }
 }
 
-/**
- * Prazo da leitura do envelope. Ela corre em `ctx.waitUntil`, e a Cloudflare cancela o que passa de
- * 30 s depois do fim da invocação, com o aviso "waitUntil() tasks did not complete…" (9–22 por hora nos
- * logs até 01/12/2026). Medido nesse dia pelo `wrangler tail`: a causa é o `subscriptions/listen` do
- * protocolo 2026-07-28 (cliente Cowork), um POST cujo stream fica aberto enquanto o cliente quiser
- * ouvir — 272 s no caso visto, terminando `canceled` quando o cliente saiu. A leitura esperava o fim
- * de um stream que não tem fim, era cortada, e a linha de telemetria daquela chamada nunca era gravada.
- * Com o prazo, ela para antes do corte e grava com o que leu (sem desfecho = vale o HTTP, como sempre).
- */
-export const PRAZO_LEITURA_ENVELOPE_MS = 20_000;
-
-/**
- * Consome um stream e devolve os desfechos por `id`. Nunca lança: se o stream for cortado no meio
- * (cliente desconectou, container caiu) ou passar de `prazoMs` sem terminar (stream longo, como o
- * `subscriptions/listen`), vale o que deu para ler até ali e o resto fica sem desfecho. Cancelar
- * este ramo do `tee` não afeta o ramo do cliente.
- */
-export async function desfechosDoCorpo(
+export function desfechosDoCorpo(
   corpo: ReadableStream<Uint8Array>,
   prazoMs = PRAZO_LEITURA_ENVELOPE_MS,
 ): Promise<Map<string, Desfecho>> {
-  const leitor = new LeitorDeEnvelope();
-  const decoder = new TextDecoder();
-  const reader = corpo.getReader();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const venceu = new Promise<"prazo">((resolve) => {
-    timer = setTimeout(() => resolve("prazo"), prazoMs);
-  });
-  let cortadoPeloPrazo = false;
-  try {
-    for (;;) {
-      const r = await Promise.race([reader.read(), venceu]);
-      if (r === "prazo") {
-        cortadoPeloPrazo = true;
-        break;
-      }
-      if (r.done) break;
-      if (r.value) leitor.push(decoder.decode(r.value, { stream: true }));
-    }
-    if (!cortadoPeloPrazo) leitor.push(decoder.decode());
-  } catch {
-    // Stream interrompido: o que já foi lido continua valendo.
-  } finally {
-    clearTimeout(timer);
-    if (cortadoPeloPrazo) {
-      // Solta o ramo de leitura do tee: sem isto ele seguiria acumulando o que o cliente recebe.
-      reader.cancel().catch(() => {});
-    }
-    try {
-      reader.releaseLock();
-    } catch {
-      // ignorado
-    }
-  }
-  leitor.end();
-  return leitor.desfechos;
-}
-
-/**
- * Parte o corpo da resposta em dois: o que vai para o cliente e o que a
- * telemetria lê. Só isto, e nunca mais que isto — a Response devolvida tem o
- * mesmo status, o mesmo statusText e os mesmos cabeçalhos da original.
- *
- * Resposta sem corpo (204, HEAD, erro montado na borda) devolve `corpo: null` e
- * a própria Response intacta: não há o que teiar, e `new Response(null, resp)`
- * seria uma cópia à toa.
- */
-export function teeResposta(resposta: Response): {
-  paraCliente: Response;
-  paraLeitura: ReadableStream<Uint8Array> | null;
-} {
-  if (!resposta.body) return { paraCliente: resposta, paraLeitura: null };
-  const [cliente, leitura] = resposta.body.tee();
-  return { paraCliente: new Response(cliente, resposta), paraLeitura: leitura };
+  return desfechosDoPacote(corpo, CLASSIFICADOR, { prazoMs });
 }
