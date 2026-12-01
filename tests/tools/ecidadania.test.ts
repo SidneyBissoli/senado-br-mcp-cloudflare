@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cabecalhoDaLista } from "../../src/tools/ecidadania.js";
 import { errorFrom } from "../../src/utils/validation.js";
+import { buildConsultaResumo, comPercentuaisDeUmaCasa, percentualDeVotos } from "../../src/scraper/ecidadania.js";
+import { percentual as percentualDoDataset } from "../../scripts/publicacao/comum.js";
 
 describe("obter_evento comentarios splice (BUG-020)", () => {
   // The static detail scrape returns comentarios 0 (AJAX-loaded); splice from the corpus.
@@ -117,6 +119,36 @@ describe("buildConsultaDetalheResult (achado #10)", () => {
     buildConsultaDetalheResult(raspado);
     expect(raspado.comentarios).toBe(0);
     expect("aviso" in raspado).toBe(false);
+  });
+
+  it("percentuais com uma casa, como a camada 3 (o raspado grava inteiro); o raspado fica intacto", () => {
+    const raspado = { id: 1, votosSim: 2, votosNao: 1, totalVotos: 3, percentualSim: 67, percentualNao: 33 };
+    const r = buildConsultaDetalheResult(raspado);
+    expect([r.percentualSim, r.percentualNao]).toEqual([66.7, 33.3]);
+    expect(raspado.percentualSim).toBe(67);
+  });
+});
+
+describe("percentualDeVotos / comPercentuaisDeUmaCasa (varredura, item 3)", () => {
+  it("a conta do dataset: uma casa, 0 sem votos", () => {
+    expect(percentualDeVotos(2, 3)).toBe(66.7);
+    expect(percentualDeVotos(61230, 61458)).toBe(99.6);
+    expect(percentualDeVotos(0, 0)).toBe(0);
+    // Mesmo resultado de scripts/publicacao/comum.ts (o dataset), que a camada 3 serve.
+    for (const [p, t] of [[1, 3], [5, 8], [1234, 98765], [7, 7]] as const) {
+      expect(percentualDeVotos(p, t)).toBe(percentualDoDataset(p, t));
+    }
+  });
+
+  it("sem votos numéricos, volta como veio", () => {
+    const c: { id: number; percentualSim: number; votosSim?: number } = { id: 1, percentualSim: 50 };
+    expect(comPercentuaisDeUmaCasa(c)).toBe(c);
+  });
+
+  it("o resumo gravado continua inteiro (contentHash estável)", () => {
+    const r = buildConsultaResumo({ id: 1, votosSim: 2, votosNao: 1 });
+    expect([r.percentualSim, r.percentualNao]).toEqual([67, 33]);
+    expect(comPercentuaisDeUmaCasa(r)).toMatchObject({ percentualSim: 66.7, percentualNao: 33.3 });
   });
 });
 
