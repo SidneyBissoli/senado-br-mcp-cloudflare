@@ -43,6 +43,7 @@ import { titleForTool } from "./tool-titles.js";
 import type { Env } from "./types.js";
 import type { SenadoToolHost } from "./tool-host.js";
 import { announceServedVersions } from "./discover.js";
+import { anexarAvisoDeParametros, padroesDoEsquema, parametrosSemEfeito } from "./utils/parametros-de-modo.js";
 
 type ToolCallback = (...args: unknown[]) => Promise<unknown> | unknown;
 
@@ -149,8 +150,14 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
       return undefined;
     }
 
-    const profiledCallback: ToolCallback = async (...args: unknown[]) =>
-      minimizeToolResultForProfile(await (cb as ToolCallback)(...args), toolProfile);
+    // Parâmetro informado num modo em que não vale ganha aviso no resultado (padrão (c) da
+    // varredura de lacunas; a tabela e o porquê em src/utils/parametros-de-modo.ts).
+    const padroes = padroesDoEsquema(shape);
+    const profiledCallback: ToolCallback = async (...args: unknown[]) => {
+      const params = (args[0] ?? {}) as Record<string, unknown>;
+      const result = anexarAvisoDeParametros(await (cb as ToolCallback)(...args), parametrosSemEfeito(name, params, padroes));
+      return minimizeToolResultForProfile(result, toolProfile);
+    };
 
     return registerTool(
       name,
