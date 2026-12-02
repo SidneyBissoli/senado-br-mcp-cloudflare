@@ -12,26 +12,17 @@
  * vazia e a reprodução passa sem ter ido à "fonte".
  */
 
-import type { Client } from "@modelcontextprotocol/client";
-import { chamarComoCliente, conectarComoCliente } from "@sbissoli/mcp-surface/cliente";
 import { UpstreamError, type UpstreamErrorKind } from "@sbissoli/mcp-upstream";
+import { PAGINADORES, type LimiteDaTool } from "@sbissoli/mcp-tool-tests";
+import { criarClienteDeTeste, type PropriedadeAnunciada } from "@sbissoli/mcp-tool-tests/cliente";
 import { _resetStore } from "../../src/cache/l0-memory.js";
 import { createServer } from "../../src/server.js";
 import type { Env } from "../../src/types.js";
 
+export { PAGINADORES, type LimiteDaTool, type PropriedadeAnunciada };
+
 /** O env do canal stdio (`src/cli.ts`): só as URLs-base, que o servidor completa com o padrão. */
 const ENV = {} as unknown as Env;
-
-let cliente: Client | undefined;
-
-async function conectar(): Promise<Client> {
-  if (!cliente) {
-    cliente = await conectarComoCliente(createServer(ENV));
-    // O validador do Client só confere `tools/call` contra o schema que guardou do `tools/list`.
-    await cliente.listTools();
-  }
-  return cliente;
-}
 
 export interface ResultadoDaTool {
   isError: boolean;
@@ -82,74 +73,30 @@ export function erroDaTool(err: unknown): unknown {
   return new Error(texto, { cause: causa });
 }
 
+const cliente = criarClienteDeTeste({
+  criarServidor: () => createServer(ENV),
+  antesDeCadaChamada: _resetStore,
+  erroDaTool,
+});
+
 export async function chamarTool(nome: string, args: Record<string, unknown>): Promise<ResultadoDaTool> {
-  _resetStore();
-  const c = await conectar();
-  let r: Awaited<ReturnType<typeof chamarComoCliente>>;
-  try {
-    r = await chamarComoCliente(c, nome, args);
-  } catch (e) {
-    throw erroDaTool(e);
-  }
-  const conteudo = Array.isArray(r.content) ? r.content : [];
-  const texto = conteudo
-    .map((x: { type?: string; text?: string }) => (x.type === "text" ? (x.text ?? "") : ""))
-    .join("\n");
-  return { isError: r.isError === true, structured: r.structuredContent, texto };
+  const r = await cliente.chamarTool(nome, args);
+  return { isError: r.isError, structured: r.estruturado, texto: r.texto };
 }
 
 /** Os nomes que o servidor anuncia em `tools/list` (perfil `full`) — base do guarda de cobertura. */
-export async function nomesDasTools(): Promise<string[]> {
-  const c = await conectar();
-  const { tools } = await c.listTools();
-  return tools.map((t) => t.name).sort();
-}
-
-/** Parâmetros que levam ao resto de uma lista cortada por `limite`. */
-export const PAGINADORES = ["pagina", "offset", "sequenciaInicio"] as const;
-
-export interface LimiteDaTool {
-  maximo: number;
-  padrao?: number;
-  /** O parâmetro que alcança os itens além do `limite`, se a tool tiver um. */
-  paginador?: (typeof PAGINADORES)[number];
-}
+export const nomesDasTools = (): Promise<string[]> => cliente.nomesDasTools();
 
 /**
- * O `limite` que cada tool anuncia em `tools/list` (máximo e padrão do JSON Schema) e o parâmetro de
- * página, se houver — base do portão de TETO: o pior caso amplo pedido com o `limite` máximo também
- * tem de caber no cliente, e o que o teto corta tem de ser alcançável.
+ * O `limite` que cada tool anuncia (máximo e padrão do JSON Schema) e o parâmetro de página, se houver — base
+ * do portão de TETO: o pior caso amplo pedido com o `limite` máximo também tem de caber no cliente.
  */
-export async function limitesDasTools(): Promise<Map<string, LimiteDaTool>> {
-  const c = await conectar();
-  const { tools } = await c.listTools();
-  const out = new Map<string, LimiteDaTool>();
-  for (const t of tools) {
-    const props = (t.inputSchema?.properties ?? {}) as Record<string, { maximum?: number; default?: number }>;
-    const lim = props.limite;
-    if (typeof lim?.maximum !== "number") continue;
-    const paginador = PAGINADORES.find((p) => p in props);
-    out.set(t.name, { maximo: lim.maximum, padrao: lim.default, ...(paginador ? { paginador } : {}) });
-  }
-  return out;
-}
-
-export interface PropriedadeAnunciada {
-  description?: string;
-  default?: unknown;
-}
+export const limitesDasTools = (): Promise<Map<string, LimiteDaTool>> => cliente.limitesDasTools();
 
 /** As propriedades do `inputSchema` de cada tool, como `tools/list` as anuncia. */
-export async function esquemasDasTools(): Promise<Map<string, Record<string, PropriedadeAnunciada>>> {
-  const c = await conectar();
-  const { tools } = await c.listTools();
-  return new Map(tools.map((t) => [t.name, (t.inputSchema?.properties ?? {}) as Record<string, PropriedadeAnunciada>]));
-}
+export const esquemasDasTools = (): Promise<Map<string, Record<string, PropriedadeAnunciada>>> => cliente.esquemasDasTools();
 
-export async function fecharCliente(): Promise<void> {
-  await cliente?.close();
-  cliente = undefined;
-}
+export const fecharCliente = (): Promise<void> => cliente.fechar();
 
 /**
  * Pausa entre casos que vão à fonte de verdade (camada ao vivo e gravador).

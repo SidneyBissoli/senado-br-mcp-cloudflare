@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+### Internal
+
+- **O núcleo das quatro camadas de teste passa a vir do `@sbissoli/mcp-tool-tests` 0.1.0** (mcp-br-commons),
+  extraído daqui: gravação e reprodução pelo `fetch`, cliente de teste, tipo dos casos e ajudantes, portões de
+  tamanho e teto e as guardas estáticas de `total` e de parâmetro de modo. Os módulos de `tests/support/`
+  reexportam com os nomes de sempre; os 1.739 testes passam sem alteração. Só testes; nada muda no servidor.
+
 ## [3.38.5] - 2026-12-02
 
 ### Changed

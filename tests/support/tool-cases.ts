@@ -33,41 +33,12 @@
  */
 
 import assert from "node:assert/strict";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Json = any;
+import { algum, contem, todos, type CasoDeTool, type Json } from "@sbissoli/mcp-tool-tests";
 
 export type Fonte = "legis" | "adm" | "ecidadania" | "local";
 
-export interface ToolCase {
-  /** Único; é também o nome do arquivo de gravação. */
-  id: string;
-  tool: string;
-  args: Record<string, unknown>;
-  /** De onde a tool lê; `local` = dado embutido (sem rede). */
-  fontes: Fonte[];
-  /** O que o check protege, numa linha (vai no nome do teste). */
-  protege: string;
-  check: (s: Json, texto: string) => void;
-}
-
-const algum = <T>(xs: T[] | undefined, pred: (x: T) => boolean, oque: string): void => {
-  assert.ok(Array.isArray(xs), `${oque}: esperava uma lista`);
-  assert.ok(xs.some(pred), `${oque}: nenhum elemento casou`);
-};
-
-const todos = <T>(xs: T[] | undefined, pred: (x: T) => boolean, oque: string): void => {
-  assert.ok(Array.isArray(xs) && xs.length > 0, `${oque}: esperava uma lista não vazia`);
-  const fora = xs.filter((x) => !pred(x));
-  if (fora.length > 0) {
-    assert.fail(`${oque}: ${fora.length} elemento(s) fora do critério — ${String(JSON.stringify(fora[0])).slice(0, 200)}`);
-  }
-};
-
-const contem = (texto: unknown, trecho: string, oque: string): void => {
-  assert.equal(typeof texto, "string", `${oque}: esperava texto`);
-  assert.ok((texto as string).includes(trecho), `${oque}: não contém "${trecho}"`);
-};
+/** O caso de cada tool — o tipo vem do `@sbissoli/mcp-tool-tests`, com as fontes deste servidor. */
+export type ToolCase = CasoDeTool<Fonte>;
 
 /**
  * No canal stdio (sem D1) a lista do e-Cidadania é só a amostra ao vivo do portal: tem de dizer
