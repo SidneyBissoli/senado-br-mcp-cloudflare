@@ -1,12 +1,12 @@
 // GERADO por scripts/ingest-estrutura/index.ts — NÃO edite à mão.
 // Snapshot da árvore organizacional do Senado (portal institucional), até o nível de serviço.
-// Extraído em 2026-11-01T17:20:35.706Z. Rode `npm run ingest:estrutura` para atualizar.
+// Extraído em 2026-12-02T00:53:19.422Z. Rode `npm run ingest:estrutura` para atualizar.
 import type { EstruturaSnapshot } from "../estrutura/tipos.js";
 
 export const ESTRUTURA_ORGANIZACIONAL: EstruturaSnapshot = {
-  "extraidoEm": "2026-11-01T17:20:35.706Z",
+  "extraidoEm": "2026-12-02T00:53:19.422Z",
   "fonteUrl": "https://www12.senado.leg.br/institucional/estrutura/orgaosenado",
-  "total": 820,
+  "total": 818,
   "orgaos": [
     {
       "cod": -2072346465,
@@ -4891,18 +4891,6 @@ export const ESTRUTURA_ORGANIZACIONAL: EstruturaSnapshot = {
       "sigla": null,
       "nome": "Coordenação do Observatório da Mulher Contra a Violência",
       "codSuperior": 8852
-    },
-    {
-      "cod": 10860,
-      "sigla": "GSLPEREI",
-      "nome": "Gabinete da Senadora Lourdinha Pereira",
-      "codSuperior": 108
-    },
-    {
-      "cod": 10861,
-      "sigla": null,
-      "nome": "Escritório de Apoio Nº 01 da Senadora Lourdinha Pereira",
-      "codSuperior": 10860
     },
     {
       "cod": 10862,
