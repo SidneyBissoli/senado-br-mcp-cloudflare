@@ -8,6 +8,12 @@ All notable changes to this project are documented here. Format based on
 
 ### Internal
 
+- **A avaliação de respostas (camada 4b) passa a rodar pelo `@sbissoli/mcp-evals/answers` 0.3.0**, extraído daqui e
+  do medical; `evals/run-answers.ts` fica com a configuração deste servidor. De passagem, a pergunta
+  `a-tabelas_referencia` deixou de ser instável: "quantas cadeiras o Senado tem" se responde de memória, e o modelo
+  pulava o servidor (passou 1 vez em 3 com o executor antigo e falhou 3 em 3 no novo, o que provou não ser o
+  executor). Agora ela pede a tabela de UFs dos dados abertos: 3 em 3 com a ferramenta certa.
+
 - **O núcleo das quatro camadas de teste passa a vir do `@sbissoli/mcp-tool-tests` 0.1.0** (mcp-br-commons),
   extraído daqui: gravação e reprodução pelo `fetch`, cliente de teste, tipo dos casos e ajudantes, portões de
   tamanho e teto e as guardas estáticas de `total` e de parâmetro de modo. Os módulos de `tests/support/`

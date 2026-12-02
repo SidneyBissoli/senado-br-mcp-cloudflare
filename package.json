@@ -88,7 +88,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260830.1",
     "@modelcontextprotocol/client": "^2.0.0",
-    "@sbissoli/mcp-evals": "^0.2.1",
+    "@sbissoli/mcp-evals": "^0.3.0",
     "@sbissoli/mcp-live-source": "^0.5.0",
     "@sbissoli/mcp-surface": "^0.6.0",
     "@sbissoli/mcp-tool-tests": "^0.1.0",
