@@ -18,19 +18,20 @@
  *
  * O caminho inverso também é guardado: caso, gravação ou pergunta que cita
  * tool que não existe mais é erro, para as tabelas não apodrecerem caladas.
+ *
+ * As guardas são as do `@sbissoli/mcp-tool-tests` (`problemasDeCobertura`,
+ * `problemasDeGravacao`, `limiteSemPaginador`); aqui só se diz quais tabelas e quais
+ * exceções. Até 02/12/2026 este arquivo montava as checagens à mão.
  */
 
-import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { limiteSemPaginador, problemasDeCobertura, problemasDeGravacao } from "@sbissoli/mcp-tool-tests";
 import { ANSWER_QUESTIONS } from "../evals/answers.js";
 import { FIXTURES } from "../evals/fixtures/queries.js";
 import { fecharCliente, limitesDasTools, nomesDasTools, type LimiteDaTool } from "./support/chamar-tool.js";
-import { lerGravacao } from "./support/gravacao.js";
 import { TOOL_CASES } from "./support/tool-cases.js";
 import { CASOS_AMPLOS } from "./support/casos-amplos.js";
-
-const DIR = join(process.cwd(), "tests", "fixtures", "tools");
 
 let tools: string[] = [];
 let limites = new Map<string, LimiteDaTool>();
@@ -40,7 +41,6 @@ beforeAll(async () => {
   limites = await limitesDasTools();
 });
 
-/** Tools com `limite` e SEM página, cada uma com o motivo medido. Exceção que deixa de valer reprova. */
 const SEM_PAGINA: Record<string, string> = {
   senado_estrutura_organizacional:
     "o organograma é um retrato embutido (820 unidades); a maior subárvore, a da Diretoria-Geral (295 unidades, " +
@@ -51,71 +51,34 @@ afterAll(async () => {
   await fecharCliente();
 });
 
-const faltando = (cobertas: Iterable<string>): string[] => {
-  const set = new Set(cobertas);
-  return tools.filter((t) => !set.has(t));
-};
-const inexistentes = (citadas: Iterable<string>): string[] => [...new Set(citadas)].filter((n) => !tools.includes(n));
-
 describe("Camada 1 — toda tool é coberta por todas as camadas", () => {
-  it("o registro não está vazio (o guarda passaria no vazio)", () => {
-    expect(tools.length).toBeGreaterThanOrEqual(69);
+  it("casos (2+3), consultas de escolha (4a), perguntas de resposta (4b) e casos amplos cobrem toda tool", () => {
+    expect(
+      problemasDeCobertura(
+        tools,
+        [
+          { onde: "tests/support/tool-cases.ts", cobre: TOOL_CASES.map((c) => c.tool), ids: TOOL_CASES.map((c) => c.id) },
+          { onde: "evals/fixtures/queries.ts", cobre: FIXTURES.flatMap((f) => f.expectedTools), ids: FIXTURES.map((f) => f.id) },
+          {
+            onde: "evals/answers.ts",
+            cobre: ANSWER_QUESTIONS.map((q) => q.tool),
+            cita: ANSWER_QUESTIONS.flatMap((q) => [q.tool, ...(q.alsoOk ?? [])]),
+            ids: ANSWER_QUESTIONS.map((q) => q.id),
+          },
+          { onde: "tests/support/casos-amplos.ts", cobre: CASOS_AMPLOS.map((c) => c.tool) },
+        ],
+        { minimoDeTools: 69 },
+      ),
+    ).toEqual([]);
   });
 
-  it("camadas 2+3: toda tool tem um caso com conteúdo conferido", () => {
-    expect(faltando(TOOL_CASES.map((c) => c.tool)), "tools sem caso em tests/support/tool-cases.ts").toEqual([]);
-  });
-
-  it("os casos citam só tools registradas e têm ids únicos", () => {
-    expect(inexistentes(TOOL_CASES.map((c) => c.tool))).toEqual([]);
-    const ids = TOOL_CASES.map((c) => c.id);
-    expect(ids.length).toBe(new Set(ids).size);
-  });
-
-  it("camada 3: todo caso tem gravação da MESMA chamada, e nenhuma gravação está órfã", () => {
-    const problemas: string[] = [];
-    for (const c of TOOL_CASES) {
-      const g = lerGravacao(join(DIR, c.id));
-      if (!g) {
-        problemas.push(`${c.id}: sem gravação — npm run fixtures:record -- ${c.id}`);
-        continue;
-      }
-      if (g.tool !== c.tool || JSON.stringify(g.args) !== JSON.stringify(c.args)) {
-        problemas.push(`${c.id}: gravado para ${g.tool} ${JSON.stringify(g.args)} — o caso mudou, regravar`);
-      }
-    }
-    const ids = new Set(TOOL_CASES.map((c) => c.id));
-    const arquivos = readdirSync(DIR);
-    for (const f of arquivos) {
-      const id = f.replace(/\.json(\.gz)?$/, "");
-      if (!ids.has(id)) problemas.push(`${f}: gravação sem caso — apagar`);
-    }
-    const bases = arquivos.map((f) => f.replace(/\.json(\.gz)?$/, ""));
-    for (const b of new Set(bases)) {
-      if (bases.filter((x) => x === b).length > 1) problemas.push(`${b}: gravado em .json E .json.gz — apagar o velho`);
-    }
-    expect(problemas).toEqual([]);
-  });
-
-  it("portão de tamanho: toda tool tem um caso amplo (pior caso plausível), e nenhum cita tool inexistente", () => {
-    expect(faltando(CASOS_AMPLOS.map((c) => c.tool)), "tools sem caso em tests/support/casos-amplos.ts").toEqual([]);
-    expect(inexistentes(CASOS_AMPLOS.map((c) => c.tool))).toEqual([]);
+  it("camada 3: todo caso tem gravação da MESMA chamada, nenhuma órfã, nenhuma em .json E .json.gz", () => {
+    expect(problemasDeGravacao({ casos: TOOL_CASES, pasta: join(process.cwd(), "tests", "fixtures", "tools") })).toEqual([]);
   });
 
   it("teto: toda tool com `limite` alcança o que o teto corta (pagina/offset/sequenciaInicio)", () => {
-    const sem = [...limites].filter(([, l]) => !l.paginador).map(([n]) => n);
-    expect(sem.filter((n) => !(n in SEM_PAGINA)), "tools com `limite` sem página — acrescente `pagina` (src/utils/paginar.ts)").toEqual([]);
-    expect(Object.keys(SEM_PAGINA).filter((n) => !sem.includes(n)), "exceção vencida em SEM_PAGINA — apagar").toEqual([]);
-  });
-
-  it("camada 4a: toda tool é a escolha esperada de alguma consulta", () => {
-    expect(faltando(FIXTURES.flatMap((f) => f.expectedTools)), "tools ausentes de evals/fixtures/queries.ts").toEqual([]);
-  });
-
-  it("camada 4b: toda tool tem pergunta de avaliação de resposta, e as perguntas citam tools reais", () => {
-    expect(faltando(ANSWER_QUESTIONS.map((q) => q.tool)), "tools sem pergunta em evals/answers.ts").toEqual([]);
-    expect(inexistentes(ANSWER_QUESTIONS.flatMap((q) => [q.tool, ...(q.alsoOk ?? [])]))).toEqual([]);
-    const ids = ANSWER_QUESTIONS.map((q) => q.id);
-    expect(ids.length).toBe(new Set(ids).size);
+    const { semPagina, excecoesMortas } = limiteSemPaginador(limites, SEM_PAGINA);
+    expect(semPagina, "tools com `limite` sem página — acrescente `pagina` (src/utils/paginar.ts)").toEqual([]);
+    expect(excecoesMortas, "exceção vencida em SEM_PAGINA — apagar").toEqual([]);
   });
 });
