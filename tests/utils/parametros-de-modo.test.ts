@@ -11,10 +11,11 @@ import {
   parametrosSemEfeito,
   PARAMETROS_DE_MODO,
 } from "../../src/utils/parametros-de-modo.js";
+import { MARCADOR_DE_MODO, guardaDeModo } from "@sbissoli/mcp-tool-tests";
 import { esquemasDasTools, fecharCliente, type PropriedadeAnunciada } from "../support/chamar-tool.js";
 
-/** Frases com que uma descrição diz que o parâmetro só vale em parte das chamadas. */
-const MARCADOR = /ignorad[oa]s? (em|quando|no|na|se)\b|só atua|só vale|só em \w+=|só para tipo|só tem efeito|efetivo apenas|quando estatisticas=true|^tipo=\w+|^modo=\w+|\(tipo=\w+\)/i;
+/** O marcador comum do portfólio (`@sbissoli/mcp-tool-tests`). */
+const MARCADOR = MARCADOR_DE_MODO;
 
 /** Parâmetros que casam o marcador e NÃO precisam de regra, cada um com o motivo. */
 const EXCECOES: Record<string, string> = {
@@ -39,38 +40,19 @@ const padroesAnunciados = (props: Record<string, PropriedadeAnunciada>) =>
   Object.fromEntries(Object.entries(props).filter(([, p]) => p.default !== undefined).map(([k, p]) => [k, p.default]));
 
 describe("parâmetro de modo — portão derivado de tools/list", () => {
+  // As três guardas (sem regra, exceção morta, órfã) vêm do `guardaDeModo` comum (@sbissoli/mcp-tool-tests).
+  const regras = () => Object.fromEntries(Object.entries(PARAMETROS_DE_MODO).map(([t, rs]) => [t, rs.map((r) => r.parametro)]));
+
   it("todo parâmetro que a descrição diz depender do modo tem regra ou exceção com motivo", () => {
-    const semRegra: string[] = [];
-    for (const [tool, props] of esquemas) {
-      for (const [param, p] of Object.entries(props)) {
-        if (!MARCADOR.test(p.description ?? "")) continue;
-        const chave = `${tool}.${param}`;
-        const temRegra = (PARAMETROS_DE_MODO[tool] ?? []).some((r) => r.parametro === param);
-        if (!temRegra && !(chave in EXCECOES)) semRegra.push(chave);
-      }
-    }
-    expect(semRegra).toEqual([]);
+    expect(guardaDeModo(esquemas, regras(), EXCECOES, MARCADOR).semRegra).toEqual([]);
   });
 
   it("toda exceção ainda casa o marcador (exceção que deixou de valer reprova)", () => {
-    const mortas = Object.keys(EXCECOES).filter((k) => {
-      const [tool, param] = k.split(".");
-      return !MARCADOR.test(esquemas.get(tool)?.[param]?.description ?? "");
-    });
-    expect(mortas).toEqual([]);
+    expect(guardaDeModo(esquemas, regras(), EXCECOES, MARCADOR).excecoesMortas).toEqual([]);
   });
 
   it("exceção e regra apontam para parâmetro que existe", () => {
-    const orfas = [
-      ...Object.keys(EXCECOES).filter((k) => {
-        const [tool, param] = k.split(".");
-        return !(param in (esquemas.get(tool) ?? {}));
-      }),
-      ...Object.entries(PARAMETROS_DE_MODO).flatMap(([tool, regras]) =>
-        regras.filter((r) => !(r.parametro in (esquemas.get(tool) ?? {}))).map((r) => `${tool}.${r.parametro}`),
-      ),
-    ];
-    expect(orfas).toEqual([]);
+    expect(guardaDeModo(esquemas, regras(), EXCECOES, MARCADOR).orfas).toEqual([]);
   });
 
   it("`valeEm` sem parênteses: o aviso já o põe entre parênteses (redação, 01/12/2026)", () => {

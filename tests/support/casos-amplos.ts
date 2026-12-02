@@ -8,19 +8,9 @@
  * antes da paginação (só nas medidas).
  */
 
-export const LIMITE_RESPOSTA_CARACTERES = 80_000;
+import { LIMITE_RESPOSTA_CARACTERES, type CasoAmplo } from "@sbissoli/mcp-tool-tests";
 
-export interface CasoAmplo {
-  tool: string;
-  args: Record<string, unknown>;
-  /** Caracteres da resposta medidos em 30/11/2026, antes da paginação. */
-  antes?: number;
-  /**
-   * Args do portão de TETO quando o caso amplo não exercita o `limite` (ex.: um modo de estatísticas);
-   * sem isto, o portão usa `args`. O portão acrescenta `limite` = o máximo que a tool anuncia.
-   */
-  teto?: Record<string, unknown>;
-}
+export { LIMITE_RESPOSTA_CARACTERES, type CasoAmplo };
 
 export const CASOS_AMPLOS: CasoAmplo[] = [
   { tool: "fetch", args: {"id":"sen:70"}, antes: 795 },
