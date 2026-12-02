@@ -6,6 +6,16 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.38.5] - 2026-12-02
+
+### Changed
+
+- **A leitura do envelope para a telemetria passa a vir do `@sbissoli/mcp-telemetry` 0.1.0** (mcp-br-commons). Os
+  sete servidores copiavam o mesmo `src/envelope.ts`, e as cópias já divergiam. O pacote é a cópia única, com o prazo
+  de leitura que estreou aqui na 3.38.3. `src/envelope.ts` fica como adaptador: liga a regra de classe deste servidor
+  (`call-shape.ts`) ao pacote e mantém os mesmos nomes. Nada muda no comportamento: os 35 testes do envelope passam sem
+  alteração.
+
 ## [3.38.4] - 2026-12-01
 
 **Publicada no npm e no MCP Registry.** É a primeira publicação desde a 3.27.0: as versões 3.28.0 a 3.38.3 foram
