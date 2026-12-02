@@ -19,6 +19,11 @@ All notable changes to this project are documented here. Format based on
   tamanho e teto e as guardas estáticas de `total` e de parâmetro de modo. Os módulos de `tests/support/`
   reexportam com os nomes de sempre; os 1.739 testes passam sem alteração. Só testes; nada muda no servidor.
 
+- **A guarda de cobertura (camada 1) passa a ser a do `@sbissoli/mcp-tool-tests` 0.3.0**: `problemasDeCobertura`
+  (casos, consultas 4a, perguntas 4b e casos amplos contra o `tools/list`), `problemasDeGravacao` (gravação da
+  mesma chamada, órfãs e `.json` E `.json.gz` — a checagem que nasceu aqui e agora vale para todo o portfólio) e
+  `limiteSemPaginador`. `tests/tool-coverage.test.ts` só diz quais tabelas e quais exceções. Só testes.
+
 ## [3.38.5] - 2026-12-02
 
 ### Changed
