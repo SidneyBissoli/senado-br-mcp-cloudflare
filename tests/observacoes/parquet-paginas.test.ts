@@ -55,6 +55,9 @@ function baldeDeLeitura(objetos: Record<string, Uint8Array>): ClienteR2 & { gets
     async existe(k: string) {
       return k in objetos;
     },
+    async metadados() {
+      throw new Error("não usado na leitura");
+    },
     async gravar() {
       throw new Error("só leitura");
     },

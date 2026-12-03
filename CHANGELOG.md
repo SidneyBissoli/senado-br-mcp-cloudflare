@@ -6,6 +6,19 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **Arquivo bruto do e-Cidadania: página no balde sem linha em `ecidadania_arquivo_pagina` já não derruba a fase C.**
+  Em 02/12/2026 o executor da coleta de eventos foi desligado às 06:08:56, 55 s depois de gravar três páginas `.zst`
+  no R2 e antes de descarregar o lote que leva as linhas delas ao D1. Em 03/12 a coleta achou os objetos, tratou
+  "existe no balde" como "está registrada" e gravou só as linhas do índice; o reprocessador leu "sem linha" como gzip
+  antigo e parou ("página … (gzip) ausente do balde", run 47154015592). Agora a página `.zst` que a rodada não gravou
+  tem o formato lido do metadado do objeto (HEAD; `ClienteR2.metadados`) e a linha vai de novo, no mesmo lote e antes
+  da linha do índice (`INSERT OR IGNORE`: a já registrada não muda). Sem metadado legível, o formato se prova pelos
+  bytes: só vale a descompressão (sem dicionário ou com a referência que o balde já tem) que volta aos bytes
+  baixados; nenhuma voltando, o run para. As três linhas que faltavam foram reparadas no D1 com o mesmo critério
+  (descompressão que volta ao sha do índice).
+
 ### Internal
 
 - **A avaliação de respostas (camada 4b) passa a rodar pelo `@sbissoli/mcp-evals/answers` 0.3.0**, extraído daqui e

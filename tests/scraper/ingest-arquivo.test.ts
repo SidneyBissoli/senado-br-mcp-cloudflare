@@ -11,6 +11,7 @@ import {
   chaveDoManifesto,
   chaveDoPonteiro,
   configDoAmbiente,
+  comprimirZstd,
   descomprimirZstd,
   idDaUrl,
   indiceInsertStmt,
@@ -36,9 +37,9 @@ const TEM_DICIONARIO = (() => {
 })();
 
 /** Balde em memória: conta HEADs, PUTs e GETs; a trava (não sobrescreve) como no R2; `falhar` faz toda chamada lançar. */
-function baldeFalso(inicial: Record<string, Uint8Array> = {}) {
+function baldeFalso(inicial: Record<string, Uint8Array> = {}, metaInicial: Record<string, Record<string, string>> = {}) {
   const objetos = new Map<string, Uint8Array>(Object.entries(inicial));
-  const metadados = new Map<string, Record<string, string>>();
+  const metadados = new Map<string, Record<string, string>>(Object.entries(metaInicial));
   const chamadas = { head: 0, put: 0, get: 0 };
   let falhar = false;
   const cliente: ClienteR2 = {
@@ -46,6 +47,14 @@ function baldeFalso(inicial: Record<string, Uint8Array> = {}) {
       chamadas.head++;
       if (falhar) throw new Error("R2 fora");
       return objetos.has(chave);
+    },
+    async metadados(chave) {
+      chamadas.head++;
+      if (falhar) throw new Error("R2 fora");
+      const o = objetos.get(chave);
+      if (!o) return null;
+      const meta = Object.fromEntries(Object.entries(metadados.get(chave) ?? {}).filter(([k]) => k.startsWith("x-amz-meta-")));
+      return { bytes: o.length, meta };
     },
     async gravar(chave, corpo, headers) {
       chamadas.put++;
@@ -147,6 +156,16 @@ describe("cliente R2", () => {
     expect(n).toBe(3);
     const fora = criarClienteR2({ ...base, tentativas: 2, fetchFn: (async () => { throw new TypeError("fetch failed"); }) as typeof fetch });
     await expect(fora.existe("k")).rejects.toThrow(/falhou após 2 tentativa/);
+  });
+
+  it("HEAD de metadados: tamanho e só os x-amz-meta-* (nomes em minúsculas); 404 = null", async () => {
+    const respostas = [
+      new Response(null, { status: 200, headers: { "Content-Length": "7179", "X-Amz-Meta-Formato": "zstd+ref", "x-amz-meta-referencia": "f".repeat(64), "content-type": "application/zstd" } }),
+      new Response(null, { status: 404 }),
+    ];
+    const c = criarClienteR2({ ...base, fetchFn: (async () => respostas.shift()!) as typeof fetch });
+    expect(await c.metadados("paginas/ab/cd/x.zst")).toEqual({ bytes: 7179, meta: { "x-amz-meta-formato": "zstd+ref", "x-amz-meta-referencia": "f".repeat(64) } });
+    expect(await c.metadados("paginas/ab/cd/y.zst")).toBeNull();
   });
 
   it("GET devolve os bytes (200) ou null (404)", async () => {
@@ -348,10 +367,65 @@ describe.runIf(TEM_DICIONARIO)("Arquivo — guarda antes de ler, uma vez só, ca
 
   it("página já guardada em zstd por outro run: um HEAD só, não grava", async () => {
     const corpo = enc("<html>de ontem</html>");
-    const b = baldeFalso({ [chaveDaPaginaZstd(sha256Hex(corpo))]: enc("zst") });
+    const k = chaveDaPaginaZstd(sha256Hex(corpo));
+    const b = baldeFalso({ [k]: enc("zst") }, { [k]: { "x-amz-meta-formato": "zstd" } });
     const { arq } = arquivoDeTeste(b.cliente);
     await arq.guardar(url, 200, corpo);
     expect(b.chamadas).toMatchObject({ head: 1, put: 0 });
+  });
+
+  it("zstd no balde SEM linha da página (run morto entre o PUT e a descarga, 02/12/2026): a linha vai de novo, com o formato do metadado", async () => {
+    const corpo = enc("<html>gravada por um run que morreu</html>");
+    const sha = sha256Hex(corpo);
+    const ref = "a".repeat(64);
+    const k = chaveDaPaginaZstd(sha);
+    const b = baldeFalso({ [k]: enc("zst-de-7-bytes") }, { [k]: { "x-amz-meta-formato": "zstd+ref", "x-amz-meta-referencia": ref, "content-type": "application/zstd" } });
+    const { arq, sqls } = arquivoDeTeste(b.cliente);
+    await arq.guardar(url, 200, corpo);
+    await arq.descarregar();
+    const linhas = sqls[0].trim().split("\n");
+    // A linha da página vem ANTES da do índice, no mesmo lote: o leitor nunca vê o índice sem ela.
+    expect(linhas[0]).toBe(
+      `INSERT OR IGNORE INTO ecidadania_arquivo_pagina (sha256, formato, referencia, bytes_gravados, gravada_em) VALUES ('${sha}', 'zstd+ref', '${ref}', 14, '2026-10-30T12:00:00.000Z');`,
+    );
+    expect(linhas[1]).toMatch(/^INSERT INTO ecidadania_arquivo_indice .*, 0\);$/);
+    expect(arq.resumo()).toMatchObject({ novas: 0, repetidas: 1 });
+  });
+
+  it("zstd no balde sem metadado legível: o formato se prova pelos bytes (sem dicionário)", async () => {
+    const corpo = enc("<html>sem metadado</html>");
+    const sha = sha256Hex(corpo);
+    const b = baldeFalso({ [chaveDaPaginaZstd(sha)]: comprimirZstd(corpo) });
+    const { arq, sqls } = arquivoDeTeste(b.cliente);
+    await arq.guardar(url, 200, corpo);
+    await arq.descarregar();
+    expect(sqls[0]).toContain(`VALUES ('${sha}', 'zstd', NULL,`);
+    expect(arq.resumo()).toMatchObject({ formatosPelosBytes: 1, novas: 0 });
+    expect(b.chamadas.put).toBe(1); // só a parte do manifesto: nem página nem referência novas
+  });
+
+  it("zstd+ref no balde sem metadado: prova pelos bytes com a referência que o balde JÁ tem", async () => {
+    const b = baldeFalso();
+    const primeira = arquivoDeTeste(b.cliente).arq;
+    await primeira.guardar(url, 200, paginaDoPortal("vira a referência"));
+    const corpo = paginaDoPortal("gravada com dicionário");
+    await primeira.guardar(url2, 200, corpo);
+    const sha = sha256Hex(corpo);
+    const refSha = b.metadados.get(chaveDaPaginaZstd(sha))!["x-amz-meta-referencia"];
+    b.metadados.delete(chaveDaPaginaZstd(sha)); // o metadado some; os bytes ficam
+    const { arq, sqls } = arquivoDeTeste(b.cliente);
+    await arq.guardar(url2, 200, corpo);
+    await arq.descarregar();
+    expect(sqls[0]).toContain(`VALUES ('${sha}', 'zstd+ref', '${refSha}',`);
+    expect(arq.resumo()).toMatchObject({ formatosPelosBytes: 1, referenciasNovas: 0 });
+  });
+
+  it("zstd no balde sem metadado e que não volta aos bytes baixados: arquivo indisponível (não registra formato inventado)", async () => {
+    const corpo = enc("<html>outra coisa</html>");
+    const b = baldeFalso({ [chaveDaPaginaZstd(sha256Hex(corpo))]: comprimirZstd(enc("<html>bytes diferentes</html>")) });
+    await expect(arquivoDeTeste(b.cliente).arq.guardar(url, 200, corpo)).rejects.toThrow(/não volta aos bytes baixados/);
+    const lixo = baldeFalso({ [chaveDaPaginaZstd(sha256Hex(corpo))]: enc("não é zstd") });
+    await expect(arquivoDeTeste(lixo.cliente).arq.guardar(url, 200, corpo)).rejects.toThrow(/não volta aos bytes baixados/);
   });
 
   it("4xx/5xx sem referência ainda: guarda em zstd sem referência e NÃO vira referência", async () => {

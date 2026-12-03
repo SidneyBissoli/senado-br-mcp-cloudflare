@@ -36,7 +36,7 @@
  */
 
 import { constants, gunzipSync, gzipSync, zstdCompressSync, zstdDecompressSync } from "node:zlib";
-import { sha256Hex, type ClienteR2 } from "./r2.js";
+import { sha256Hex, type ClienteR2, type MetadadosDoObjeto } from "./r2.js";
 import { sqlValue } from "./sql.js";
 
 export const BALDE_PADRAO = "ecidadania-arquivos";
@@ -252,6 +252,8 @@ export interface ResumoArquivo {
   bytesGravados: number;
   /** Páginas de referência gravadas nesta rodada (uma por tipo × versão do portal, na 1ª vez). */
   referenciasNovas: number;
+  /** Páginas já guardadas cujo formato saiu dos bytes, por falta de metadado legível no objeto. */
+  formatosPelosBytes: number;
 }
 
 interface Referencia {
@@ -274,7 +276,7 @@ export class Arquivo {
   /** Referência por `tipo/versão` já carregada nesta rodada. */
   private referencias = new Map<string, Referencia>();
   private readonly resumoInterno: ResumoArquivo = {
-    leituras: 0, novas: 0, repetidas: 0, bytesOriginais: 0, bytesGravados: 0, referenciasNovas: 0,
+    leituras: 0, novas: 0, repetidas: 0, bytesOriginais: 0, bytesGravados: 0, referenciasNovas: 0, formatosPelosBytes: 0,
   };
 
   constructor(private readonly o: OpcoesArquivo) {}
@@ -293,7 +295,8 @@ export class Arquivo {
     let info = this.conhecidas.get(sha);
     try {
       if (!info) {
-        if (await this.o.cliente.existe(chaveDaPaginaZstd(sha))) info = { formato: null, referencia: null };
+        const zst = await this.o.cliente.metadados(chaveDaPaginaZstd(sha));
+        if (zst) info = await this.registrarExistente(sha, url, corpo, zst);
         else if (await this.o.cliente.existe(chaveDaPagina(sha))) info = { formato: "gzip", referencia: null };
         else {
           info = await this.gravarNova(url, statusHttp, corpo, sha);
@@ -315,6 +318,53 @@ export class Arquivo {
       formato: info.formato, referencia: info.referencia,
     });
     if (this.pendentes.length >= (this.o.loteIndice ?? LOTE_INDICE)) await this.descarregar();
+  }
+
+  /**
+   * Página que já estava no balde em zstd: o formato vem do metadado do próprio objeto, e a linha da
+   * página vai de novo ao D1 (`INSERT OR IGNORE`: se já estava registrada, nada muda). Sem isso, um run
+   * morto entre o PUT da página e a descarga do lote (02/12/2026: executor desligado) deixa o objeto
+   * sem linha, e o run seguinte grava só o índice: o reprocessador lê "sem linha" como gzip antigo e
+   * não acha a página (fase C de 03/12/2026).
+   */
+  private async registrarExistente(sha: string, url: string, corpo: Uint8Array, o: MetadadosDoObjeto): Promise<InfoPagina> {
+    const doMeta = o.meta["x-amz-meta-formato"];
+    const refDoMeta = o.meta["x-amz-meta-referencia"] ?? null;
+    let info: { formato: FormatoPagina; referencia: string | null };
+    if (doMeta === "zstd") info = { formato: "zstd", referencia: null };
+    else if (doMeta === "zstd+ref" && /^[0-9a-f]{64}$/.test(refDoMeta ?? "")) info = { formato: "zstd+ref", referencia: refDoMeta };
+    else {
+      // Metadado ausente ou ilegível: o formato se prova pelos bytes, nunca se presume.
+      info = await this.formatoPelosBytes(sha, url, corpo);
+      this.resumoInterno.formatosPelosBytes++;
+    }
+    this.pendentesPaginas.push({ sha256: sha, ...info, bytesGravados: o.bytes, gravadaEm: this.agora() });
+    return info;
+  }
+
+  /**
+   * Lê o objeto e tenta as duas formas de abri-lo: sem dicionário e com a referência que o balde já tem
+   * para o tipo × versão desta página (sem criar referência nova). Vale a que volta aos bytes EXATOS que
+   * o coletor acabou de baixar; nenhuma voltando, a página fica sem registro e o run para.
+   */
+  private async formatoPelosBytes(sha: string, url: string, corpo: Uint8Array): Promise<{ formato: FormatoPagina; referencia: string | null }> {
+    const z = await this.o.cliente.ler(chaveDaPaginaZstd(sha));
+    if (!z) throw new ArquivoIndisponivelError(`página ${sha} sumiu do balde entre o HEAD e o GET`);
+    const iguais = (b: Uint8Array) => Buffer.compare(Buffer.from(b), Buffer.from(corpo)) === 0;
+    try {
+      if (iguais(descomprimirZstd(z))) return { formato: "zstd", referencia: null };
+    } catch {
+      // Precisa de dicionário: tenta a referência abaixo.
+    }
+    const ref = await this.referenciaDoBalde(tipoDaPagina(url), versaoDoLayout(corpo));
+    if (ref) {
+      try {
+        if (iguais(descomprimirZstd(z, ref.bytes))) return { formato: "zstd+ref", referencia: ref.sha };
+      } catch {
+        // Cai no erro abaixo.
+      }
+    }
+    throw new ArquivoIndisponivelError(`página ${sha} em zstd sem metadado legível e que não volta aos bytes baixados`);
   }
 
   private async gravarNova(url: string, statusHttp: number, corpo: Uint8Array, sha: string): Promise<InfoPagina> {
@@ -360,6 +410,20 @@ export class Arquivo {
         return ref;
       }
     }
+    return this.carregarReferencia(k, sha, ponteiro);
+  }
+
+  /** Referência que o balde JÁ tem para o tipo × versão; null se não há ponteiro (não cria nenhuma). */
+  private async referenciaDoBalde(tipo: string, versao: string): Promise<Referencia | null> {
+    const k = `${tipo}/${versao}`;
+    const pronta = this.referencias.get(k);
+    if (pronta) return pronta;
+    const ponteiro = chaveDoPonteiro(tipo, versao);
+    const sha = await this.lerPonteiro(ponteiro);
+    return sha ? this.carregarReferencia(k, sha, ponteiro) : null;
+  }
+
+  private async carregarReferencia(k: string, sha: string, ponteiro: string): Promise<Referencia> {
     const gz = await this.o.cliente.ler(chaveDaReferencia(sha));
     if (!gz) throw new ArquivoIndisponivelError(`referência ${sha} apontada por ${ponteiro} não está no balde`);
     const bytes = gunzipSync(gz);

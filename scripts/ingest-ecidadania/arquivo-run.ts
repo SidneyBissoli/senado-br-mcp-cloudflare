@@ -73,7 +73,8 @@ export function ligarArquivo(o: { job: string; entidade: string; outDir: string 
       console.log(
         `[${o.job}][arquivo-bruto] ${r.leituras} leituras guardadas (${r.novas} páginas novas, ${r.repetidas} repetidas); ` +
           `${(r.bytesOriginais / 1048576).toFixed(1)} MB originais, ${(r.bytesGravados / 1048576).toFixed(2)} MB gravados ` +
-          `(zstd com referência; ${r.referenciasNovas} referência(s) nova(s))`,
+          `(zstd com referência; ${r.referenciasNovas} referência(s) nova(s)); ` +
+          `${r.formatosPelosBytes} página(s) já guardada(s) sem metadado legível, formato provado pelos bytes`,
       );
     },
   };
