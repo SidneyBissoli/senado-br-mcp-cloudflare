@@ -11,6 +11,7 @@
 
 import { execSync } from "node:child_process";
 import type { CorpusRow } from "../../src/dataset/harmonize.js";
+import { motivoDaFalhaDoWrangler } from "../ingest-ecidadania/d1.js";
 import type { Entidade } from "../../src/scraper/pipeline.js";
 
 const DB_NAME = "senado-ecidadania";
@@ -29,8 +30,12 @@ function queryD1<T = Record<string, unknown>>(sql: string, attempts = 2): T[] {
       return first?.results ?? [];
     } catch (e) {
       lastErr = e;
-      const stderr = (e as { stderr?: Uint8Array | string }).stderr;
-      if (stderr) (e as Error).message += `\nwrangler stderr: ${(typeof stderr === "string" ? stderr : new TextDecoder().decode(stderr)).slice(0, 1000)}`;
+      // Com --json o motivo vem no STDOUT (objeto de erro do wrangler); só o stderr deixava "Command failed" mudo.
+      const { stderr, stdout } = e as { stderr?: Uint8Array | string; stdout?: Uint8Array | string };
+      const texto = (x: Uint8Array | string | undefined) => (x === undefined ? "" : typeof x === "string" ? x : new TextDecoder().decode(x)).trim();
+      if (stderr !== undefined || stdout !== undefined) {
+        (e as Error).message += `\nmotivo: ${motivoDaFalhaDoWrangler(texto(stdout), texto(stderr)).slice(0, 1000)}`;
+      }
     }
   }
   throw lastErr;

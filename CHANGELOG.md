@@ -8,6 +8,13 @@ All notable changes to this project are documented here. Format based on
 
 ### Fixed
 
+- **O aviso de retentativa do D1 nos jobs diz o motivo, não `} | }`.** O `queryD1` dos jobs imprimia as duas
+  últimas linhas da mensagem de erro, e com `--json` o wrangler põe o erro no stdout como um objeto em várias
+  linhas: o que saía eram as chaves que o fecham (fase C de 02 e 03/12/2026). `motivoDaFalhaDoWrangler` lê as
+  notas do objeto ("no such column…", "D1 DB is overloaded…"), com a primeira linha de texto como reserva. O leitor
+  do D1 do dataset (`scripts/build-dataset/d1-read.ts`) descartava o stdout inteiro e falhava com um "Command
+  failed" sem motivo; agora o erro leva o mesmo motivo.
+
 - **Arquivo bruto do e-Cidadania: página no balde sem linha em `ecidadania_arquivo_pagina` já não derruba a fase C.**
   Em 02/12/2026 o executor da coleta de eventos foi desligado às 06:08:56, 55 s depois de gravar três páginas `.zst`
   no R2 e antes de descarregar o lote que leva as linhas delas ao D1. Em 03/12 a coleta achou os objetos, tratou

@@ -17,6 +17,32 @@ import { dirname, join } from "node:path";
 
 const DB_NAME = "senado-ecidadania";
 
+/**
+ * O motivo de uma falha do `wrangler d1 execute --json`, numa linha. Com `--json` o wrangler põe o erro
+ * no stdout como um objeto em várias linhas (`{"error": {"text", "notes": [{"text"}]}}`): o motivo está
+ * nas notas ("no such column…", "D1 DB is overloaded…"), e o `text` só diz qual chamada da API falhou.
+ * Até 03/12/2026 o aviso imprimia as duas últimas linhas da mensagem, que eram as chaves que fecham esse
+ * objeto ("} | }"). Sem objeto legível, vale a primeira linha com texto (o aviso de config do npm não conta).
+ */
+export function motivoDaFalhaDoWrangler(stdout: string, stderr: string): string {
+  const ini = stdout.indexOf("{");
+  if (ini >= 0) {
+    try {
+      const j = JSON.parse(stdout.slice(ini)) as { error?: { text?: unknown; notes?: Array<{ text?: unknown }> } };
+      const notas = (j.error?.notes ?? []).map((n) => n.text).filter((t): t is string => typeof t === "string" && t.trim() !== "");
+      if (notas.length) return notas.join(" | ");
+      if (typeof j.error?.text === "string" && j.error.text.trim()) return j.error.text;
+    } catch {
+      // stdout não é um objeto de erro: cai na linha de texto abaixo.
+    }
+  }
+  const linha = `${stderr}\n${stdout}`
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => /[\p{L}\p{N}]/u.test(l) && !/^npm warn /i.test(l));
+  return linha ?? "wrangler falhou sem mensagem";
+}
+
 /** Run a read-only query and return the `results` rows. SQL must be static (no untrusted input). */
 export function queryD1<T = Record<string, unknown>>(sql: string, attempts = 3): T[] {
   // --no-install so npx never tries to fetch wrangler; capture stderr AND stdout so a failure surfaces
@@ -41,7 +67,10 @@ export function queryD1<T = Record<string, unknown>>(sql: string, attempts = 3):
       const { stderr, stdout } = e as { stderr?: Uint8Array | string; stdout?: Uint8Array | string };
       if (texto(stderr)) (e as Error).message += `\nwrangler stderr: ${texto(stderr).slice(0, 1000)}`;
       if (texto(stdout)) (e as Error).message += `\nwrangler stdout: ${texto(stdout).slice(0, 1000)}`;
-      console.warn(`[d1] tentativa ${i + 1}/${attempts} falhou: ${(e as Error).message.split("\n").slice(-2).join(" | ").slice(0, 300)}`);
+      const motivo = stdout !== undefined || stderr !== undefined
+        ? motivoDaFalhaDoWrangler(texto(stdout), texto(stderr))
+        : (e as Error).message.split("\n")[0];
+      console.warn(`[d1] tentativa ${i + 1}/${attempts} falhou: ${motivo.slice(0, 300)}`);
     }
   }
   throw lastErr;
