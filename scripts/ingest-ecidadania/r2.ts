@@ -94,6 +94,18 @@ export interface ClienteR2 {
   gravar(chave: string, corpo: Uint8Array, headers: Record<string, string>): Promise<void>;
   /** Stored bytes of `chave`, or null when absent (used for the zstd reference pages, 15/11/2026). */
   ler(chave: string): Promise<Uint8Array | null>;
+  /**
+   * HEAD with what the bucket keeps about the object: stored size and the `x-amz-meta-*` headers
+   * (lowercase names), or null when absent. The archive reads the page format from here when it
+   * finds a page it did not register itself (03/12/2026).
+   */
+  metadados(chave: string): Promise<MetadadosDoObjeto | null>;
+}
+
+export interface MetadadosDoObjeto {
+  bytes: number;
+  /** Only the `x-amz-meta-*` headers, names in lowercase. */
+  meta: Record<string, string>;
 }
 
 export class R2Error extends Error {
@@ -128,7 +140,7 @@ export function criarClienteR2(o: OpcoesCliente): ClienteR2 {
     chave: string,
     corpo?: Uint8Array,
     extra: Record<string, string> = {},
-  ): Promise<{ status: number; corpo?: Uint8Array }> {
+  ): Promise<{ status: number; corpo?: Uint8Array; headers?: Headers }> {
     const path = `/${o.bucket}/${chave}`;
     const payloadSha256 = sha256Hex(corpo ?? new Uint8Array());
     let ultimo = "";
@@ -139,7 +151,7 @@ export function criarClienteR2(o: OpcoesCliente): ClienteR2 {
         if (r.status !== 429 && r.status < 500) {
           if (method === "GET" && r.status === 200) return { status: 200, corpo: new Uint8Array(await r.arrayBuffer()) };
           if (method !== "HEAD") await r.arrayBuffer().catch(() => undefined);
-          return { status: r.status };
+          return { status: r.status, headers: r.headers };
         }
         ultimo = `HTTP ${r.status}`;
       } catch (e) {
@@ -167,6 +179,16 @@ export function criarClienteR2(o: OpcoesCliente): ClienteR2 {
       if (r.status === 200 && r.corpo) return r.corpo;
       if (r.status === 404) return null;
       throw new R2Error(`R2 GET ${chave}: HTTP ${r.status}`, r.status);
+    },
+    async metadados(chave) {
+      const r = await chamar("HEAD", chave);
+      if (r.status === 404) return null;
+      if (r.status !== 200) throw new R2Error(`R2 HEAD ${chave}: HTTP ${r.status}`, r.status);
+      const meta: Record<string, string> = {};
+      r.headers?.forEach((v, k) => {
+        if (k.toLowerCase().startsWith("x-amz-meta-")) meta[k.toLowerCase()] = v;
+      });
+      return { bytes: Number(r.headers?.get("content-length") ?? 0), meta };
     },
   };
 }

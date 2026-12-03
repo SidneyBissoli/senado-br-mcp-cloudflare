@@ -26,6 +26,10 @@ export function clienteWrangler(bucket: string): ClienteR2 {
     async existe(chave) {
       return (await this.ler(chave)) !== null;
     },
+    async metadados() {
+      // O `wrangler r2 object get` não mostra o metadado do objeto; o reprocessador não precisa dele.
+      throw new Error("metadados do objeto não estão disponíveis pelo wrangler (use o cliente S3 do R2)");
+    },
     async ler(chave) {
       try {
         const { stdout } = await rodar(["get", `${bucket}/${chave}`, "--pipe"]);
