@@ -6,6 +6,17 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.39.0] - 2026-12-04
+
+MINOR porque a superfície publicada muda: uma descrição de tool.
+
+### Changed
+
+- **A descrição de `senado_ecidadania_listar_ideias` deixa de contar história.** O campo `proposicoes` era
+  apresentado como "desde a 3.21.0, ausente até o backfill ler a ideia"; agora só "ausente até o backfill ler a
+  ideia". Fica, de propósito, o "desde 14/06/2026" de `senado_ecidadania_obter_ideia`: é o início da série de
+  status guardada, um fato do dado, não da versão. Nenhum comportamento mudou.
+
 ### Fixed
 
 - **O aviso de retentativa do D1 nos jobs diz o motivo, não `} | }`.** O `queryD1` dos jobs imprimia as duas
