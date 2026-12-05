@@ -1696,7 +1696,7 @@ afirmada por teste (`surface.lock.json`).
   a rodar a suíte ANTES do wrangler (até aqui só checava tipos) e termina
   conferindo os dois perfis no ar contra a trava (`mcp-surface verificar
   --perfil`). Replay das versões publicadas em
-  `baselines/replay-2026-10-02.md`: o ar (3.11.0) serve a superfície da 3.11.0
+  `docs/replay-superficie-2026-10-02.md`: o ar (3.11.0) serve a superfície da 3.11.0
   publicada; nenhuma remoção fora de major; e as **1.1.0 e 1.1.2 do npm não
   sobem** (`Dynamic require of "events" is not supported`, bundle do esbuild).
   Proposta de um leitor (dev.to, 3g5m4 e 3g607); molde no bcb-br-mcp.

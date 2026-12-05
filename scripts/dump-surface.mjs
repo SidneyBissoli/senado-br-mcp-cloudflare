@@ -15,9 +15,9 @@
  *   node scripts/dump-surface.mjs --stdio            spawna dist/cli.js e fala JSON-RPC por stdio
  *   node scripts/dump-surface.mjs --url <endpoint>   POST JSON-RPC num endpoint hospedado/local
  *
- * Sempre escreve em stdout; redirecione para baselines/ para guardar artefato:
- *   node scripts/dump-surface.mjs --stdio > baselines/surface-stdio-<versao>.json
- *   node scripts/dump-surface.mjs --url https://senado.sidneybissoli.com/mcp > baselines/surface-http-prod-<versao>.json
+ * Sempre escreve em stdout. Usado pela fumaça do build na CI e por
+ * scripts/gen-lhm-manifest.mjs; o registro da superfície é a trava
+ * (surface.lock.json, `npm run surface:lock`), não um dump guardado.
  *
  * Normalização: chaves ordenadas recursivamente, tools/resources/prompts
  * ordenados por name/uri, versão do servidor DROPADA (mudaria a cada release e
