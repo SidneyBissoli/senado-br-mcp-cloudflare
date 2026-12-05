@@ -225,7 +225,7 @@ describe("provenanceFooter (contract v1.0 wording)", () => {
 });
 
 describe("resultWithProvenance (three channels, concise projection)", () => {
-  it("emits the 7 fixed keys + revision when nothing is merged or computed (v1.3: field_sources, notices and derived stay absent)", () => {
+  it("emits the 6 fixed keys + revision when nothing is merged or computed (2.0: no retrieval; field_sources, notices and derived stay absent)", () => {
     const prov = provenanceFor("SENADO_LEGIS", "https://x", "/votacao");
     const res = resultWithProvenance({ count: 2, votacoes: [] }, prov);
     expect(res.structuredContent).toMatchObject({ count: 2 });
@@ -234,7 +234,6 @@ describe("resultWithProvenance (three channels, concise projection)", () => {
       "source_url",
       "data_vintage",
       "retrieved_at",
-      "retrieval",
       "citation",
       "license",
       "revision",
@@ -243,8 +242,6 @@ describe("resultWithProvenance (three channels, concise projection)", () => {
       source: SOURCES.SENADO_LEGIS.source,
       source_url: "https://x/votacao",
       data_vintage: null,
-      // Fora de uma chamada de tool não há coletor: "não medido", nunca inventado.
-      retrieval: null,
       citation: SOURCES.SENADO_LEGIS.citation,
       license: SOURCES.SENADO_LEGIS.license,
     });
@@ -302,8 +299,8 @@ describe("provenanceContext configuration", () => {
     expect(provenanceContext.defaultMode).toBe("concise");
   });
 
-  it("emits contract v1.3 (time 2 of 1.3)", () => {
-    expect(provenanceContext.contractVersion).toBe("1.3");
+  it("emits contract 2.0 (time 2 of 2.0: retrieval leaves the response)", () => {
+    expect(provenanceContext.contractVersion).toBe("2.0");
   });
 });
 
@@ -641,7 +638,7 @@ describe("derived (contract v1.3): the estatisticas modes say the server compute
     expect(sc.derived).toBe(true);
     expect(sc.derivation_note).toBe(NOTA_DERIVACAO_ESTATISTICAS);
     expect(Object.keys(sc)).toEqual([
-      "source", "source_url", "data_vintage", "retrieved_at", "retrieval", "citation", "license",
+      "source", "source_url", "data_vintage", "retrieved_at", "citation", "license",
       "derived", "derivation_note", "revision",
     ]);
   });

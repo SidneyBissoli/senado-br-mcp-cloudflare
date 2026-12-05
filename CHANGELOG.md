@@ -6,6 +6,21 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-04
+
+MINOR: a resposta muda, mas a chave que sai (`retrieval`) já era declarada opcional no esquema publicado desde a
+4.0.0.
+
+### Changed
+
+- **Liga o contrato de proveniência 2.0: a medição de obtenção sai da resposta e fica só na telemetria.** Decisão
+  do dono (04/12/2026): a resposta ao usuário leva só proveniência — de onde o dado veio, quando, como conferir. O
+  servidor passa a emitir `contractVersion: "2.0"`, e o bloco `retrieval` (idas, tentativas, anomalias) deixa de
+  sair no `structuredContent`, no espelho em `_meta` e no rodapé de texto. A medição continua sendo feita e segue
+  gravada na telemetria (`blob11`/`double4`/`double5`), como desde a 4.0.0. A descrição do bloco no esquema de saída
+  deixa de citar `retrieval`; trava de superfície, `server.json` e ficha do LobeHub regravadas. README e LEIA-ME
+  deixam de listar `retrieval` entre os campos da resposta.
+
 ## [4.0.0] - 2026-12-04
 
 MAJOR porque o esquema publicado do bloco de proveniência deixou de garantir `retrieval` (preparação do contrato
