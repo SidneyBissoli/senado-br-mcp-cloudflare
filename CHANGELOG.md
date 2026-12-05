@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+### Security
+
+- **Override `glob` ^14.0.6 sob `exceljs`** (alerta Dependabot #56, GHSA-c6wh-w8c3-cv3g, médio, só
+  desenvolvimento). O `exceljs` 4.4.0 prende `glob@^7` (via `archiver-utils` e `rimraf`), e o Dependabot falhava ao
+  tentar subir sozinho. Só a planilha mensal de uso usa o `exceljs`; gerada e relida com o `glob` 14.0.7 (novembro
+  de 2026, 6 abas). Mesmo molde do override `minimatch` (PR #164).
+
 ## [4.1.0] - 2026-12-04
 
 MINOR: a resposta muda, mas a chave que sai (`retrieval`) já era declarada opcional no esquema publicado desde a
