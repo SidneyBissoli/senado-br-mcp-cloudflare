@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "3.39.0",
-    "sha256": "2b1aaa22746f27438c8a107225fed51ed3ad5098f0355d2a3c2c488ad16e615d",
+    "versao": "3.40.0",
+    "sha256": "cfe500f105af6eb8581bac20fb919335260cdb1e2a4c7ab8e46f172d94d28018",
     "conteudo": {
       "full": {
         "initialize": {
@@ -355,7 +355,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -544,7 +543,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -784,7 +782,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -973,7 +970,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -1216,7 +1212,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -1405,7 +1400,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -1672,7 +1666,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -1861,7 +1854,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -2117,7 +2109,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -2306,7 +2297,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -2574,7 +2564,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -2763,7 +2752,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -3073,7 +3061,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -3262,7 +3249,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -3576,7 +3562,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -3765,7 +3750,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -4043,7 +4027,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -4232,7 +4215,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -4504,7 +4486,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -4693,7 +4674,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -4966,7 +4946,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -5155,7 +5134,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -5397,7 +5375,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -5586,7 +5563,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -5847,7 +5823,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -6036,7 +6011,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -6315,7 +6289,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -6504,7 +6477,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -6760,7 +6732,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -6949,7 +6920,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -7236,7 +7206,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -7425,7 +7394,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -7701,7 +7669,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -7890,7 +7857,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -8147,7 +8113,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -8336,7 +8301,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -8613,7 +8577,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -8802,7 +8765,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -9077,7 +9039,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -9266,7 +9227,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -9508,7 +9468,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -9697,7 +9656,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -9939,7 +9897,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -10128,7 +10085,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -10370,7 +10326,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -10559,7 +10514,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -10820,7 +10774,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -11009,7 +10962,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -11265,7 +11217,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -11454,7 +11405,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -11707,7 +11657,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -11896,7 +11845,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -12143,7 +12091,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -12332,7 +12279,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -12649,7 +12595,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -12838,7 +12783,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -13124,7 +13068,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -13313,7 +13256,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -13568,7 +13510,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -13757,7 +13698,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -14022,7 +13962,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -14211,7 +14150,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -14443,7 +14381,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -14632,7 +14569,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -14879,7 +14815,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -15068,7 +15003,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -15324,7 +15258,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -15513,7 +15446,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -15755,7 +15687,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -15944,7 +15875,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -16227,7 +16157,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -16416,7 +16345,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -16658,7 +16586,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -16847,7 +16774,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -17097,7 +17023,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -17286,7 +17211,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -17528,7 +17452,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -17717,7 +17640,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -17982,7 +17904,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -18171,7 +18092,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -18413,7 +18333,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -18602,7 +18521,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -18844,7 +18762,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -19033,7 +18950,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -19281,7 +19197,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -19470,7 +19385,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -19751,7 +19665,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -19940,7 +19853,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -20188,7 +20100,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -20377,7 +20288,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -20645,7 +20555,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -20834,7 +20743,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -21135,7 +21043,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -21324,7 +21231,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -21644,7 +21550,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -21833,7 +21738,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -22081,7 +21985,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -22270,7 +22173,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -22535,7 +22437,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -22724,7 +22625,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -22976,7 +22876,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -23165,7 +23064,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -23414,7 +23312,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -23603,7 +23500,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -23854,7 +23750,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -24043,7 +23938,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -24332,7 +24226,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -24521,7 +24414,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -24822,7 +24714,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -25011,7 +24902,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -25266,7 +25156,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -25455,7 +25344,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -25709,7 +25597,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -25898,7 +25785,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -26130,7 +26016,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -26319,7 +26204,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -26593,7 +26477,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -26782,7 +26665,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -27094,7 +26976,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -27283,7 +27164,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -27546,7 +27426,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -27735,7 +27614,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -28007,7 +27885,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -28196,7 +28073,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -28444,7 +28320,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -28633,7 +28508,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -28892,7 +28766,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -29081,7 +28954,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -29347,7 +29219,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -29536,7 +29407,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -29805,7 +29675,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -29994,7 +29863,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -30293,7 +30161,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -30482,7 +30349,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -30740,7 +30606,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -30929,7 +30794,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -31176,7 +31040,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -31365,7 +31228,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -31781,7 +31643,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -31970,7 +31831,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -32288,7 +32148,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -32477,7 +32336,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -32799,7 +32657,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -32988,7 +32845,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -33274,7 +33130,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -33463,7 +33318,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -33744,7 +33598,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -33933,7 +33786,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -34228,7 +34080,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -34417,7 +34268,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -34682,7 +34532,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -34871,7 +34720,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -35154,7 +35002,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -35343,7 +35190,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -35593,7 +35439,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -35782,7 +35627,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -36032,7 +35876,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -36221,7 +36064,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -36482,7 +36324,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -36671,7 +36512,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -36926,7 +36766,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -37115,7 +36954,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -37370,7 +37208,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -37559,7 +37396,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -37823,7 +37659,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -38012,7 +37847,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -38303,7 +38137,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -38492,7 +38325,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -38750,7 +38582,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -38939,7 +38770,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -39212,7 +39042,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -39401,7 +39230,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -39651,7 +39479,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -39840,7 +39667,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -40096,7 +39922,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -40285,7 +40110,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -40558,7 +40382,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -40747,7 +40570,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -41004,7 +40826,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -41193,7 +41014,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -41452,7 +41272,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -41641,7 +41460,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -41950,7 +41768,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -42139,7 +41956,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -42421,7 +42237,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -42610,7 +42425,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -42887,7 +42701,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -43076,7 +42889,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -43342,7 +43154,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -43531,7 +43342,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],
@@ -43786,7 +43596,6 @@
                         "source_url",
                         "data_vintage",
                         "retrieved_at",
-                        "retrieval",
                         "citation",
                         "license"
                       ],
@@ -43975,7 +43784,6 @@
                           "source_url",
                           "data_vintage",
                           "retrieved_at",
-                          "retrieval",
                           "citation",
                           "license"
                         ],

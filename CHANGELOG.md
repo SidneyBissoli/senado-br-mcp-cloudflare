@@ -6,6 +6,27 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [3.40.0] - 2026-12-04
+
+MINOR porque a superfície publicada muda: o esquema do bloco de proveniência deixa de exigir `retrieval`.
+
+### Changed
+
+- **Subiu para as bibliotecas do contrato de proveniência 2.0 — tempo 1, fio inalterado.**
+  `@sbissoli/mcp-provenance` ^0.5.0, `@sbissoli/mcp-upstream` ^0.5.3 e `@sbissoli/mcp-telemetry` ^0.2.0. O servidor
+  continua emitindo o contrato 1.3 e o `retrieval` continua na resposta; o que muda no `tools/list` é só o esquema
+  publicado do bloco, que passa a declarar `retrieval` sem exigi-lo (é como a 0.5.0 descreve os blocos 1.x e 2.0
+  juntos). Trava de superfície e ficha do LobeHub regravadas.
+
+### Added
+
+- **A telemetria passou a gravar a medição de obtenção em `blob11`/`double4`/`double5`.** A dificuldade de chegar
+  à origem (anomalias superadas, idas, tentativas) é de quem mantém o servidor, não de quem lê a resposta; no
+  contrato 2.0 ela sai do fio e mora na linha da chamada de tool do Analytics Engine, nas posições fixas do
+  portfólio (`colunasDeObtencao` do `@sbissoli/mcp-telemetry`). `instrumentTool` lê `currentRetrieval()` ainda
+  dentro do coletor da chamada (o `finally` que grava já roda fora dele), inclusive quando a tool lança. Chamada sem
+  ida à origem e linhas de protocolo gravam `""`, 0, 0. `double2`/`double3` (cache) ficam como estavam.
+
 ## [3.39.0] - 2026-12-04
 
 MINOR porque a superfície publicada muda: uma descrição de tool.
