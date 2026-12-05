@@ -6,9 +6,11 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
-## [3.40.0] - 2026-12-04
+## [4.0.0] - 2026-12-04
 
-MINOR porque a superfície publicada muda: o esquema do bloco de proveniência deixa de exigir `retrieval`.
+MAJOR porque o esquema publicado do bloco de proveniência deixou de garantir `retrieval` (preparação do contrato
+2.0): um cliente que dependia do campo como obrigatório pelo esquema perde essa garantia. O fio não muda — o
+`retrieval` continua em toda resposta.
 
 ### Changed
 
