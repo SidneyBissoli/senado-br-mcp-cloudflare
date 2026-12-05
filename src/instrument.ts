@@ -38,7 +38,8 @@ import { resolveDesfecho, type Desfecho } from "./envelope.js";
 import { classeAnexada, classifyError, classifyThrown, errorText, paramNames, type ErrorClass } from "./call-shape.js";
 import { incr, incrTool } from "./metrics.js";
 import { callCache, cacheClass, type CallCacheStats } from "./observability/call-context.js";
-import { withUpstreamCall } from "./throttle/upstream.js";
+import { colunasDeObtencao, type ColunasDeObtencao } from "@sbissoli/mcp-telemetry";
+import { currentRetrieval, withUpstreamCall } from "./throttle/upstream.js";
 
 /** Header the owner's MCP clients send (value = the SELF_MARKER secret). */
 export const SELF_HEADER = "x-mcp-self";
@@ -97,13 +98,23 @@ export function instrumentTool(
     let classe: ErrorClass | "" = "";
     // Per-call store the cache layer increments per upstream fetch (see call-context.ts).
     const stats: CallCacheStats = { fetches: 0, hits: 0 };
+    // Medição de obtenção desta chamada (idas, tentativas, anomalias) → blob11,
+    // double4, double5. Lida DENTRO do escopo do coletor (o `finally` abaixo já
+    // roda fora dele, onde `currentRetrieval()` devolve null); sem ida, "" e 0.
+    let obtencao: ColunasDeObtencao = colunasDeObtencao(null);
     try {
       // Dois contextos por chamada, aninhados: o coletor de REDE do fetch comum
       // (idas, tentativas, anomalias → `retrieval` da proveniência; ver
       // src/throttle/upstream.ts) e o acumulador de CACHE (acertos → blob3).
       // Este é o único lugar em que uma chamada de tool começa — stdio e Worker
       // passam pelo mesmo funil (`host.tool` em src/server.ts).
-      const result = await withUpstreamCall(() => callCache.run(stats, () => Promise.resolve(cb(...args))));
+      const result = await withUpstreamCall(async () => {
+        try {
+          return await callCache.run(stats, () => Promise.resolve(cb(...args)));
+        } finally {
+          obtencao = colunasDeObtencao(currentRetrieval());
+        }
+      });
       isError =
         typeof result === "object" && result !== null && (result as { isError?: unknown }).isError === true;
       // A classe que o handler anexou pelo TIPO do erro vence a frase; a frase
@@ -124,7 +135,7 @@ export function instrumentTool(
       // responde ANTES do callback, então a chamada não é contada nem como
       // chamada nem como erro. Medido em 10/09/2026 pelo /metrics: três
       // chamadas com argumento de forma errada não moveram o contador.
-      recordToolCall(name, isError, stats, analytics, tag, classe, paramNames(args));
+      recordToolCall(name, isError, stats, analytics, tag, classe, paramNames(args), "", obtencao);
       // Recibo desta requisicao: e contra ele que recordProtocolMethods
       // reconcilia. Fica no `finally` junto da gravacao, para os dois nunca
       // discordarem. A recusa de esquema NAO passa por aqui -- e exatamente
@@ -143,6 +154,7 @@ function recordToolCall(
   errorClass: ErrorClass | "" = "",
   params = "",
   cliente = "",
+  obtencao: ColunasDeObtencao = colunasDeObtencao(null),
 ): void {
   incrTool(name, isError);
   if (!analytics) return;
@@ -159,6 +171,8 @@ function recordToolCall(
       // blob9 = session id issued at initialize (random, echoed by the client),
       // blob10 = client software name from initialize (clientInfo.name, normalised;
       // only on the initialize line) — same positions in every portfolio MCP.
+      // blob11 = retrieval anomalies overcome in the call ("http_5xx:2,timeout:1",
+      // `colunasDeObtencao` of @sbissoli/mcp-telemetry; "" when none or no trip).
       blobs: [
         name,
         isError ? "error" : "ok",
@@ -170,10 +184,14 @@ function recordToolCall(
         params,
         tag?.sessao ?? "",
         cliente,
+        obtencao.anomalias,
       ],
       // double1 = error flag (error rate via avg); double2 = upstream fetches in the call;
-      // double3 = how many were cache hits (fetch-level cache-hit ratio via sum/sum).
-      doubles: [isError ? 1 : 0, stats.fetches, stats.hits],
+      // double3 = how many were cache hits (fetch-level cache-hit ratio via sum/sum);
+      // double4 = distinct trips to the origin, double5 = attempts added up (retries
+      // included) — the mcp-upstream count of THIS call, 0/0 without a trip. Same
+      // positions in every portfolio MCP (contract 2.0: retrieval is telemetry).
+      doubles: [isError ? 1 : 0, stats.fetches, stats.hits, obtencao.idas, obtencao.tentativas],
     });
   } catch {
     // Swallow: a telemetry failure must never break or slow a tool response.
@@ -196,7 +214,8 @@ function recordToolCall(
  *
  * Mesmo esquema de blobs, com o método no lugar do nome da tool — igual ao
  * sih. O painel separa os dois pelo nome (`metodo_de_protocolo`). Classe de
- * cache, classe de erro e parâmetros ficam vazios; fetches e hits, zero.
+ * cache, classe de erro e parâmetros ficam vazios; fetches e hits, zero; e as
+ * colunas de obtenção (blob11, double4, double5) saem "", 0, 0 — nenhuma ida.
  *
  * O que entra:
  *  - todo método que não é `tools/call` → uma linha;
@@ -306,8 +325,9 @@ export function recordProtocolMethods(
           "",
           tag?.sessao ?? "",
           name === "initialize" ? cliente : "",
+          "",
         ],
-        doubles: [isError ? 1 : 0, 0, 0],
+        doubles: [isError ? 1 : 0, 0, 0, 0, 0],
       });
     } catch {
       // Falha de telemetria nunca quebra nem atrasa a resposta.
