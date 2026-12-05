@@ -27,6 +27,10 @@
  *    `derivation_note` nos modos `estatisticas` (`derivadoDeEstatisticas`). `notices`
  *    não sai: nenhuma fonte do senado publica aviso junto com o dado. Sem cálculo, as
  *    chaves opcionais ficam AUSENTES, não vazias.
+ *  - v2.0 (release 4.1.0, decisão do dono de 04/12/2026): `retrieval` SAI da resposta
+ *    (`structuredContent`, `_meta` e rodapé). A resposta ao usuário leva só
+ *    proveniência; a medição de obtenção continua sendo passada à lib (que a ignora no
+ *    fio) e vai à telemetria (blob11/double4/double5, `src/instrument.ts`).
  *  - O rodapé de texto segue a redação fixada do contrato: linha de fonte
  *    ("Fonte: … · url · dados de … · extraído em …"), linha de licença e o aviso ao
  *    leitor de que a referência completa pode ser solicitada na própria conversa.
@@ -68,7 +72,7 @@ export const provenanceContext = createProvenanceContext({
   locale: "pt-BR",
   timezone: { offset: "-03:00", label: "horário de Brasília" },
   defaultMode: "concise",
-  contractVersion: "1.3",
+  contractVersion: "2.0",
 });
 
 /** Envelope canônico do contrato (pós-validação). */
@@ -138,7 +142,7 @@ interface ExtraInput {
   api_version?: string;
   field_sources?: FieldSource[];
   /**
-   * Diagnóstico da ida à origem (contrato v1.1). Omitido, sai a MEDIÇÃO da
+   * Medição da ida à origem (entrada da lib; no contrato 2.0 não sai na resposta). Omitido, vai a MEDIÇÃO da
    * chamada corrente (`currentRetrieval()`: o coletor que `instrumentTool` abre
    * por chamada de tool — ver src/throttle/upstream.ts); `null` explícito diz
    * "não medido" (dado local, D1, cache puro).

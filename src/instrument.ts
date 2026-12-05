@@ -104,7 +104,7 @@ export function instrumentTool(
     let obtencao: ColunasDeObtencao = colunasDeObtencao(null);
     try {
       // Dois contextos por chamada, aninhados: o coletor de REDE do fetch comum
-      // (idas, tentativas, anomalias → `retrieval` da proveniência; ver
+      // (idas, tentativas, anomalias → telemetria blob11/double4/double5; ver
       // src/throttle/upstream.ts) e o acumulador de CACHE (acertos → blob3).
       // Este é o único lugar em que uma chamada de tool começa — stdio e Worker
       // passam pelo mesmo funil (`host.tool` em src/server.ts).

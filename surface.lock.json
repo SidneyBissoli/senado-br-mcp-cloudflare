@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "4.0.0",
-    "sha256": "cfe500f105af6eb8581bac20fb919335260cdb1e2a4c7ab8e46f172d94d28018",
+    "versao": "4.1.0",
+    "sha256": "0ec5c8c650fd83cb1f4a6546701f24d8815b2267f5c2e6d67b0e9389b9ed9617",
     "conteudo": {
       "full": {
         "initialize": {
@@ -552,7 +552,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -979,7 +979,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -1409,7 +1409,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -1863,7 +1863,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -2306,7 +2306,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -2761,7 +2761,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -3258,7 +3258,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -3759,7 +3759,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -4224,7 +4224,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -4683,7 +4683,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -5143,7 +5143,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -5572,7 +5572,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -6020,7 +6020,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -6486,7 +6486,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -6929,7 +6929,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -7403,7 +7403,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -7866,7 +7866,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -8310,7 +8310,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -8774,7 +8774,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -9236,7 +9236,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -9665,7 +9665,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -10094,7 +10094,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -10523,7 +10523,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -10971,7 +10971,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -11414,7 +11414,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -11854,7 +11854,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -12288,7 +12288,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -12792,7 +12792,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -13265,7 +13265,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -13707,7 +13707,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -14159,7 +14159,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -14578,7 +14578,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -15012,7 +15012,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -15455,7 +15455,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -15884,7 +15884,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -16354,7 +16354,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -16783,7 +16783,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -17220,7 +17220,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -17649,7 +17649,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -18101,7 +18101,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -18530,7 +18530,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -18959,7 +18959,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -19394,7 +19394,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -19862,7 +19862,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -20297,7 +20297,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -20752,7 +20752,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -21240,7 +21240,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -21747,7 +21747,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -22182,7 +22182,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -22634,7 +22634,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -23073,7 +23073,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -23509,7 +23509,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -23947,7 +23947,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -24423,7 +24423,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -24911,7 +24911,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -25353,7 +25353,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -25794,7 +25794,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -26213,7 +26213,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -26674,7 +26674,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -27173,7 +27173,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -27623,7 +27623,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -28082,7 +28082,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -28517,7 +28517,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -28963,7 +28963,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -29416,7 +29416,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -29872,7 +29872,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -30358,7 +30358,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -30803,7 +30803,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -31237,7 +31237,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -31840,7 +31840,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -32345,7 +32345,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -32854,7 +32854,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -33327,7 +33327,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -33795,7 +33795,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -34277,7 +34277,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -34729,7 +34729,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -35199,7 +35199,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -35636,7 +35636,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -36073,7 +36073,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -36521,7 +36521,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -36963,7 +36963,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -37405,7 +37405,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -37856,7 +37856,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -38334,7 +38334,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -38779,7 +38779,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -39239,7 +39239,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -39676,7 +39676,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -40119,7 +40119,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -40579,7 +40579,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -41023,7 +41023,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -41469,7 +41469,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -41965,7 +41965,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -42434,7 +42434,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -42898,7 +42898,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -43351,7 +43351,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
@@ -43793,7 +43793,7 @@
                       "type": "array"
                     }
                   ],
-                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license, revision e retrieval; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. retrieval é o diagnóstico da ida à origem nesta chamada — requisições, tentativas com retentativas, anomalias superadas (timeout, network, rate_limited, http_5xx, http_4xx, malformed_body) e unstable (true quando algo precisou ser repetido) —, ou null quando não foi medido. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
+                  "description": "Bloco de proveniência do portfólio (projeção concise): source, source_url, data_vintage, retrieved_at (horário de Brasília), citation, license e revision; field_sources só quando a resposta funde recortes, derived e derivation_note só nos modos de estatísticas. Lista de blocos quando a chamada consulta várias fontes (índice do search)."
                 }
               },
               "required": [
