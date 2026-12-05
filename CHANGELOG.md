@@ -15,6 +15,18 @@ All notable changes to this project are documented here. Format based on
   (Node 22 do CI) não aplica o escopado a este caso e o `npm ci` recusa o lock; só o `exceljs` puxa `glob`, então o
   efeito é o mesmo.
 
+### Changed
+
+- **Sentinela dos overrides** (`tests/overrides-sentinela.test.ts`, em `npm test`). Todo override é um remendo
+  sobre um terceiro que ainda pede a faixa vulnerável, e continua correto quando o terceiro conserta: só fica
+  inócuo, e ninguém o tira. O teste lê no lockfile a faixa que cada pacote declara para a dependência (no override
+  aninhado, toda a subárvore do pai; peer opcional e a raiz fora da conta) e reprova quando todas já cabem na faixa
+  do override, dizendo qual remover. Roda no PR do Dependabot que traz o pai consertado.
+- **Quatro overrides removidos, que o sentinela achou redundantes na estreia:** `undici` (wrangler, miniflare e
+  workers-utils pinam 7.30.2), `postcss` (vite pede ^8.5.33), `sharp` (miniflare pina 0.35.5) e `picomatch` (todos
+  pedem ^4.0.4 ou mais; o fdir só como peer opcional). Versões instaladas iguais ou dentro da faixa antiga; o lock
+  só realoca o sharp sob `miniflare/node_modules` (377 entradas, 22 com libc, antes e depois).
+
 ## [4.1.0] - 2026-12-04
 
 MINOR: a resposta muda, mas a chave que sai (`retrieval`) já era declarada opcional no esquema publicado desde a

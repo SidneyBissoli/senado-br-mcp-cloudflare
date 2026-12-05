@@ -105,12 +105,8 @@
   },
   "overrides": {
     "path-to-regexp": "^8.4.2",
-    "undici": "^7.28.0",
     "ws": "^8.23.0",
-    "picomatch": "^4.0.4",
-    "postcss": "^8.5.10",
     "uuid": "^11.1.1",
-    "sharp": "^0.35.4",
     "glob": "^14.0.6",
     "exceljs": {
       "minimatch": "^11.0.1"
