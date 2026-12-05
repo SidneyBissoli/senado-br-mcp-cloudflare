@@ -91,17 +91,10 @@ Tests (`tests/`, mirroring `src/`) are pure unit tests with no network or mockin
 
 **Output contract (`tests/output-contract.test.ts`)**: the MCP spec requires `structuredContent` to obey the tool's `outputSchema`, and a client that validates (the Inspector validates) rejects the ENTIRE response when it doesn't — a hole that produced nine invisible violations in the sibling `bcb-br-mcp`. Here the exposure is structurally different and that is exactly what the test anchors: all 69 tools advertise ONE schema, the **common envelope** (since 3.13.0, owner's decision of 04/10/2026): OPEN at the top level — each tool's data shape is still not a contract, per the earlier decision to keep passthrough (`docs/_local/_checklist-melhorias-arquiteturais.pt-BR.md`) — but REQUIRING `provenance` (the concise block, IMPORTED as `ConciseBlockSchema` from `@sbissoli/mcp-provenance`, object or non-empty list) and `attribution` (string list). The SDK v2 validates server output, so **a success result without provenance becomes `isError`**: every tool success must go through `resultWithProvenance` / `provenanceExtras`, and the test fails if any module in `src/tools/` calls `toolResult()`. The test pins: one schema across 69 tools and both profiles, exactly those two required keys, top level open, and the provenance block equal to the package's own zod conversion (never transcribe it — a hand copy of a sealed block broke four siblings when the contract gained `retrieval`). Calls go through the SDK's own `Client` via `@sbissoli/mcp-surface/cliente` (`tools/list` before `tools/call`, JSON on the wire, negative controls), so the result is rejected against the LISTED schema exactly as a user's session would. **If tools ever get their own output schemas, this file has to become the per-tool test with mocked sources that the rest of the portfolio uses** (model: `bcb-br-mcp/src/output-contract.test.ts`), and every nullable field then needs `.nullable()` in its schema.
 
-## Baselines de superfície
+## Superfície
 
-`baselines/` guarda dumps normalizados de `tools/list` + resources + prompts
-(`node scripts/dump-surface.mjs --stdio | --url <endpoint>`), prática
-transplantada do bcb-br-mcp. Na captura inicial (01/09/2026, v3.6.0) stdio e
-produção saíram byte-idênticos — os dois canais rodam o mesmo `createServer`,
-então a única deriva possível é de deploy. O dump cobre o perfil `full`; a
-variante `/mcp/openai-app-v2` não é coberta. Depois de mudança que possa mexer
-na superfície: `npm run build && node scripts/dump-surface.mjs --stdio` e diff
-contra o baseline vigente; toda diferença precisa ser deliberada e listada no
-CHANGELOG. Ver `baselines/README.md`.
+A superfície se registra só na trava (`surface.lock.json`, `npm run surface:lock`),
+conferida contra o ar no deploy.
 
 **Impressão digital no MCP Registry (desde 3.15.3).** O `surface.lock.json`
 (`@sbissoli/mcp-surface`, `tests/surface-lock.test.ts`) trava os dois perfis e

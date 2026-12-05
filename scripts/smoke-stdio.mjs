@@ -1,28 +1,20 @@
 // Smoke test for the npm/stdio channel: spawn `node dist/cli.js`, run the MCP
 // handshake over stdio, and assert (1) tools/list returns the full catalog —
-// the expected count is DERIVED from the newest `baselines/surface-stdio-<v>.json`
-// (`toolCount`), never pinned here (the literal 66 this file carried had gone
-// stale unnoticed) — (2) `search` → `fetch` (the Deep Research contract) round-trip
+// the expected count is DERIVED from the surface lock (`surface.lock.json`,
+// `declarada.conteudo.full.tools`, kept current by `npm run surface:lock`),
+// never pinned here — (2) `search` → `fetch` (the Deep Research contract) round-trip
 // against the live upstream, with an unknown id answering isError, and (3) stdout
 // carries ONLY JSON-RPC — any non-JSON line means log contamination of the
 // protocol stream. Run after `npm run build`.
 import { spawn } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
-/** `toolCount` of the newest stdio baseline (highest version in the file name). */
+/** Number of tools the lock declares for the `full` profile (the one stdio serves). */
 function expectedToolCount() {
-  const versao = (f) => f.match(/^surface-stdio-(\d+)\.(\d+)\.(\d+)\.json$/)?.slice(1).map(Number);
-  const baselines = readdirSync("baselines")
-    .filter((f) => versao(f))
-    .sort((a, b) => {
-      const [va, vb] = [versao(a), versao(b)];
-      return va[0] - vb[0] || va[1] - vb[1] || va[2] - vb[2];
-    });
-  if (baselines.length === 0) throw new Error("no baselines/surface-stdio-<v>.json to derive the tool count from");
-  const ultimo = baselines[baselines.length - 1];
-  const { toolCount } = JSON.parse(readFileSync(`baselines/${ultimo}`, "utf8"));
-  if (!Number.isInteger(toolCount)) throw new Error(`${ultimo} has no integer toolCount`);
-  return { toolCount, baseline: ultimo };
+  const lock = JSON.parse(readFileSync("surface.lock.json", "utf8"));
+  const tools = lock.declarada?.conteudo?.full?.tools;
+  if (!Array.isArray(tools)) throw new Error("surface.lock.json has no declarada.conteudo.full.tools array");
+  return tools.length;
 }
 
 const child = spawn(process.execPath, ["dist/cli.js"], {
@@ -99,9 +91,9 @@ try {
   send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
   const list = await waitFor(2);
   const tools = list.result?.tools ?? [];
-  const { toolCount, baseline } = expectedToolCount();
-  console.log(`tools/list OK — ${tools.length} tools (baseline ${baseline}: ${toolCount})`);
-  if (tools.length !== toolCount) fail(`expected ${toolCount} tools (from ${baseline}), got ${tools.length}`);
+  const toolCount = expectedToolCount();
+  console.log(`tools/list OK — ${tools.length} tools (surface.lock.json: ${toolCount})`);
+  if (tools.length !== toolCount) fail(`expected ${toolCount} tools (from surface.lock.json), got ${tools.length}`);
 
   // Deep Research round-trip: search → fetch on the first hit, then an unknown id.
   send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "search", arguments: { query: "CCJ" } } });
