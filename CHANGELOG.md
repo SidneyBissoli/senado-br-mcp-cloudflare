@@ -8,10 +8,12 @@ All notable changes to this project are documented here. Format based on
 
 ### Security
 
-- **Override `glob` ^14.0.6 sob `exceljs`** (alerta Dependabot #56, GHSA-c6wh-w8c3-cv3g, médio, só
+- **Override `glob` ^14.0.6** (alerta Dependabot #56, GHSA-c6wh-w8c3-cv3g, médio, só
   desenvolvimento). O `exceljs` 4.4.0 prende `glob@^7` (via `archiver-utils` e `rimraf`), e o Dependabot falhava ao
   tentar subir sozinho. Só a planilha mensal de uso usa o `exceljs`; gerada e relida com o `glob` 14.0.7 (novembro
-  de 2026, 6 abas). Mesmo molde do override `minimatch` (PR #164).
+  de 2026, 6 abas). Override no nível de cima, não escopado sob `exceljs` como o do `minimatch` (PR #164): o npm 10
+  (Node 22 do CI) não aplica o escopado a este caso e o `npm ci` recusa o lock; só o `exceljs` puxa `glob`, então o
+  efeito é o mesmo.
 
 ## [4.1.0] - 2026-12-04
 
