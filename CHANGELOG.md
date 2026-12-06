@@ -17,6 +17,7 @@ All notable changes to this project are documented here. Format based on
 
 ### Changed
 
+- **Sentinela dos `overrides` do npm**, pela peça comum (`@sbissoli/mcp-tool-tests` 0.6.0, `suiteDosOverrides`): o teste `overrides-sentinela.test.ts` reprova, dizendo qual remover, quando o terceiro consertou e um override ficou redundante, ou ninguém mais puxa a dependência. Substitui o teste próprio deste repositório (PR #243), de onde a peça comum foi extraída: os 5 overrides seguem necessários, o mesmo veredito.
 - **Sentinela dos overrides** (`tests/overrides-sentinela.test.ts`, em `npm test`). Todo override é um remendo
   sobre um terceiro que ainda pede a faixa vulnerável, e continua correto quando o terceiro conserta: só fica
   inócuo, e ninguém o tira. O teste lê no lockfile a faixa que cada pacote declara para a dependência (no override
