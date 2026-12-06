@@ -6,6 +6,27 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.1.2] - 2026-12-06
+
+### Fixed
+
+- **Busca de matérias por palavra-chave ou autor só achava o que tramita HOJE.** Relato do dono: um projeto de lei
+  sobre "obsolescência programada" não era encontrado. Causa medida na fonte: `termo` e `autor` não estão entre os
+  parâmetros "obrigatórios" do `/processo`, e sem nenhum deles a API devolve só as matérias em tramitação, calada —
+  `termo=obsolescência` dava 2, todas em tramitação; o PL 805/2024 (aprovado em comissão e enviado à Câmara) e o
+  PL 2833/2019 ficavam de fora. A mesma regra recusava com erro `termo`/`autor` com período de apresentação acima de
+  um ano e `tramitando: false` com `termo`/`autor`. Agora `senado_buscar_materias` e `senado_search_processos`,
+  quando só têm palavra-chave ou autor, leem também as encerradas dos tipos PL, PLS, PLC, PEC, PLP, PDL, PDS, PRS,
+  MPV e PLV (uma ida por tipo: medido, cinco tipos grandes numa ida só não respondem em 40 s), filtram o período
+  longo localmente e dizem na resposta quais tipos foram cobertos. "Obsolescência programada" passa a achar os dois
+  PLs. `tramitando: false` sem outro filtro é recusado com a explicação (a fonte exige um). A dica de busca vazia diz
+  que a fonte exige TODAS as palavras do termo.
+
+### Tests
+
+- Casos novos com gravação: `buscar_materias-obsolescencia-programada` e `search_processos-autor-encerrados`;
+  planos de leitura novos em `tests/utils/processo-fatiado.test.ts`; pergunta 4b `a-buscar_materias-encerradas`.
+
 ## [4.1.1] - 2026-12-06
 
 ### Fixed

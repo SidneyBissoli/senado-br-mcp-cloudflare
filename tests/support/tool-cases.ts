@@ -172,6 +172,19 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "buscar_materias-obsolescencia-programada",
+    tool: "senado_buscar_materias",
+    args: { palavraChave: "obsolescência programada" },
+    fontes: ["legis"],
+    protege: "palavra-chave sozinha traz também as matérias encerradas no Senado (bug de 06/12/2026: dava zero; a fonte, sem parâmetro obrigatório, só olha as em tramitação)",
+    check: (s) => {
+      algum(s.materias, (m: Json) => m.codigo === 162652 && m.sigla === "PL" && m.numero === 805, "materias (PL 805/2024)");
+      algum(s.materias, (m: Json) => m.codigo === 136731, "materias (PL 2833/2019)");
+      contem(s.aviso, "encerradas", "aviso de cobertura");
+      assert.equal(s.dica, undefined);
+    },
+  },
+  {
     id: "obter_materia-158930",
     tool: "senado_obter_materia",
     args: { codigoMateria: 158930 },
@@ -207,6 +220,18 @@ export const TOOL_CASES: ToolCase[] = [
       assert.doesNotMatch(String(s.aviso ?? ""), /INCOMPLETOS/);
       const datas = s.processos.map((p: Json) => String(p.dataApresentacao));
       assert.deepEqual(datas, [...datas].sort(), "ordem crescente de apresentação");
+    },
+  },
+  {
+    id: "search_processos-autor-encerrados",
+    tool: "senado_search_processos",
+    args: { autor: "Jean-Paul Prates", tramitando: "N", limite: 100 },
+    fontes: ["legis"],
+    protege: "autor com `tramitando: N` lista os encerrados (a fonte recusa com 400 numa ida só) — entre eles o PL 2833/2019",
+    check: (s) => {
+      assert.ok(s.total > 0);
+      todos(s.processos, (p: Json) => p.tramitando === false, "processos");
+      algum(s.processos, (p: Json) => p.id === 7751888, "processos (PL 2833/2019)");
     },
   },
   {

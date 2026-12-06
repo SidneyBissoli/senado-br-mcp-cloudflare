@@ -1,0 +1,128 @@
+{
+  "caso": "buscar_materias-obsolescencia-programada",
+  "tool": "senado_buscar_materias",
+  "args": {
+    "palavraChave": "obsolescência programada"
+  },
+  "gravadoEm": "2026-12-06T19:00:10.383Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PL&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "autoria": "Senador Jean Paul Prates (PT/RN)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 136731,
+          "dataApresentacao": "2019-05-14",
+          "dataDeliberacao": "2022-12-21",
+          "dataSituacaoAtual": "2022-12-22",
+          "ementa": "Adiciona inciso ao art. 39 da Lei nº 8.078, de 11 de setembro de 1990, para vedar a obsolescência programada.",
+          "enteIdentificador": "SF",
+          "id": 7751888,
+          "identificacao": "PL 2833/2019",
+          "objetivo": "Iniciadora",
+          "siglaTipoDeliberacao": "ARQUIVADO_FIM_LEGISLATURA",
+          "situacaoAtual": "ARQUIVADA AO FINAL DA LEGISLATURA",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/cd7345e8-1736-402b-b266-f64d8066883e"
+        },
+        {
+          "autoria": "Senador Ciro Nogueira (PP/PI)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 162652,
+          "dataApresentacao": "2024-03-15",
+          "dataDeliberacao": "2026-11-13",
+          "dataSituacaoAtual": "2026-11-19",
+          "dataUltimaAtualizacao": "2026-11-19T15:58:24.529",
+          "ementa": "Altera a Lei nº 8.078, de 11 de setembro de 1990 (Código de Defesa do Consumidor), para coibir a chamada 'obsolescência programada' e regular o direito ao reparo.",
+          "enteIdentificador": "SF",
+          "id": 8635628,
+          "identificacao": "PL 805/2024",
+          "objetivo": "Iniciadora",
+          "siglaTipoDeliberacao": "APROVADA_EM_COMISSAO_TERMINATIVA",
+          "situacaoAtual": "REMETIDA À CÂMARA DOS DEPUTADOS",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Não",
+          "ultimaInformacaoAtualizada": "EVENTO_LEGISLATIVO",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/84da1673-8c33-48ee-9235-b33eda33ae57"
+        }
+      ]
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLC&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?termo=obsolesc%C3%AAncia+programada&tramitando=S",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PEC&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLS&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDL&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLP&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLV&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=MPV&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PRS&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDS&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    }
+  ]
+}
