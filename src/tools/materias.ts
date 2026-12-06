@@ -10,7 +10,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { avisoDeCobertura, avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -331,7 +331,8 @@ async function resolveProcesso(
 export function dicaBuscaVazia(palavraChave: string): string {
   return (
     `Nenhuma matéria indexada com a palavra-chave "${palavraChave}". A busca casa contra as palavras-chave ` +
-    "que o Senado atribui a cada processo, no vocabulário dele: tente o termo técnico ou mais geral " +
+    "que o Senado atribui a cada processo, no vocabulário dele, e exige TODAS as palavras do termo: " +
+    "tente menos palavras, o termo técnico ou mais geral " +
     "(medicamento, não remédio; veículo, não carro), o singular, um sinônimo, " +
     "ou combine com `ano`/`sigla` em vez da palavra-chave."
   );
@@ -469,7 +470,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
           reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined,
           retrieved_at: fetchedAt,
         });
-        const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCorte(todos, limite, (m) => m.dataApresentacao, "resultados", pagina)]
+        const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, (m) => m.dataApresentacao, "resultados", pagina)]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           count: materias.length,

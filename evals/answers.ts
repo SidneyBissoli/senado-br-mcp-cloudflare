@@ -42,6 +42,8 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
   // `ano` é o ano do NÚMERO, não o da apresentação (achado de 06/12/2026). Pelo período: 5.559 (medido em 06/12,
   // passado fixo); por `ano: 2023`: 5.455 em 06/12, crescendo com o que chega da Câmara — a resposta errada.
   { id: "a-buscar_materias-ano-inteiro", tool: "senado_buscar_materias", alsoOk: ["senado_search_processos"], question: "Quantas matérias foram apresentadas ao Senado ao longo de 2023?", mustMatch: [/5[.,]?559/], mustNotMatch: [/5[.,]?455/] },
+  // Lacuna de 06/12/2026: palavra-chave sozinha só achava o que tramita hoje; o PL 805/2024 (já na Câmara) sumia.
+  { id: "a-buscar_materias-encerradas", tool: "senado_buscar_materias", alsoOk: ["senado_search_processos", "senado_obter_materia"], question: "Há projeto de lei no Senado para proibir a obsolescência programada? Qual o número e o autor?", mustMatch: [/805/, /ciro nogueira/i] },
   { id: "a-buscar_materias",tool: "senado_buscar_materias", alsoOk: ["senado_search_processos"], question: "Qual o código da matéria da PEC 45/2019 no Senado?", mustMatch: [/158930/] },
   { id: "a-obter_materia", tool: "senado_obter_materia", question: "Qual o apelido da matéria de código 158930 e quem é o autor?", mustMatch: [/reforma tributária/i, /Câmara/] },
   { id: "a-search_processos", tool: "senado_search_processos", alsoOk: ["senado_obter_processo", "senado_buscar_materias", "senado_obter_materia"], question: "Que emenda constitucional resultou da PEC 45/2019?", mustMatch: [/132/] },

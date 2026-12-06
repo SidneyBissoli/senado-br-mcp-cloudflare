@@ -9,7 +9,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { avisoDeCobertura, avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -290,7 +290,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined,
           retrieved_at: fetchedAt,
         });
-        const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCorte(todos, limite, (p) => p.dataApresentacao, "processos", pagina)]
+        const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, (p) => p.dataApresentacao, "processos", pagina)]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           count: processos.length,
