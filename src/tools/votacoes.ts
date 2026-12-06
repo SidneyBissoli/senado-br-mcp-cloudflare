@@ -263,7 +263,7 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
       codigoMateria: z.number().int().optional().describe("Código da matéria"),
       sigla: z.string().optional().describe("Sigla do tipo de matéria"),
       numero: z.number().int().optional().describe("Número da matéria"),
-      ano: z.number().int().optional().describe("Ano da matéria"),
+      ano: z.number().int().optional().describe("Ano do NÚMERO da matéria (o 2019 de 'PEC 45/2019'), com `sigla` e `numero`; não é o ano das votações: para votações de um ano use `dataInicio`/`dataFim`"),
       codigoParlamentar: z.number().int().optional().describe("Código do parlamentar"),
       siglaVotoParlamentar: z.string().optional().describe("Tipo de voto do parlamentar"),
       limite: z.number().int().min(1).max(100).optional().default(50).describe("Máximo de votações por página (padrão 50, máx. 100) — um ano passa de 100"),

@@ -251,7 +251,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
     {
       sigla: z.string().optional().describe("Sigla do tipo de processo (ex: PL, PEC)"),
       numero: z.number().int().optional().describe("Número do processo"),
-      ano: z.number().int().optional().describe("Ano do processo"),
+      ano: z.number().int().optional().describe("Ano do NÚMERO do processo (o 2023 de 'PL 3993/2023'), não o da apresentação no Senado: matéria vinda da Câmara chega anos depois com o ano em que nasceu lá. Para contar ou listar o que foi APRESENTADO no Senado num período, use `dataInicioApresentacao`/`dataFimApresentacao`"),
       autor: z.string().optional().describe("Nome do autor"),
       codigoParlamentarAutor: z.number().int().optional().describe("Código do parlamentar autor"),
       tramitando: z.enum(["S", "N"]).optional().describe("Em tramitação (S/N)"),

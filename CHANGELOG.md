@@ -6,6 +6,27 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-06
+
+### Fixed
+
+- **`ano` de `senado_buscar_materias` e `senado_search_processos` dizia "Ano da matéria" e filtra o ano do NÚMERO,
+  não o da apresentação no Senado.** Achado ao escrever as perguntas das lacunas (e) e (d) da varredura de
+  30/11: "quantas matérias foram apresentadas ao Senado em 2023?" por `ano: 2023` dava 5.455, as numeradas em 2023,
+  inclusive as que a Câmara mandou depois (uma chegou em 04/12/2026), e o número cresce; pelo período de
+  apresentação, 5.559, passado fixo. A descrição sugeria `ano` para "matérias recentes", e no modo por partido o
+  mesmo `ano` é o de apresentação, então a resposta errada saía com confiança. A descrição do parâmetro nas duas
+  tools agora diz o que ele filtra e manda o período de apresentação para contar o que foi apresentado; o exemplo
+  de "matérias recentes" passou a usar o período. O `ano` de `senado_search_votacoes` ganhou o mesmo esclarecimento
+  (é o da matéria, não o das votações). Nenhum comportamento muda: só o texto que o modelo lê.
+
+### Tests
+
+- **Duas perguntas novas na avaliação de respostas (4b), as que faltavam às lacunas da varredura de 30/11:**
+  `a-buscar_materias-ano-inteiro` (lacuna (e), o ano inteiro lido mês a mês desde a 3.37.0, e o `ano` acima: exige
+  5.559 e reprova 5.455) e `a-ecidadania_listar_consultas-total` (lacuna (d), amostra apresentada como conjunto,
+  #200: exige o total do acervo, na casa dos milhares, e reprova "5 consultas").
+
 ### Security
 
 - **Override `glob` ^14.0.6** (alerta Dependabot #56, GHSA-c6wh-w8c3-cv3g, médio, só
