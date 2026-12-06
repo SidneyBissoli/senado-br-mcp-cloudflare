@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "4.1.0",
-    "sha256": "0ec5c8c650fd83cb1f4a6546701f24d8815b2267f5c2e6d67b0e9389b9ed9617",
+    "versao": "4.1.1",
+    "sha256": "9dd8b26d448a0ccce21bbb2a5dd4e42f66480e6277d4130a97123f06b40ec11e",
     "conteudo": {
       "full": {
         "initialize": {
@@ -2780,7 +2780,7 @@
               "readOnlyHint": true,
               "title": "Buscar matérias legislativas"
             },
-            "description": "Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave`, `ano` ou `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Ex.: `{ palavraChave: 'inteligência artificial', ano: 2025, limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
+            "description": "Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -2793,7 +2793,7 @@
                   "type": "string"
                 },
                 "ano": {
-                  "description": "Ano da matéria",
+                  "description": "Ano do NÚMERO da matéria (o 2023 de 'PL 3993/2023'), não o da apresentação no Senado: matéria vinda da Câmara chega anos depois com o ano em que nasceu lá. Para contar ou listar o que foi APRESENTADO no Senado num período, use `dataInicioApresentacao`/`dataFimApresentacao`",
                   "maximum": 2100,
                   "minimum": 1900,
                   "type": "integer"
@@ -23972,7 +23972,7 @@
               "additionalProperties": false,
               "properties": {
                 "ano": {
-                  "description": "Ano do processo",
+                  "description": "Ano do NÚMERO do processo (o 2023 de 'PL 3993/2023'), não o da apresentação no Senado: matéria vinda da Câmara chega anos depois com o ano em que nasceu lá. Para contar ou listar o que foi APRESENTADO no Senado num período, use `dataInicioApresentacao`/`dataFimApresentacao`",
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
@@ -24448,7 +24448,7 @@
               "additionalProperties": false,
               "properties": {
                 "ano": {
-                  "description": "Ano da matéria",
+                  "description": "Ano do NÚMERO da matéria (o 2019 de 'PEC 45/2019'), com `sigla` e `numero`; não é o ano das votações: para votações de um ano use `dataInicio`/`dataFim`",
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
@@ -31867,7 +31867,7 @@
               "readOnlyHint": true,
               "title": "Buscar matérias legislativas"
             },
-            "description": "Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave`, `ano` ou `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Ex.: `{ palavraChave: 'inteligência artificial', ano: 2025, limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
+            "description": "Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -31880,7 +31880,7 @@
                   "type": "string"
                 },
                 "ano": {
-                  "description": "Ano da matéria",
+                  "description": "Ano do NÚMERO da matéria (o 2023 de 'PL 3993/2023'), não o da apresentação no Senado: matéria vinda da Câmara chega anos depois com o ano em que nasceu lá. Para contar ou listar o que foi APRESENTADO no Senado num período, use `dataInicioApresentacao`/`dataFimApresentacao`",
                   "maximum": 2100,
                   "minimum": 1900,
                   "type": "integer"
@@ -41502,7 +41502,7 @@
               "additionalProperties": false,
               "properties": {
                 "ano": {
-                  "description": "Ano da matéria",
+                  "description": "Ano do NÚMERO da matéria (o 2019 de 'PEC 45/2019'), com `sigla` e `numero`; não é o ano das votações: para votações de um ano use `dataInicio`/`dataFim`",
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"

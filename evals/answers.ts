@@ -38,6 +38,10 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
 
   // ── Matérias e processos ─────────────────────────────────────────────────
   { id: "a-buscar_materias-por-partido", tool: "senado_buscar_materias", question: "Em quantos projetos de lei apresentados ao Senado em 2025 havia ao menos um autor do PL, e qual partido vem em segundo?", mustMatch: [/\b156\b/, /republicanos/i] },
+  // Lacunas (e) e (a) da varredura de 30/11: o ano inteiro numa ida ficava rente aos tetos (3.37.0, mês a mês), e
+  // `ano` é o ano do NÚMERO, não o da apresentação (achado de 06/12/2026). Pelo período: 5.559 (medido em 06/12,
+  // passado fixo); por `ano: 2023`: 5.455 em 06/12, crescendo com o que chega da Câmara — a resposta errada.
+  { id: "a-buscar_materias-ano-inteiro", tool: "senado_buscar_materias", alsoOk: ["senado_search_processos"], question: "Quantas matérias foram apresentadas ao Senado ao longo de 2023?", mustMatch: [/5[.,]?559/], mustNotMatch: [/5[.,]?455/] },
   { id: "a-buscar_materias",tool: "senado_buscar_materias", alsoOk: ["senado_search_processos"], question: "Qual o código da matéria da PEC 45/2019 no Senado?", mustMatch: [/158930/] },
   { id: "a-obter_materia", tool: "senado_obter_materia", question: "Qual o apelido da matéria de código 158930 e quem é o autor?", mustMatch: [/reforma tributária/i, /Câmara/] },
   { id: "a-search_processos", tool: "senado_search_processos", alsoOk: ["senado_obter_processo", "senado_buscar_materias", "senado_obter_materia"], question: "Que emenda constitucional resultou da PEC 45/2019?", mustMatch: [/132/] },
@@ -117,6 +121,9 @@ export const ANSWER_QUESTIONS: AnswerQuestion[] = [
 
   // ── e-Cidadania (produção: lê o D1) ──────────────────────────────────────
   { id: "a-ecidadania_listar_consultas", tool: "senado_ecidadania_listar_consultas", alsoOk: ["senado_ecidadania_consultas_analise"], question: "Liste algumas consultas públicas do e-Cidadania que já foram encerradas.", mustMatch: [/encerrad/i, /PL|PLP|PEC/] },
+  // Lacuna (d), amostra apresentada como conjunto (#200): sem acervo, a lista eram os ~5 destaques ao vivo. O total
+  // vem do acervo (7.776 em 06/12/2026, só cresce); proíbe tomar a amostra por total.
+  { id: "a-ecidadania_listar_consultas-total", tool: "senado_ecidadania_listar_consultas", alsoOk: ["senado_ecidadania_consultas_analise"], question: "Quantas consultas públicas o e-Cidadania do Senado já teve, no total?", mustMatch: [/\b[7-9][.,]?\d{3}\b/], mustNotMatch: [/\b5 consultas\b|\bcinco consultas\b/i] },
   { id: "a-ecidadania_obter_consulta", tool: "senado_ecidadania_obter_consulta", question: "Qual foi o resultado da consulta pública 176328 do e-Cidadania?", mustMatch: [/PLP 299\/2026/, /\bnão\b|contr/i] },
   { id: "a-ecidadania_consultas_analise", tool: "senado_ecidadania_consultas_analise", question: "Quais consultas públicas do e-Cidadania mostram consenso de 85% ou mais numa direção?", mustMatch: [/%/] },
   { id: "a-ecidadania_listar_ideias", tool: "senado_ecidadania_listar_ideias", alsoOk: ["senado_ecidadania_obter_ideia"], question: "Qual a ideia legislativa do e-Cidadania convertida em proposição que teve mais apoios?", mustMatch: [/auxílio[- ]moradia/i] },
