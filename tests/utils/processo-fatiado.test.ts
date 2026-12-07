@@ -120,8 +120,8 @@ describe("fatiasDoPlano (por tipo)", () => {
   it("avisoDeCobertura nomeia os tipos; nada fora do plano por tipo", () => {
     const aviso = avisoDeCobertura(planoDeLeitura({ termo: "x" }, HOJE));
     expect(aviso).toMatch(/encerradas dos tipos PL, .*PLN, MSG/);
-    expect(aviso).toMatch(/requerimentos: RQS ou REQ/);
-    expect(avisoDeCobertura(planoDeLeitura({ termo: "x", tramitando: "N" }, HOJE))).toMatch(/requerimentos: RQS ou REQ/);
+    expect(aviso).toMatch(/NÃO entram as encerradas dos requerimentos \(siglas RQS e REQ\)/);
+    expect(avisoDeCobertura(planoDeLeitura({ termo: "x", tramitando: "N" }, HOJE))).toMatch(/NÃO entram as encerradas dos requerimentos \(siglas RQS e REQ\)/);
     expect(avisoDeCobertura({ tipo: "unica" })).toBeUndefined();
   });
 });

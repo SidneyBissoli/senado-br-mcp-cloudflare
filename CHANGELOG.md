@@ -6,6 +6,15 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.1.4] - 2026-12-07
+
+### Fixed
+
+- **Aviso de cobertura da busca ampla lido ao contrário.** Na prova 4b da 4.1.3, o modelo escreveu que "outros tipos de
+  requerimento que não RQS e REQ" não entravam, quando são justamente RQS e REQ que ficam fora. O aviso agora diz
+  "NÃO entram as encerradas dos requerimentos (siglas RQS e REQ) nem as de outros tipos fora dessa lista; para
+  buscá-las, repita a busca informando `sigla`".
+
 ## [4.1.3] - 2026-12-07
 
 ### Fixed
