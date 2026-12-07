@@ -4,154 +4,8 @@
   "args": {
     "palavraChave": "zika"
   },
-  "gravadoEm": "2026-12-07T22:07:49.839Z",
+  "gravadoEm": "2026-12-07T23:15:24.071Z",
   "interacoes": [
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PL&termo=zika",
-      "status": 200,
-      "contentType": "application/json",
-      "json": [
-        {
-          "autoria": "Senador Weverton (PDT/MA)",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 136025,
-          "dataApresentacao": "2019-03-28",
-          "dataSituacaoAtual": "2025-05-05",
-          "ementa": "Altera a Lei nº 9.656, de 3 de junho de 1998, que “Dispõe sobre os planos e seguros privados de assistência à saúde”, para considerar obrigatória a cobertura de teste sorológico para Zika vírus, e dá outras providências.",
-          "enteIdentificador": "SF",
-          "id": 7735049,
-          "identificacao": "PL 1855/2019",
-          "objetivo": "Iniciadora",
-          "situacaoAtual": "PRONTA PARA A PAUTA NA COMISSÃO",
-          "tipoConteudo": "Norma Geral",
-          "tipoDocumento": "Projeto de Lei Ordinária",
-          "tramitando": "Sim",
-          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/5f253976-165d-47bd-9b6d-5492bc2bd13a"
-        },
-        {
-          "autoria": "Senadora Augusta Brito (PT/CE)",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 158756,
-          "dataApresentacao": "2023-07-12",
-          "dataSituacaoAtual": "2025-11-27",
-          "dataUltimaAtualizacao": "2026-07-10T11:23:42.415",
-          "ementa": "Altera a Lei nº 13.985, de 7 de abril de 2020, que institui pensão especial destinada a crianças com Síndrome Congênita do Zika Vírus, nascidas entre 1º de janeiro de 2015 e 31 de dezembro de 2019, beneficiárias do Benefício de Prestação Continuada (BPC), para excluir a delimitação de tempo e estender o direito a todas as crianças atingidas pela doença.",
-          "enteIdentificador": "SF",
-          "id": 8494833,
-          "identificacao": "PL 3530/2023",
-          "objetivo": "Iniciadora",
-          "situacaoAtual": "AGUARDANDO DESIGNAÇÃO DO RELATOR",
-          "tipoConteudo": "Norma Geral",
-          "tipoDocumento": "Projeto de Lei Ordinária",
-          "tramitando": "Sim",
-          "ultimaInformacaoAtualizada": "EVENTO_LEGISLATIVO",
-          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/7d861cce-3b6c-4560-a781-0474059fa554"
-        },
-        {
-          "autoria": "Câmara dos Deputados",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 161644,
-          "dataApresentacao": "2023-12-14",
-          "dataDeliberacao": "2024-08-14",
-          "dataSituacaoAtual": "2025-01-09",
-          "ementa": "Dispõe sobre o direito a indenização por dano moral e a concessão de pensão especial à pessoa com deficiência permanente decorrente de síndrome congênita associada à infecção pelo vírus Zika ou de Síndrome de Guillain-Barré causada pelo vírus Zika; e altera a Consolidação das Leis do Trabalho, aprovada pelo Decreto-Lei nº 5.452, de 1º de maio de 1943, e as Leis nºs 8.742, de 7 de dezembro de 1993, e 8.213, de 24 de julho de 1991.",
-          "enteIdentificador": "SF",
-          "id": 8605759,
-          "identificacao": "PL 6064/2023",
-          "normaGerada": "Lei nº 15.156 de 01/07/2025",
-          "objetivo": "Revisora",
-          "siglaTipoDeliberacao": "APROVADA_NO_PLENARIO",
-          "situacaoAtual": "VETADA",
-          "tipoConteudo": "Norma Geral",
-          "tipoDocumento": "Projeto de Lei Ordinária",
-          "tramitando": "Não",
-          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/088b9ba9-3e65-4879-99a4-bb502e8732b3"
-        },
-        {
-          "autoria": "Câmara dos Deputados",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 171060,
-          "dataApresentacao": "2025-10-15",
-          "dataSituacaoAtual": "2025-11-17",
-          "dataUltimaAtualizacao": "2026-08-18T14:13:31.288",
-          "ementa": "Altera a Lei nº 13.301, de 27 de junho de 2016, e o Decreto-Lei nº 2.848, de 7 de dezembro de 1940 (Código Penal), para estabelecer medidas de controle dos mosquitos transmissores do vírus da dengue, do vírus chikungunya, do vírus da zika e do vírus da febre-amarela.",
-          "enteIdentificador": "SF",
-          "id": 8932573,
-          "identificacao": "PL 5253/2025",
-          "objetivo": "Revisora",
-          "situacaoAtual": "AGUARDANDO DESIGNAÇÃO DO RELATOR",
-          "tipoConteudo": "Norma Geral",
-          "tipoDocumento": "Projeto de Lei Ordinária",
-          "tramitando": "Sim",
-          "ultimaInformacaoAtualizada": "ALTERACAO_GERAL",
-          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/cccc3f69-dd2a-46d8-b27c-a60a54a0ee11"
-        }
-      ]
-    },
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?termo=zika&tramitando=S",
-      "status": 200,
-      "contentType": "application/json",
-      "json": [
-        {
-          "autoria": "Senador Weverton (PDT/MA)",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 136025,
-          "dataApresentacao": "2019-03-28",
-          "dataSituacaoAtual": "2025-05-05",
-          "ementa": "Altera a Lei nº 9.656, de 3 de junho de 1998, que “Dispõe sobre os planos e seguros privados de assistência à saúde”, para considerar obrigatória a cobertura de teste sorológico para Zika vírus, e dá outras providências.",
-          "enteIdentificador": "SF",
-          "id": 7735049,
-          "identificacao": "PL 1855/2019",
-          "objetivo": "Iniciadora",
-          "situacaoAtual": "PRONTA PARA A PAUTA NA COMISSÃO",
-          "tipoConteudo": "Norma Geral",
-          "tipoDocumento": "Projeto de Lei Ordinária",
-          "tramitando": "Sim",
-          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/5f253976-165d-47bd-9b6d-5492bc2bd13a"
-        },
-        {
-          "autoria": "Senadora Augusta Brito (PT/CE)",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 158756,
-          "dataApresentacao": "2023-07-12",
-          "dataSituacaoAtual": "2025-11-27",
-          "dataUltimaAtualizacao": "2026-07-10T11:23:42.415",
-          "ementa": "Altera a Lei nº 13.985, de 7 de abril de 2020, que institui pensão especial destinada a crianças com Síndrome Congênita do Zika Vírus, nascidas entre 1º de janeiro de 2015 e 31 de dezembro de 2019, beneficiárias do Benefício de Prestação Continuada (BPC), para excluir a delimitação de tempo e estender o direito a todas as crianças atingidas pela doença.",
-          "enteIdentificador": "SF",
-          "id": 8494833,
-          "identificacao": "PL 3530/2023",
-          "objetivo": "Iniciadora",
-          "situacaoAtual": "AGUARDANDO DESIGNAÇÃO DO RELATOR",
-          "tipoConteudo": "Norma Geral",
-          "tipoDocumento": "Projeto de Lei Ordinária",
-          "tramitando": "Sim",
-          "ultimaInformacaoAtualizada": "EVENTO_LEGISLATIVO",
-          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/7d861cce-3b6c-4560-a781-0474059fa554"
-        },
-        {
-          "autoria": "Câmara dos Deputados",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 171060,
-          "dataApresentacao": "2025-10-15",
-          "dataSituacaoAtual": "2025-11-17",
-          "dataUltimaAtualizacao": "2026-08-18T14:13:31.288",
-          "ementa": "Altera a Lei nº 13.301, de 27 de junho de 2016, e o Decreto-Lei nº 2.848, de 7 de dezembro de 1940 (Código Penal), para estabelecer medidas de controle dos mosquitos transmissores do vírus da dengue, do vírus chikungunya, do vírus da zika e do vírus da febre-amarela.",
-          "enteIdentificador": "SF",
-          "id": 8932573,
-          "identificacao": "PL 5253/2025",
-          "objetivo": "Revisora",
-          "situacaoAtual": "AGUARDANDO DESIGNAÇÃO DO RELATOR",
-          "tipoConteudo": "Norma Geral",
-          "tipoDocumento": "Projeto de Lei Ordinária",
-          "tramitando": "Sim",
-          "ultimaInformacaoAtualizada": "ALTERACAO_GERAL",
-          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/cccc3f69-dd2a-46d8-b27c-a60a54a0ee11"
-        }
-      ]
-    },
     {
       "metodo": "GET",
       "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLS&termo=zika",
@@ -259,24 +113,86 @@
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PEC&termo=zika",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PL&termo=zika",
       "status": 200,
       "contentType": "application/json",
-      "json": []
-    },
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDL&termo=zika",
-      "status": 200,
-      "contentType": "application/json",
-      "json": []
-    },
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDS&termo=zika",
-      "status": 200,
-      "contentType": "application/json",
-      "json": []
+      "json": [
+        {
+          "autoria": "Senador Weverton (PDT/MA)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 136025,
+          "dataApresentacao": "2019-03-28",
+          "dataSituacaoAtual": "2025-05-05",
+          "ementa": "Altera a Lei nº 9.656, de 3 de junho de 1998, que “Dispõe sobre os planos e seguros privados de assistência à saúde”, para considerar obrigatória a cobertura de teste sorológico para Zika vírus, e dá outras providências.",
+          "enteIdentificador": "SF",
+          "id": 7735049,
+          "identificacao": "PL 1855/2019",
+          "objetivo": "Iniciadora",
+          "situacaoAtual": "PRONTA PARA A PAUTA NA COMISSÃO",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Sim",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/5f253976-165d-47bd-9b6d-5492bc2bd13a"
+        },
+        {
+          "autoria": "Senadora Augusta Brito (PT/CE)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 158756,
+          "dataApresentacao": "2023-07-12",
+          "dataSituacaoAtual": "2025-11-27",
+          "dataUltimaAtualizacao": "2026-07-10T11:23:42.415",
+          "ementa": "Altera a Lei nº 13.985, de 7 de abril de 2020, que institui pensão especial destinada a crianças com Síndrome Congênita do Zika Vírus, nascidas entre 1º de janeiro de 2015 e 31 de dezembro de 2019, beneficiárias do Benefício de Prestação Continuada (BPC), para excluir a delimitação de tempo e estender o direito a todas as crianças atingidas pela doença.",
+          "enteIdentificador": "SF",
+          "id": 8494833,
+          "identificacao": "PL 3530/2023",
+          "objetivo": "Iniciadora",
+          "situacaoAtual": "AGUARDANDO DESIGNAÇÃO DO RELATOR",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Sim",
+          "ultimaInformacaoAtualizada": "EVENTO_LEGISLATIVO",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/7d861cce-3b6c-4560-a781-0474059fa554"
+        },
+        {
+          "autoria": "Câmara dos Deputados",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 161644,
+          "dataApresentacao": "2023-12-14",
+          "dataDeliberacao": "2024-08-14",
+          "dataSituacaoAtual": "2025-01-09",
+          "ementa": "Dispõe sobre o direito a indenização por dano moral e a concessão de pensão especial à pessoa com deficiência permanente decorrente de síndrome congênita associada à infecção pelo vírus Zika ou de Síndrome de Guillain-Barré causada pelo vírus Zika; e altera a Consolidação das Leis do Trabalho, aprovada pelo Decreto-Lei nº 5.452, de 1º de maio de 1943, e as Leis nºs 8.742, de 7 de dezembro de 1993, e 8.213, de 24 de julho de 1991.",
+          "enteIdentificador": "SF",
+          "id": 8605759,
+          "identificacao": "PL 6064/2023",
+          "normaGerada": "Lei nº 15.156 de 01/07/2025",
+          "objetivo": "Revisora",
+          "siglaTipoDeliberacao": "APROVADA_NO_PLENARIO",
+          "situacaoAtual": "VETADA",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/088b9ba9-3e65-4879-99a4-bb502e8732b3"
+        },
+        {
+          "autoria": "Câmara dos Deputados",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 171060,
+          "dataApresentacao": "2025-10-15",
+          "dataSituacaoAtual": "2025-11-17",
+          "dataUltimaAtualizacao": "2026-08-18T14:13:31.288",
+          "ementa": "Altera a Lei nº 13.301, de 27 de junho de 2016, e o Decreto-Lei nº 2.848, de 7 de dezembro de 1940 (Código Penal), para estabelecer medidas de controle dos mosquitos transmissores do vírus da dengue, do vírus chikungunya, do vírus da zika e do vírus da febre-amarela.",
+          "enteIdentificador": "SF",
+          "id": 8932573,
+          "identificacao": "PL 5253/2025",
+          "objetivo": "Revisora",
+          "situacaoAtual": "AGUARDANDO DESIGNAÇÃO DO RELATOR",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Sim",
+          "ultimaInformacaoAtualizada": "ALTERACAO_GERAL",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/cccc3f69-dd2a-46d8-b27c-a60a54a0ee11"
+        }
+      ]
     },
     {
       "metodo": "GET",
@@ -287,7 +203,77 @@
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PRS&termo=zika",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PEC&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?termo=zika&tramitando=S",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "autoria": "Senador Weverton (PDT/MA)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 136025,
+          "dataApresentacao": "2019-03-28",
+          "dataSituacaoAtual": "2025-05-05",
+          "ementa": "Altera a Lei nº 9.656, de 3 de junho de 1998, que “Dispõe sobre os planos e seguros privados de assistência à saúde”, para considerar obrigatória a cobertura de teste sorológico para Zika vírus, e dá outras providências.",
+          "enteIdentificador": "SF",
+          "id": 7735049,
+          "identificacao": "PL 1855/2019",
+          "objetivo": "Iniciadora",
+          "situacaoAtual": "PRONTA PARA A PAUTA NA COMISSÃO",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Sim",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/5f253976-165d-47bd-9b6d-5492bc2bd13a"
+        },
+        {
+          "autoria": "Senadora Augusta Brito (PT/CE)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 158756,
+          "dataApresentacao": "2023-07-12",
+          "dataSituacaoAtual": "2025-11-27",
+          "dataUltimaAtualizacao": "2026-07-10T11:23:42.415",
+          "ementa": "Altera a Lei nº 13.985, de 7 de abril de 2020, que institui pensão especial destinada a crianças com Síndrome Congênita do Zika Vírus, nascidas entre 1º de janeiro de 2015 e 31 de dezembro de 2019, beneficiárias do Benefício de Prestação Continuada (BPC), para excluir a delimitação de tempo e estender o direito a todas as crianças atingidas pela doença.",
+          "enteIdentificador": "SF",
+          "id": 8494833,
+          "identificacao": "PL 3530/2023",
+          "objetivo": "Iniciadora",
+          "situacaoAtual": "AGUARDANDO DESIGNAÇÃO DO RELATOR",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Sim",
+          "ultimaInformacaoAtualizada": "EVENTO_LEGISLATIVO",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/7d861cce-3b6c-4560-a781-0474059fa554"
+        },
+        {
+          "autoria": "Câmara dos Deputados",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 171060,
+          "dataApresentacao": "2025-10-15",
+          "dataSituacaoAtual": "2025-11-17",
+          "dataUltimaAtualizacao": "2026-08-18T14:13:31.288",
+          "ementa": "Altera a Lei nº 13.301, de 27 de junho de 2016, e o Decreto-Lei nº 2.848, de 7 de dezembro de 1940 (Código Penal), para estabelecer medidas de controle dos mosquitos transmissores do vírus da dengue, do vírus chikungunya, do vírus da zika e do vírus da febre-amarela.",
+          "enteIdentificador": "SF",
+          "id": 8932573,
+          "identificacao": "PL 5253/2025",
+          "objetivo": "Revisora",
+          "situacaoAtual": "AGUARDANDO DESIGNAÇÃO DO RELATOR",
+          "tipoConteudo": "Norma Geral",
+          "tipoDocumento": "Projeto de Lei Ordinária",
+          "tramitando": "Sim",
+          "ultimaInformacaoAtualizada": "ALTERACAO_GERAL",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/cccc3f69-dd2a-46d8-b27c-a60a54a0ee11"
+        }
+      ]
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDL&termo=zika",
       "status": 200,
       "contentType": "application/json",
       "json": []
@@ -368,14 +354,35 @@
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=MSG%2CMSF%2CRAS%2CRDH%2CINS&termo=zika",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDS&termo=zika",
       "status": 200,
       "contentType": "application/json",
       "json": []
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=VET%2CAVS%2COFS%2CSUG%2CSCD&termo=zika",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PRS&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLN&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=OFS%2CSUG%2CSCD%2CPDN%2CVETDF&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=MSG%2CMSF%2CINS%2CVET%2CAVS&termo=zika",
       "status": 200,
       "contentType": "application/json",
       "json": [
@@ -421,57 +428,10 @@
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLN&termo=zika",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=ECD%2CMCN&termo=zika",
       "status": 200,
       "contentType": "application/json",
       "json": []
-    },
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RRE%2CRDR%2CVETDF%2CECD%2CMCN&termo=zika",
-      "status": 200,
-      "contentType": "application/json",
-      "json": [
-        {
-          "autoria": "Senador Tasso Jereissati (PSDB/CE)",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 124814,
-          "dataApresentacao": "2016-02-17",
-          "dataSituacaoAtual": "2016-02-18",
-          "ementa": "Requeiro nos termos do art. 90, incisos II, III e V, c/c art. 93, inciso II do Regimento Interno do Senado Federal, a realização de uma audiência pública nesta Comissão para abordar o impacto da epidemia do vírus Zika a partir do Brasil na saúde global, nas relações internacionais do Brasil, no Turismo e no evento das Olimpíadas.\nConvidados:\nDra. Adriana Melo - médica que identificou a associação da microcefalia com o Zika vírus;\nSr. Aldo Rebelo – Ministro da Defesa;\nSr. Carlos Arthur Nuzman - Presidente do Comitê Olímpico Brasileiro;\nSr. Henrique Eduardo Lyra Alves - Ministro do Turismo;\nDr. Joaquín Molina - Representante da OPAS/OMS no Brasil;\nDr. Marcelo Castro - Ministro da Saúde.\n",
-          "enteIdentificador": "CRE",
-          "id": 2024258,
-          "identificacao": "RRE 5/2016",
-          "situacaoAtual": "TRAMITAÇÃO ENCERRADA",
-          "tipoConteudo": "Conteúdo Legislativo de natureza específica não categorizado",
-          "tipoDocumento": "Requerimento",
-          "tramitando": "Não"
-        }
-      ]
-    },
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RCE%2CRMA%2CRQE%2CRCT%2CPDN&termo=zika",
-      "status": 200,
-      "contentType": "application/json",
-      "json": [
-        {
-          "autoria": "Senador Ronaldo Caiado (DEM/GO)",
-          "casaIdentificadora": "SF",
-          "codigoMateria": 124655,
-          "dataApresentacao": "2016-02-01",
-          "dataSituacaoAtual": "2016-02-16",
-          "ementa": "Requer, nos termos do arts. 50, caput, e 58, § 2º, III, da Constituição Federal e do art. 397, § 1º, do Regimento Interno do Senado Federal, a convocação do Senhor Ministro de Estado da Saúde, Marcelo Castro, para que compareça à Comissão, a fim de prestar informações sobre a situação alarmante do crescimento de casos de microcefalias relacionados ao zika vírus.",
-          "enteIdentificador": "CMA",
-          "id": 2000399,
-          "identificacao": "RMA 1/2016",
-          "situacaoAtual": "TRAMITAÇÃO ENCERRADA",
-          "tipoConteudo": "Conteúdo Legislativo de natureza específica não categorizado",
-          "tipoDocumento": "Requerimento",
-          "tramitando": "Não",
-          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/185862f6-076d-415d-a481-306bcc11cc82"
-        }
-      ]
     }
   ]
 }

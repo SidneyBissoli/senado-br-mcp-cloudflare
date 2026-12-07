@@ -9,6 +9,7 @@ import {
   SIGLAS_DAS_ENCERRADAS,
   SIGLAS_POR_IDA,
   SIGLAS_DOS_REQUERIMENTOS,
+  ehFamiliaRequerimentos,
 } from "../../src/utils/processo-fatiado.js";
 
 const HOJE = "2026-12-01";
@@ -38,6 +39,28 @@ describe("planoDeLeitura (busca do /processo)", () => {
     expect(new Set(siglas).size).toBe(siglas.length);
     for (const s of ["PL", "PEC", "MPV", "PLN", "MSG", "MSF", "VET", "AVS", "OFS", "SUG"]) expect(siglas).toContain(s);
     for (const s of SIGLAS_DOS_REQUERIMENTOS) expect(siglas).not.toContain(s);
+  });
+
+  // Decisão do dono de 07/12/2026: quem pede "requerimentos" recebe todos, atuais e históricos.
+  it("`sigla: requerimentos`: as 31 siglas, RQS e REQ sozinhas, sem repetir, até 5 por ida", () => {
+    for (const v of ["requerimentos", "Requerimento", " REQUERIMENTOS "]) expect(ehFamiliaRequerimentos(v)).toBe(true);
+    for (const v of ["RQS", "REQ", "requerimentos de informação", undefined]) expect(ehFamiliaRequerimentos(v)).toBe(false);
+    expect(SIGLAS_DOS_REQUERIMENTOS).toHaveLength(31);
+    expect(new Set(SIGLAS_DOS_REQUERIMENTOS).size).toBe(31);
+    const p = planoDeLeitura({ sigla: "REQUERIMENTOS", termo: "zika" }, HOJE);
+    expect(p.tipo).toBe("requerimentos");
+    if (p.tipo !== "requerimentos") return;
+    expect(p.grupos.slice(0, 2)).toEqual([["RQS"], ["REQ"]]);
+    expect(p.grupos.every((g) => g.length <= SIGLAS_POR_IDA)).toBe(true);
+  });
+
+  it("`sigla: requerimentos`: cada ida leva os demais filtros como vieram (com sigla a fonte aceita período longo e `tramitando=N`)", () => {
+    const qp = { sigla: "requerimentos", termo: "zika", tramitando: "N", dataInicioApresentacao: "2010-01-01", dataFimApresentacao: "2020-12-31" };
+    const f = fatiasDoPlano(qp, planoDeLeitura(qp, HOJE));
+    expect(f).toHaveLength(8);
+    expect(f.map((x) => x.q.sigla.split(",")).flat().sort()).toEqual([...SIGLAS_DOS_REQUERIMENTOS].sort());
+    for (const x of f) expect(x.q).toMatchObject({ termo: "zika", tramitando: "N", dataInicioApresentacao: "2010-01-01", dataFimApresentacao: "2020-12-31" });
+    expect(avisoDeCobertura(planoDeLeitura(qp, HOJE))).toMatch(/todas as 31 siglas/);
   });
 
   it("`termo` com parâmetro que destrava: uma ida", () => {
@@ -120,8 +143,8 @@ describe("fatiasDoPlano (por tipo)", () => {
   it("avisoDeCobertura nomeia os tipos; nada fora do plano por tipo", () => {
     const aviso = avisoDeCobertura(planoDeLeitura({ termo: "x" }, HOJE));
     expect(aviso).toMatch(/encerradas dos tipos PL, .*PLN, MSG/);
-    expect(aviso).toMatch(/NÃO entram as encerradas dos requerimentos \(siglas RQS e REQ\)/);
-    expect(avisoDeCobertura(planoDeLeitura({ termo: "x", tramitando: "N" }, HOJE))).toMatch(/NÃO entram as encerradas dos requerimentos \(siglas RQS e REQ\)/);
+    expect(aviso).toMatch(/NÃO entram os requerimentos .*sigla: "requerimentos"/);
+    expect(avisoDeCobertura(planoDeLeitura({ termo: "x", tramitando: "N" }, HOJE))).toMatch(/NÃO entram os requerimentos .*sigla: "requerimentos"/);
     expect(avisoDeCobertura({ tipo: "unica" })).toBeUndefined();
   });
 });

@@ -192,7 +192,21 @@ export const TOOL_CASES: ToolCase[] = [
     protege: "palavra-chave sozinha traz também as encerradas de tipos que não são proposição — aqui o VET 25/2016 (pendência de 07/12/2026: só 10 tipos entravam)",
     check: (s) => {
       algum(s.materias, (m: Json) => m.codigo === 126263 && m.sigla === "VET", "materias (VET 25/2016)");
-      contem(s.aviso, "requerimentos (siglas RQS e REQ)", "aviso de cobertura (requerimentos à parte)");
+      contem(s.aviso, "sigla: \"requerimentos\"", "aviso de cobertura (requerimentos à parte)");
+    },
+  },
+  {
+    id: "buscar_materias-requerimentos-zika",
+    tool: "senado_buscar_materias",
+    args: { palavraChave: "zika", sigla: "requerimentos" },
+    fontes: ["legis"],
+    protege: "`sigla: requerimentos` traz TODOS os requerimentos — RQS, REQ e as siglas históricas de comissão (decisão do dono de 07/12/2026)",
+    check: (s) => {
+      algum(s.materias, (m: Json) => m.sigla === "RQS" && m.numero === 38 && m.ano === 2016, "materias (RQS 38/2016)");
+      algum(s.materias, (m: Json) => m.sigla === "REQ" && m.ano === 2019, "materias (REQ de comissão, 2019)");
+      algum(s.materias, (m: Json) => m.sigla === "RRE" && m.numero === 5 && m.ano === 2016, "materias (RRE 5/2016, histórica)");
+      todos(s.materias, (m: Json) => /^R/.test(String(m.sigla)), "materias (só requerimentos)");
+      contem(s.aviso, "31 siglas", "aviso de cobertura");
     },
   },
   {

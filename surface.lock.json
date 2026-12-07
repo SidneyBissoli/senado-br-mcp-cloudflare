@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "4.1.1",
-    "sha256": "9dd8b26d448a0ccce21bbb2a5dd4e42f66480e6277d4130a97123f06b40ec11e",
+    "versao": "4.1.5",
+    "sha256": "15e7a111adbc56745bd0dfe79b3a56574119eef204f4a41839a6ec2633f1c09d",
     "conteudo": {
       "full": {
         "initialize": {
@@ -2855,7 +2855,7 @@
                   "type": "string"
                 },
                 "sigla": {
-                  "description": "Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc.",
+                  "description": "Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc. Para requerimentos use \"requerimentos\": traz TODOS (RQS do Senado, REQ das comissões, RQN do Congresso e as siglas históricas de cada comissão, até 2018).",
                   "type": "string"
                 },
                 "tramitando": {
@@ -24016,7 +24016,7 @@
                   "type": "integer"
                 },
                 "sigla": {
-                  "description": "Sigla do tipo de processo (ex: PL, PEC)",
+                  "description": "Sigla do tipo de processo (ex: PL, PEC). Para requerimentos use \"requerimentos\": traz TODOS (RQS, REQ, RQN e as siglas históricas de cada comissão, até 2018).",
                   "type": "string"
                 },
                 "tramitando": {
@@ -31942,7 +31942,7 @@
                   "type": "string"
                 },
                 "sigla": {
-                  "description": "Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc.",
+                  "description": "Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc. Para requerimentos use \"requerimentos\": traz TODOS (RQS do Senado, REQ das comissões, RQN do Congresso e as siglas históricas de cada comissão, até 2018).",
                   "type": "string"
                 },
                 "tramitando": {

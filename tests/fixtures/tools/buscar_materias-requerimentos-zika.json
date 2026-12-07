@@ -1,0 +1,326 @@
+{
+  "caso": "buscar_materias-requerimentos-zika",
+  "tool": "senado_buscar_materias",
+  "args": {
+    "palavraChave": "zika",
+    "sigla": "requerimentos"
+  },
+  "gravadoEm": "2026-12-07T23:15:17.115Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RQS&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "autoria": "Senador Humberto Costa (PT/PE)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124776,
+          "dataApresentacao": "2016-02-16",
+          "dataDeliberacao": "2018-12-21",
+          "dataSituacaoAtual": "2018-12-21",
+          "ementa": "Requer, nos termos do Regimento Interno do Senado Federal, seja criada Comissão Temporária Externa, composta de 08 (oito) membros Titulares e igual número de Suplentes, com prazo de funcionamento de 12 (doze) meses, destinada a acompanhar as ações referentes às doenças transmitidas pelo mosquito Aedes Aegypti como a dengue, chikungunya e, principalmente a epidemia do zika vírus, indicado como causador da microcefalia, tendo poderes para realizar audiências públicas, diligências externas, requerer informações, bem como proceder a outros atos que julgar essenciais aos fins propostos à Comissão.",
+          "enteIdentificador": "PLEN",
+          "id": 1459978,
+          "identificacao": "RQS 36/2016",
+          "siglaTipoDeliberacao": "PREJUDICADO",
+          "situacaoAtual": "ARQUIVADA AO FINAL DA LEGISLATURA",
+          "tipoConteudo": "Criação ou alteração de comissão temporária",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/959214bb-0418-4825-bd92-960e5cb97832"
+        },
+        {
+          "autoria": "Senador Lasier Martins (PDT/RS) e outros.",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124783,
+          "dataApresentacao": "2016-02-16",
+          "dataDeliberacao": "2016-02-17",
+          "dataSituacaoAtual": "2016-02-25",
+          "ementa": "Requer, nos termos do inciso IV do § 7º do art. 154 do Regimento Interno do Senado Federal, a realização de sessão de debate temático para avaliar as reais dimensões da epidemia do vírus zika no Brasil, bem como averiguar os meios para conter a propagação do mosquito Aedes aegypti em território nacional.",
+          "enteIdentificador": "PLEN",
+          "id": 1459927,
+          "identificacao": "RQS 38/2016",
+          "siglaTipoDeliberacao": "APROVADA_NO_PLENARIO",
+          "situacaoAtual": "SESSÃO REALIZADA",
+          "tipoConteudo": "Realização de sessão de debates temáticos ",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/81abafa8-d905-48f4-8226-4f4ffc813671"
+        },
+        {
+          "autoria": "Senador Antonio Carlos Valadares (PSB/SE)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124985,
+          "dataApresentacao": "2016-03-01",
+          "dataDeliberacao": "2016-03-29",
+          "dataSituacaoAtual": "2016-07-08",
+          "ementa": "Requer, nos termos do § 2º do art. 50 da Constituição Federal, combinado com o art. 216 do Regimento Interno do Senado Federal, informações ao Ministro de Estado da Integração Nacional relativas às epidemias de dengue, de infecção pelo vírus Zica e de microcefalia no País.",
+          "enteIdentificador": "PLEN",
+          "id": 1458820,
+          "identificacao": "RQS 120/2016",
+          "siglaTipoDeliberacao": "DEFERIDO_CDIR",
+          "situacaoAtual": "INFORMAÇÕES RECEBIDAS",
+          "tipoConteudo": "Informações",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/469ee490-9e2d-42f7-95a6-e18a0efefbde"
+        },
+        {
+          "autoria": "Senador Antonio Carlos Valadares (PSB/SE)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124988,
+          "dataApresentacao": "2016-03-01",
+          "dataDeliberacao": "2016-06-23",
+          "dataSituacaoAtual": "2016-08-02",
+          "ementa": "Requer, nos termos do § 2º do art. 50 da Constituição Federal, combinado com o art. 216 do Regimento Interno do Senado Federal, informações ao Ministro de Estado das Cidades acerca do combate ao Aedes aegypti, nos termos que especifica.",
+          "enteIdentificador": "PLEN",
+          "id": 1458754,
+          "identificacao": "RQS 118/2016",
+          "siglaTipoDeliberacao": "DEFERIDO_CDIR",
+          "situacaoAtual": "INFORMAÇÕES RECEBIDAS",
+          "tipoConteudo": "Informações",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/e2b184cb-61ee-4b7d-81d3-70b0f450ed86"
+        },
+        {
+          "autoria": "Senador Antonio Carlos Valadares (PSB/SE)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124987,
+          "dataApresentacao": "2016-03-01",
+          "dataDeliberacao": "2016-06-23",
+          "dataSituacaoAtual": "2016-07-07",
+          "ementa": "Requer, nos termos do § 2º do art. 50 da Constituição Federal, combinado com o art. 216 do Regimento Interno do Senado Federal, informações ao Ministro de Estado da Saúde relativas às epidemias de dengue, de infecção pelo vírus Zica e de microcefalia no País.",
+          "enteIdentificador": "PLEN",
+          "id": 1458775,
+          "identificacao": "RQS 119/2016",
+          "siglaTipoDeliberacao": "DEFERIDO_CDIR",
+          "situacaoAtual": "INFORMAÇÕES RECEBIDAS",
+          "tipoConteudo": "Informações",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/59009058-f2be-43f8-a5f1-51cc069b70e0"
+        },
+        {
+          "autoria": "Comissão de Agricultura e Reforma Agrária",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 127739,
+          "dataApresentacao": "2016-12-08",
+          "dataDeliberacao": "2017-03-10",
+          "dataSituacaoAtual": "2017-03-30",
+          "ementa": "Requer, nos termos do § 2º do art. 50 da Constituição Federal, combinado com o art. 216 do Regimento Interno do Senado Federal, que sejam prestadas pelo Exmo. Sr. Ministro da Saúde, informações referentes a estudos em desenvolvimento para a utilização da aviação no combate aos mosquitos transmissores da Dengue, Chikungunya e Zica.",
+          "enteIdentificador": "PLEN",
+          "id": 1450199,
+          "identificacao": "RQS 927/2016",
+          "siglaTipoDeliberacao": "DEFERIDO_CDIR",
+          "situacaoAtual": "INFORMAÇÕES RECEBIDAS",
+          "tipoConteudo": "Informações",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não"
+        },
+        {
+          "autoria": "Comissão de Agricultura e Reforma Agrária",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 129570,
+          "dataApresentacao": "2017-05-11",
+          "dataDeliberacao": "2017-07-05",
+          "dataSituacaoAtual": "2017-07-12",
+          "ementa": "Requer informações ao Senhor Ministro de Estado da Saúde, com fundamento no § 2º do art. 50 da Constituição Federal, combinado com o art. 216, I, do Regimento Interno do Senado Federal.",
+          "enteIdentificador": "PLEN",
+          "id": 5290024,
+          "identificacao": "RQS 417/2017",
+          "siglaTipoDeliberacao": "DEFERIDO_CDIR",
+          "situacaoAtual": "INFORMAÇÕES RECEBIDAS",
+          "tipoConteudo": "Informações",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/66bcc505-9281-445d-9195-f131afcce221"
+        },
+        {
+          "autoria": "Comissão de Assuntos Sociais",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 139997,
+          "dataApresentacao": "2019-11-27",
+          "dataDeliberacao": "2019-11-27",
+          "dataSituacaoAtual": "2019-11-27",
+          "ementa": "Oficie o Presidente do Senado Federal, no sentido de que, pelos meios oficiais pertinentes, consulte o Supremo Tribunal Federal, quanto a processos porventura em tramitação naquela Corte, que digam respeito à hipótese da prática de aborto por gestantes infectadas pelo vírus Zica.",
+          "enteIdentificador": "PLEN",
+          "id": 7846543,
+          "identificacao": "RQS 1067/2019",
+          "siglaTipoDeliberacao": "RETIRADO_PELO_AUTOR",
+          "situacaoAtual": "TRAMITAÇÃO ENCERRADA",
+          "tipoConteudo": "Conteúdo Legislativo de natureza específica não categorizado",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/a766e4c5-490b-4579-80c2-88505c419f3f"
+        },
+        {
+          "autoria": "Senador Astronauta Marcos Pontes (PL/SP)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 172109,
+          "dataApresentacao": "2025-12-16",
+          "dataDeliberacao": "2025-12-16",
+          "ementa": "Requer voto de aplauso ao Sr. Luciano Moreira, por sua destacada contribuição à ciência e à saúde pública, ao ser listado entre as dez pessoas que moldaram a ciência em 2025, segundo ranking divulgado pela revista Nature, uma das mais respeitadas publicações científicas do mundo.",
+          "enteIdentificador": "PLEN",
+          "id": 8977054,
+          "identificacao": "RQS 954/2025",
+          "siglaTipoDeliberacao": "ENCAMINHADO_PRESIDENCIA",
+          "tipoConteudo": "Congratulações, pesar, censura e assemelhados ",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/17335ca9-774b-4625-974f-57ad2751d0a2"
+        }
+      ]
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=REQ&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "autoria": "Senador Eduardo Girão (PODEMOS/CE)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 136064,
+          "dataApresentacao": "2019-04-02",
+          "dataSituacaoAtual": "2019-04-25",
+          "ementa": "Com fundamento no disposto no art. 93, inciso II, do Regimento Interno do Senado Federal, requeremos aprovação de seminário destinado a debater as questões médicas, científicas, legais e sociais que envolvem o Zika Vírus e a microcefalia.",
+          "enteIdentificador": "CAS",
+          "id": 7736274,
+          "identificacao": "REQ 28/2019 - CAS",
+          "situacaoAtual": "TRAMITAÇÃO ENCERRADA",
+          "tipoConteudo": "Audiência Pública",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/71430b1a-a201-4fa5-909f-5706e2f21eaa"
+        },
+        {
+          "autoria": "Senador Luiz do Carmo (MDB/GO)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 139210,
+          "dataApresentacao": "2019-10-09",
+          "dataSituacaoAtual": "2020-03-11",
+          "ementa": "Requeiro, nos termos do art. 58, § 2º, II, da Constituição Federal e do art. 93, II, do Regimento Interno do Senado Federal, a realização de audiência pública, com o objetivo de discutir os efeitos do vírus Zika no cérebro de adultos infectados e demência em pessoas com até 60 anos.",
+          "enteIdentificador": "CAS",
+          "id": 7821543,
+          "identificacao": "REQ 127/2019 - CAS",
+          "situacaoAtual": "TRAMITAÇÃO ENCERRADA",
+          "tipoConteudo": "Audiência Pública",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/8366197d-4d3e-4748-9044-7adf5a763736"
+        }
+      ]
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RQN%2CRAS%2CRDH%2CRCE%2CRMA&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "autoria": "Senador Ronaldo Caiado (DEM/GO)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124655,
+          "dataApresentacao": "2016-02-01",
+          "dataSituacaoAtual": "2016-02-16",
+          "ementa": "Requer, nos termos do arts. 50, caput, e 58, § 2º, III, da Constituição Federal e do art. 397, § 1º, do Regimento Interno do Senado Federal, a convocação do Senhor Ministro de Estado da Saúde, Marcelo Castro, para que compareça à Comissão, a fim de prestar informações sobre a situação alarmante do crescimento de casos de microcefalias relacionados ao zika vírus.",
+          "enteIdentificador": "CMA",
+          "id": 2000399,
+          "identificacao": "RMA 1/2016",
+          "situacaoAtual": "TRAMITAÇÃO ENCERRADA",
+          "tipoConteudo": "Conteúdo Legislativo de natureza específica não categorizado",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/185862f6-076d-415d-a481-306bcc11cc82"
+        }
+      ]
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RQE%2CRCT%2CRRE%2CRDR%2CRQJ&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "autoria": "Senador Tasso Jereissati (PSDB/CE)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124814,
+          "dataApresentacao": "2016-02-17",
+          "dataSituacaoAtual": "2016-02-18",
+          "ementa": "Requeiro nos termos do art. 90, incisos II, III e V, c/c art. 93, inciso II do Regimento Interno do Senado Federal, a realização de uma audiência pública nesta Comissão para abordar o impacto da epidemia do vírus Zika a partir do Brasil na saúde global, nas relações internacionais do Brasil, no Turismo e no evento das Olimpíadas.\nConvidados:\nDra. Adriana Melo - médica que identificou a associação da microcefalia com o Zika vírus;\nSr. Aldo Rebelo – Ministro da Defesa;\nSr. Carlos Arthur Nuzman - Presidente do Comitê Olímpico Brasileiro;\nSr. Henrique Eduardo Lyra Alves - Ministro do Turismo;\nDr. Joaquín Molina - Representante da OPAS/OMS no Brasil;\nDr. Marcelo Castro - Ministro da Saúde.\n",
+          "enteIdentificador": "CRE",
+          "id": 2024258,
+          "identificacao": "RRE 5/2016",
+          "situacaoAtual": "TRAMITAÇÃO ENCERRADA",
+          "tipoConteudo": "Conteúdo Legislativo de natureza específica não categorizado",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não"
+        }
+      ]
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RQI%2CRRA%2CRTG%2CRQM%2CRED&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "autoria": "Senador Wellington Fagundes (PL/MT)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124705,
+          "dataApresentacao": "2016-02-04",
+          "dataSituacaoAtual": "2016-02-18",
+          "ementa": "Requer, nos termos do art. 93, inciso II, combinado com o art. 104-B, inciso VI, do Regimento Interno do Senado Federal, a realização de Audiência Pública, no âmbito da Comissão de Agricultura e Reforma Agrária, para debater as iniciativas da EMBRAPA adotadas no sentido de desenvolver tecnologias de combate ao mosquito Aedes Aegypti, vetor dos vírus da Dengue, Zika e Chicungunya, com a participação das seguintes entidades: Empresa Brasileira de Pesquisa Agropecuária (EMBRAPA); Instituto Agronômico de Campinas (IAC); Instituto Agronômico do Paraná (IAPA); e Universidade de Brasília (UNB).",
+          "enteIdentificador": "CRA",
+          "id": 2020894,
+          "identificacao": "RRA 6/2016",
+          "situacaoAtual": "AUDIÊNCIA PÚBLICA",
+          "tipoConteudo": "Conteúdo Legislativo de natureza específica não categorizado",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não"
+        }
+      ]
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RAI%2CRCM%2CRCP%2CRCS%2CRFF&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": [
+        {
+          "autoria": "Senador Wellington Fagundes (PL/MT)",
+          "casaIdentificadora": "SF",
+          "codigoMateria": 124723,
+          "dataApresentacao": "2016-02-12",
+          "dataSituacaoAtual": "2016-03-31",
+          "ementa": "Requer, nos termos do art. 93, inciso II, do Regimento Interno do Senado Federal (RISF), a realização de Audiência Pública em conjunto com a Comissão de Agricultura e Reforma Agrária, para debater as iniciativas da EMBRAPA adotadas no sentido de desenvolver tecnologias de combate ao mosquito Aedes Aegypti, vetor dos vírus da Dengue, Zika e Chicungunya, com a participação das seguintes entidades:\n- Empresa Brasileira de Pesquisa Agropecuária (EMBRAPA);\n- Instituto Agronômico de Campinas (IAC);\n- Instituto Agronômico do Paraná (IAPA); e\n- Universidade de Brasília (UNB).",
+          "enteIdentificador": "CSF",
+          "id": 1999543,
+          "identificacao": "RFF 1/2016",
+          "situacaoAtual": "TRAMITAÇÃO ENCERRADA",
+          "tipoConteudo": "Conteúdo Legislativo de natureza específica não categorizado",
+          "tipoDocumento": "Requerimento",
+          "tramitando": "Não",
+          "urlDocumento": "https://legis.senado.gov.br/sdleg-getter/dadosabertos/documento/08e697d1-d939-462a-94c3-0d555acb1ec6"
+        }
+      ]
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RIC%2CRPF%2CRQA%2CRQC%2CRQD&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RQF%2CRQR%2CRSJ%2CRVM&termo=zika",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    }
+  ]
+}

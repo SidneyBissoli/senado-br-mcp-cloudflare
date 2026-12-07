@@ -10,7 +10,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { avisoDeCobertura, avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -406,7 +406,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
     "senado_buscar_materias",
     "Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
     {
-      sigla: z.string().optional().describe("Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc."),
+      sigla: z.string().optional().describe("Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc. Para requerimentos use \"requerimentos\": traz TODOS (RQS do Senado, REQ das comissões, RQN do Congresso e as siglas históricas de cada comissão, até 2018)."),
       numero: z.number().int().positive().optional().describe("Número da matéria"),
       ano: z.number().int().min(1900).max(2100).optional().describe("Ano do NÚMERO da matéria (o 2023 de 'PL 3993/2023'), não o da apresentação no Senado: matéria vinda da Câmara chega anos depois com o ano em que nasceu lá. Para contar ou listar o que foi APRESENTADO no Senado num período, use `dataInicioApresentacao`/`dataFimApresentacao`"),
       palavraChave: z.string().optional().describe("Termo livre buscado nas palavras-chave do processo"),
@@ -428,6 +428,9 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
           }
           if (params.numero !== undefined || params.dataInicioApresentacao || params.dataFimApresentacao) {
             return toolError("A contagem por partido não aceita `numero` nem `dataInicioApresentacao`/`dataFimApresentacao`: o período é o `ano` inteiro de apresentação.", "contrato", false, "Retire esses parâmetros e mantenha `ano`.");
+          }
+          if (ehFamiliaRequerimentos(params.sigla)) {
+            return toolError("A contagem por partido não aceita `sigla: \"requerimentos\"` (são 31 siglas).", "contrato", false, "Use `sigla: 'RQS'` (Senado) ou `'REQ'` (comissões); sem `sigla`, a contagem já inclui todos os tipos.");
           }
           return await materiasPorPartido({ ano: params.ano, sigla: params.sigla, palavraChave: params.palavraChave, autorNome: params.autorNome, tramitando: params.tramitando }, baseUrl);
         }
