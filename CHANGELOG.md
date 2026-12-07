@@ -6,6 +6,23 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.1.5] - 2026-12-07
+
+### Added
+
+- **`sigla: "requerimentos"` traz TODOS os requerimentos** em `senado_buscar_materias` e `senado_search_processos`
+  (decisão do dono: quem pede requerimentos recebe todos). A fonte tem 31 siglas de requerimento: três em uso, RQS
+  (Senado), REQ (comissões, desde 2019) e RQN (Congresso), e 28 históricas, uma por comissão ou órgão, usadas até 2018
+  (RAS, RQJ, RQE, RMA, RRA, RQI, RTG…). A leitura vai em 8 idas (RQS e REQ sozinhas, as outras em grupos de 5; medido com
+  `termo=saúde`: até 1,5 s e 0,4 MB por grupo). Aceita também "requerimento", sem acento ou em maiúsculas. A contagem por
+  partido recusa a família com a explicação.
+
+### Changed
+
+- **A busca ampla (só palavra-chave ou autor) deixa de fora TODOS os requerimentos**, não só RQS e REQ: as 8 siglas
+  históricas que entravam na 4.1.3 saem (uma ida a menos, 15 no total). O aviso de cobertura diz que nenhum requerimento
+  entra e manda repetir com `sigla: "requerimentos"`; antes, 21 siglas de requerimento ficavam de fora sem aviso.
+
 ## [4.1.4] - 2026-12-07
 
 ### Fixed

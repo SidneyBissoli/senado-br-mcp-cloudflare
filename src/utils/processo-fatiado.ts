@@ -58,20 +58,44 @@ export const SIGLAS_POR_IDA = 5;
 export const GRUPOS_DAS_ENCERRADAS: readonly (readonly string[])[] = [
   ["PL"], ["PLS"], ["PLC"], ["PEC"], ["PLP"], ["PDL"], ["PDS"], ["PRS"], ["MPV"], ["PLV"],
   ["PLN"],
-  ["MSG", "MSF", "RAS", "RDH", "INS"],
-  ["VET", "AVS", "OFS", "SUG", "SCD"],
-  ["RCE", "RMA", "RQE", "RCT", "PDN"],
-  ["RRE", "RDR", "VETDF", "ECD", "MCN"],
+  ["MSG", "MSF", "INS", "VET", "AVS"],
+  ["OFS", "SUG", "SCD", "PDN", "VETDF"],
+  ["ECD", "MCN"],
 ];
-/** Fora da busca ampla por decisão (custo medido acima): só com `sigla` explícita. */
-export const SIGLAS_DOS_REQUERIMENTOS = ["RQS", "REQ"] as const;
 export const SIGLAS_DAS_ENCERRADAS: readonly string[] = GRUPOS_DAS_ENCERRADAS.flat();
+
+/**
+ * Família "requerimentos" (07/12/2026, decisão do dono: quem pede requerimentos recebe TODOS). A fonte tem 31
+ * siglas de requerimento (`/processo/siglas`, descrição "Requerimento…"): três em uso — RQS (Senado), REQ
+ * (comissões, desde 2019) e RQN (Congresso) — e 28 históricas, uma por comissão/órgão, encerradas em 2018 ou
+ * antes. Nenhuma entra na busca ampla (só termo/autor): `termo=informações` + `sigla=RQS` dá 8,7 MB e 29 s.
+ * Com `sigla: "requerimentos"` a leitura vai em 8 idas: RQS e REQ sozinhas (as grandes) e as outras 29 em
+ * grupos de 5 (medido com `termo=saúde`: ≤ 1,5 s e ≤ 0,4 MB por grupo). Com `sigla` a fonte aceita qualquer
+ * período e `tramitando=N`, então os demais filtros passam como vieram.
+ */
+export const GRUPOS_DOS_REQUERIMENTOS: readonly (readonly string[])[] = [
+  ["RQS"], ["REQ"],
+  ["RQN", "RAS", "RDH", "RCE", "RMA"],
+  ["RQE", "RCT", "RRE", "RDR", "RQJ"],
+  ["RQI", "RRA", "RTG", "RQM", "RED"],
+  ["RAI", "RCM", "RCP", "RCS", "RFF"],
+  ["RIC", "RPF", "RQA", "RQC", "RQD"],
+  ["RQF", "RQR", "RSJ", "RVM"],
+];
+export const SIGLAS_DOS_REQUERIMENTOS: readonly string[] = GRUPOS_DOS_REQUERIMENTOS.flat();
+
+const semAcento = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "");
+/** `sigla` pedindo a família inteira: "requerimentos", "requerimento", "Requerimentos"… */
+export function ehFamiliaRequerimentos(sigla: string | undefined): boolean {
+  return sigla !== undefined && /^requerimentos?$/.test(semAcento(sigla.trim().toLowerCase()));
+}
 
 export type PlanoDeLeitura =
   | { tipo: "unica" }
   | { tipo: "meses"; fatias: Fatia[] }
   | { tipo: "tramitacao" }
   | { tipo: "porTipo"; grupos: string[][]; soEncerradas: boolean; inicio?: string; fim?: string }
+  | { tipo: "requerimentos"; grupos: string[][] }
   | { tipo: "recusa"; mensagem: string };
 
 const tem = (v: string | undefined) => v !== undefined && v !== "";
@@ -79,6 +103,7 @@ const tem = (v: string | undefined) => v !== undefined && v !== "";
 const gruposDeSiglas = (): string[][] => GRUPOS_DAS_ENCERRADAS.map((g) => [...g]);
 
 export function planoDeLeitura(qp: Qp, hoje = hojeEmBrasilia()): PlanoDeLeitura {
+  if (ehFamiliaRequerimentos(qp.sigla)) return { tipo: "requerimentos", grupos: GRUPOS_DOS_REQUERIMENTOS.map((g) => [...g]) };
   if (DESTRAVAM.some((k) => tem(qp[k]))) return { tipo: "unica" };
   const livre = LIVRES.some((k) => tem(qp[k]));
   if (livre && (tem(qp.ano) || qp.tramitando === "S")) return { tipo: "unica" };
@@ -155,6 +180,9 @@ export function fatiasDoPlano(qp: Qp, plano: PlanoDeLeitura): Array<{ rotulo: st
   if (plano.tipo === "meses") {
     return plano.fatias.map((f) => ({ rotulo: f.inicio.slice(0, 7), q: { ...qp, dataInicioApresentacao: f.inicio, dataFimApresentacao: f.fim } }));
   }
+  if (plano.tipo === "requerimentos") {
+    return plano.grupos.map((g) => ({ rotulo: `requerimentos ${g.join(", ")}`, q: { ...qp, sigla: g.join(",") } }));
+  }
   if (plano.tipo === "porTipo") {
     // A janela longa sai da ida (a fonte a recusaria) e é filtrada depois.
     const { dataInicioApresentacao: _i, dataFimApresentacao: _f, tramitando: _t, ...base } = qp;
@@ -216,11 +244,15 @@ export function avisoDeProcessosNaoLidos(naoLidos: string[], plano: PlanoDeLeitu
  * Sem isso, uma matéria encerrada de outro tipo faltaria calada — o mesmo defeito, menor.
  */
 export function avisoDeCobertura(plano: PlanoDeLeitura): string | undefined {
+  if (plano.tipo === "requerimentos") {
+    return "Requerimentos de todas as 31 siglas da fonte: os atuais RQS (Senado), REQ (comissões, desde 2019) e RQN " +
+      "(Congresso) e os históricos de cada comissão ou órgão, usados até 2018 (RAS, RQJ, RQE, RMA, RDH, RCE, RRA, RQI, RTG…).";
+  }
   if (plano.tipo !== "porTipo") return undefined;
   const tipos = plano.grupos.flat().join(", ");
   const fora =
-    "NÃO entram as encerradas dos requerimentos (siglas RQS e REQ) nem as de outros tipos fora dessa lista; " +
-    "para buscá-las, repita a busca informando `sigla` (por exemplo, `RQS`).";
+    "NÃO entram os requerimentos (nenhuma das siglas: RQS, REQ e as históricas de comissão) nem outros tipos fora dessa lista; " +
+    "para os requerimentos, repita a busca com `sigla: \"requerimentos\"` (traz todos, atuais e históricos); para outro tipo, informe a `sigla` dele.";
   return plano.soEncerradas
     ? `Matérias encerradas procuradas só entre os tipos ${tipos}. ${fora}`
     : `Inclui as matérias em tramitação de todos os tipos e as já encerradas dos tipos ${tipos}. ${fora}`;
