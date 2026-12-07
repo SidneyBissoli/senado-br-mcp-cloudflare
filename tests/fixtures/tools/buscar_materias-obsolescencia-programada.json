@@ -4,8 +4,36 @@
   "args": {
     "palavraChave": "obsolescência programada"
   },
-  "gravadoEm": "2026-12-06T19:00:10.383Z",
+  "gravadoEm": "2026-12-07T22:08:00.251Z",
   "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?termo=obsolesc%C3%AAncia+programada&tramitando=S",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLS&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PEC&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLC&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
     {
       "metodo": "GET",
       "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PL&termo=obsolesc%C3%AAncia+programada",
@@ -56,35 +84,14 @@
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLC&termo=obsolesc%C3%AAncia+programada",
-      "status": 200,
-      "contentType": "application/json",
-      "json": []
-    },
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?termo=obsolesc%C3%AAncia+programada&tramitando=S",
-      "status": 200,
-      "contentType": "application/json",
-      "json": []
-    },
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PEC&termo=obsolesc%C3%AAncia+programada",
-      "status": 200,
-      "contentType": "application/json",
-      "json": []
-    },
-    {
-      "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLS&termo=obsolesc%C3%AAncia+programada",
-      "status": 200,
-      "contentType": "application/json",
-      "json": []
-    },
-    {
-      "metodo": "GET",
       "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDL&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDS&termo=obsolesc%C3%AAncia+programada",
       "status": 200,
       "contentType": "application/json",
       "json": []
@@ -98,14 +105,14 @@
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLV&termo=obsolesc%C3%AAncia+programada",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=MPV&termo=obsolesc%C3%AAncia+programada",
       "status": 200,
       "contentType": "application/json",
       "json": []
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=MPV&termo=obsolesc%C3%AAncia+programada",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLV&termo=obsolesc%C3%AAncia+programada",
       "status": 200,
       "contentType": "application/json",
       "json": []
@@ -119,7 +126,35 @@
     },
     {
       "metodo": "GET",
-      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PDS&termo=obsolesc%C3%AAncia+programada",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=PLN&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RRE%2CRDR%2CVETDF%2CECD%2CMCN&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=MSG%2CMSF%2CRAS%2CRDH%2CINS&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=VET%2CAVS%2COFS%2CSUG%2CSCD&termo=obsolesc%C3%AAncia+programada",
+      "status": 200,
+      "contentType": "application/json",
+      "json": []
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/processo.json?sigla=RCE%2CRMA%2CRQE%2CRCT%2CPDN&termo=obsolesc%C3%AAncia+programada",
       "status": 200,
       "contentType": "application/json",
       "json": []

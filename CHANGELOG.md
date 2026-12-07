@@ -6,6 +6,26 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.1.3] - 2026-12-07
+
+### Fixed
+
+- **Busca por palavra-chave ou autor: as encerradas de tipos que não são proposição faltavam.** A 4.1.2 trazia as
+  encerradas só dos 10 tipos de proposição. Medido em 07/12 (varredura ano a ano, que cobre as 184 siglas): com
+  `termo=saúde`, 52% das encerradas eram de outros tipos; com `termo=educação`, 36%. Agora `senado_buscar_materias`
+  e `senado_search_processos` leem também, em 5 idas a mais, os tipos médios: PLN (sozinho: `termo=crédito` dá
+  1,3 MB e 8 s) e MSG, MSF, RAS, RDH, INS, VET, AVS, OFS, SUG, SCD, RCE, RMA, RQE, RCT, PDN, RRE, RDR, VETDF, ECD e
+  MCN, em grupos de 5 (cerca de 1 s cada). Os requerimentos (RQS, REQ) ficam fora da busca ampla, por decisão do
+  dono: com uma palavra comum (`termo=informações`), a ida dos RQS dá 8,7 MB e 29 s, acima da guarda de 5 MB e dos
+  10 s por tentativa. A resposta diz isso e indica `sigla` RQS ou REQ para buscá-los. Varrer ano a ano ficou
+  descartado: 81 idas, 40 s, e a fonte responde 429 em seguida.
+
+### Tests
+
+- Caso novo com gravação, `buscar_materias-zika-vetos` (VET 25/2016, encerrado); as gravações de
+  `buscar_materias-obsolescencia-programada` e `search_processos-autor-encerrados` foram refeitas (idas a mais);
+  pergunta 4b `a-buscar_materias-encerradas-outros-tipos`.
+
 ## [4.1.2] - 2026-12-06
 
 ### Fixed

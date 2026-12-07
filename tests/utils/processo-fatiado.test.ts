@@ -8,6 +8,7 @@ import {
   MAX_MESES_SEM_FILTRO,
   SIGLAS_DAS_ENCERRADAS,
   SIGLAS_POR_IDA,
+  SIGLAS_DOS_REQUERIMENTOS,
 } from "../../src/utils/processo-fatiado.js";
 
 const HOJE = "2026-12-01";
@@ -29,6 +30,14 @@ describe("planoDeLeitura (busca do /processo)", () => {
       expect(p.grupos.flat()).toEqual([...SIGLAS_DAS_ENCERRADAS]);
       expect(p.grupos.every((g) => g.length >= 1 && g.length <= SIGLAS_POR_IDA)).toBe(true);
     }
+  });
+
+  // Pendência de 07/12/2026: as encerradas de tipos médios (mensagens, PLN, avisos, vetos…) faltavam.
+  it("leitura por tipo: proposições e tipos médios, sem repetir sigla e sem os requerimentos", () => {
+    const siglas = SIGLAS_DAS_ENCERRADAS;
+    expect(new Set(siglas).size).toBe(siglas.length);
+    for (const s of ["PL", "PEC", "MPV", "PLN", "MSG", "MSF", "VET", "AVS", "OFS", "SUG"]) expect(siglas).toContain(s);
+    for (const s of SIGLAS_DOS_REQUERIMENTOS) expect(siglas).not.toContain(s);
   });
 
   it("`termo` com parâmetro que destrava: uma ida", () => {
@@ -109,7 +118,10 @@ describe("fatiasDoPlano (por tipo)", () => {
   });
 
   it("avisoDeCobertura nomeia os tipos; nada fora do plano por tipo", () => {
-    expect(avisoDeCobertura(planoDeLeitura({ termo: "x" }, HOJE))).toMatch(/encerradas dos tipos PL, /);
+    const aviso = avisoDeCobertura(planoDeLeitura({ termo: "x" }, HOJE));
+    expect(aviso).toMatch(/encerradas dos tipos PL, .*PLN, MSG/);
+    expect(aviso).toMatch(/requerimentos: RQS ou REQ/);
+    expect(avisoDeCobertura(planoDeLeitura({ termo: "x", tramitando: "N" }, HOJE))).toMatch(/requerimentos: RQS ou REQ/);
     expect(avisoDeCobertura({ tipo: "unica" })).toBeUndefined();
   });
 });

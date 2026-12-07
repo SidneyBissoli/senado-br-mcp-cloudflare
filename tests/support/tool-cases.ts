@@ -185,6 +185,17 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "buscar_materias-zika-vetos",
+    tool: "senado_buscar_materias",
+    args: { palavraChave: "zika" },
+    fontes: ["legis"],
+    protege: "palavra-chave sozinha traz também as encerradas de tipos que não são proposição — aqui o VET 25/2016 (pendência de 07/12/2026: só 10 tipos entravam)",
+    check: (s) => {
+      algum(s.materias, (m: Json) => m.codigo === 126263 && m.sigla === "VET", "materias (VET 25/2016)");
+      contem(s.aviso, "RQS ou REQ", "aviso de cobertura (requerimentos à parte)");
+    },
+  },
+  {
     id: "obter_materia-158930",
     tool: "senado_obter_materia",
     args: { codigoMateria: 158930 },
