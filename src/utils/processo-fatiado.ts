@@ -43,13 +43,28 @@ export const SIGLAS_POR_IDA = 5;
  * Idas da leitura por tipo: em cada uma, as siglas cujas matérias (em tramitação e ENCERRADAS) a busca
  * por `termo`/`autor` traz. Siglas grandes vão sozinhas: medido em 06/12/2026, `termo=saúde` com
  * `sigla=PL` leva 2,5 s e 0,9 MB, com `PL,PLS` 4,6 s e 1,7 MB, e com as cinco maiores juntas a fonte
- * não responde em 40 s — por isso uma sigla por ida. A fonte tem 184 siglas e há encerradas em
- * muitas (mensagens, avisos, requerimentos); a lista fica nas proposições que geram norma ou emenda,
- * o que a busca por assunto procura, e a resposta diz a cobertura (`avisoDeCobertura`).
+ * não responde em 40 s — por isso uma sigla por ida.
+ *
+ * Tipos médios (07/12/2026): varridos ano a ano `termo=saúde` e `termo=educação`, 52% e 36% das
+ * encerradas estavam FORA das proposições — requerimentos (RQS, REQ) e, depois, mensagens, PLN,
+ * avisos, vetos, relatórios. Os médios entram em grupos de 5 (≈1 s e ≤ 0,7 MB por grupo com
+ * `saúde`); o PLN vai sozinho (`termo=crédito`: 1,3 MB e 8 s). Os requerimentos ficam FORA, por
+ * decisão do dono de 07/12/2026: `termo=informações` com `sigla=RQS` dá 8,7 MB e 29 s, acima da
+ * guarda de 5 MB e dos 10 s por tentativa — na busca ampla, toda palavra comum atrasaria e sairia
+ * incompleta. Quem quer requerimentos informa `sigla` (a resposta diz isso, `avisoDeCobertura`).
+ * Varrer ano a ano (que cobriria todas as 184 siglas) não serve: 81 idas, 40 s, e a fonte responde
+ * 429 em seguida.
  */
 export const GRUPOS_DAS_ENCERRADAS: readonly (readonly string[])[] = [
   ["PL"], ["PLS"], ["PLC"], ["PEC"], ["PLP"], ["PDL"], ["PDS"], ["PRS"], ["MPV"], ["PLV"],
+  ["PLN"],
+  ["MSG", "MSF", "RAS", "RDH", "INS"],
+  ["VET", "AVS", "OFS", "SUG", "SCD"],
+  ["RCE", "RMA", "RQE", "RCT", "PDN"],
+  ["RRE", "RDR", "VETDF", "ECD", "MCN"],
 ];
+/** Fora da busca ampla por decisão (custo medido acima): só com `sigla` explícita. */
+export const SIGLAS_DOS_REQUERIMENTOS = ["RQS", "REQ"] as const;
 export const SIGLAS_DAS_ENCERRADAS: readonly string[] = GRUPOS_DAS_ENCERRADAS.flat();
 
 export type PlanoDeLeitura =
@@ -203,7 +218,8 @@ export function avisoDeProcessosNaoLidos(naoLidos: string[], plano: PlanoDeLeitu
 export function avisoDeCobertura(plano: PlanoDeLeitura): string | undefined {
   if (plano.tipo !== "porTipo") return undefined;
   const tipos = plano.grupos.flat().join(", ");
+  const req = SIGLAS_DOS_REQUERIMENTOS.join(" ou ");
   return plano.soEncerradas
-    ? `Matérias encerradas procuradas entre os tipos ${tipos}; para outro tipo, informe \`sigla\`.`
-    : `Inclui as matérias em tramitação de todos os tipos e as já encerradas dos tipos ${tipos}; para encerradas de outro tipo, informe \`sigla\`.`;
+    ? `Matérias encerradas procuradas entre os tipos ${tipos}; requerimentos e outros tipos não entram: para eles, informe \`sigla\` (requerimentos: ${req}).`
+    : `Inclui as matérias em tramitação de todos os tipos e as já encerradas dos tipos ${tipos}; requerimentos encerrados e outros tipos não entram: para eles, informe \`sigla\` (requerimentos: ${req}).`;
 }
