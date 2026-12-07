@@ -218,8 +218,10 @@ export function avisoDeProcessosNaoLidos(naoLidos: string[], plano: PlanoDeLeitu
 export function avisoDeCobertura(plano: PlanoDeLeitura): string | undefined {
   if (plano.tipo !== "porTipo") return undefined;
   const tipos = plano.grupos.flat().join(", ");
-  const req = SIGLAS_DOS_REQUERIMENTOS.join(" ou ");
+  const fora =
+    "NÃO entram as encerradas dos requerimentos (siglas RQS e REQ) nem as de outros tipos fora dessa lista; " +
+    "para buscá-las, repita a busca informando `sigla` (por exemplo, `RQS`).";
   return plano.soEncerradas
-    ? `Matérias encerradas procuradas entre os tipos ${tipos}; requerimentos e outros tipos não entram: para eles, informe \`sigla\` (requerimentos: ${req}).`
-    : `Inclui as matérias em tramitação de todos os tipos e as já encerradas dos tipos ${tipos}; requerimentos encerrados e outros tipos não entram: para eles, informe \`sigla\` (requerimentos: ${req}).`;
+    ? `Matérias encerradas procuradas só entre os tipos ${tipos}. ${fora}`
+    : `Inclui as matérias em tramitação de todos os tipos e as já encerradas dos tipos ${tipos}. ${fora}`;
 }
