@@ -131,7 +131,7 @@ jobs:
           fi
           NAME=$(node -p "require('./package.json').name")
           VERSION=$(node -p "require('./package.json').version")
-          if [ "$(npm view "$NAME@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
+          if npx mcp-surface esperar-npm --pacote "$NAME" --versao "$VERSION" --prazo 0; then
             echo "npm ja tem $NAME@$VERSION — pulando publish"
           else
             # sem --provenance: com trusted publishing a atestação sai
@@ -185,31 +185,17 @@ jobs:
             exit 1
           fi
 
-      # O npm leva um tempo para expor uma versão recém-publicada — e desde
-      # 2026 o publish responde "Your package is being processed and may take a
-      # few minutes to become available": o processamento é assíncrono e já
-      # levou ~3 min (sih-br-mcp 0.13.1, 09/09/2026; a espera de 100 s daqui
-      # estourou e o job do registro falhou com o MESMO 404 do bug original —
-      # falha idêntica, causa completamente diferente). 10 min de janela.
+      # Espera pelo DOCUMENTO DA VERSÃO (registry.npmjs.org/<pacote>/<versão>), o
+      # mesmo que o MCP Registry lê para validar o pacote, pelo `mcp-surface
+      # esperar-npm` (mcp-br-commons). O laço de `npm view` que havia aqui lia o
+      # documento do pacote inteiro, que a CDN do npm guarda por até 5 min: a
+      # espera somava esse cache ao processamento assíncrono do npm (que é real:
+      # 189 s no mcp-surface 0.7.0, 08/12/2026). 15 min de janela.
       - name: Esperar o npm expor a versão
         if: steps.check.outputs.found == 'true'
         run: |
-          NAME=$(node -p "require('./server.json').packages?.[0]?.identifier ?? ''")
-          VERSION=$(node -p "require('./server.json').packages?.[0]?.version ?? ''")
-          if [ -z "$NAME" ] || [ -z "$VERSION" ]; then
-            echo "::notice::server.json sem packages[] npm — nada a esperar"
-            exit 0
-          fi
-          for i in $(seq 1 40); do
-            if [ "$(npm view "$NAME@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
-              echo "npm confirmou $NAME@$VERSION"
-              exit 0
-            fi
-            echo "tentativa $i: $NAME@$VERSION ainda nao visivel; aguardando 15s"
-            sleep 15
-          done
-          echo "::error::$NAME@$VERSION nao ficou visivel no npm apos 10 min"
-          exit 1
+          V=$(node -p "require('./package-lock.json').packages['node_modules/@sbissoli/mcp-surface'].version")
+          npx --yes "@sbissoli/mcp-surface@$V" esperar-npm --prazo 900
 
       - name: Instalar mcp-publisher
         if: steps.check.outputs.found == 'true'
