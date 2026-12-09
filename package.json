@@ -58,6 +58,7 @@
     "smoke:openai-app": "node scripts/smoke-openai-app.mjs",
     "smoke:stdio": "node scripts/smoke-stdio.mjs",
     "ingest:ecidadania": "tsx scripts/ingest-ecidadania/index.ts",
+    "exportar:ecidadania": "tsx scripts/exportar-ecidadania/index.ts",
     "ingest:ecidadania:eventos": "tsx scripts/ingest-ecidadania/index-eventos.ts",
     "ingest:ecidadania:ideias": "tsx scripts/ingest-ecidadania/index-ideias.ts",
     "ingest:ecidadania:ideias-detalhe": "tsx scripts/ingest-ecidadania/index-ideias-detalhe.ts",
