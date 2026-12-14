@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Override `ws` removido, que o sentinela achou redundante no PR do Dependabot #260:** o miniflare passou a
+  fixar o `ws` 8.23.1, dentro da faixa consertada que o override garantia (`^8.23.0`, GHSA-37g9-w4hg-h9qr; override
+  de 02/12/2026). Só o miniflare puxa o `ws`; dev-only. O lock só realoca o `ws` sob `miniflare/node_modules`
+  (374 entradas, 22 com libc, antes e depois).
+
 ## [4.1.5] - 2026-12-07
 
 ### Added
