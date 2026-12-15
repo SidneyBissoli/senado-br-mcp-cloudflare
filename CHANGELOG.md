@@ -6,6 +6,30 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-15
+
+### Added
+
+- **Situação `em andamento` nos eventos do e-Cidadania** (decisão do dono), em `senado_ecidadania_listar_eventos`
+  (também no filtro `status`) e `senado_ecidadania_obter_evento`. O evento que está acontecendo saía como
+  "encerrado" na lista lida ao vivo (o portal o marca com a situação 3) e como "agendado" no detalhe e na coleta
+  diária (a classe `EM_ANDAMENTO` tem sublinhado, que os leitores não aceitavam). A tradução passa a ser uma só,
+  em `src/scraper/evento-situacao.ts`.
+- **A situação dos eventos em aberto é relida no portal em dia de evento.** A cópia do banco é da madrugada, quando
+  nada está acontecendo: sozinha, diria "agendado" durante a audiência e depois dela. Havendo evento em aberto com data
+  até hoje, uma leitura da primeira página da listagem (em cache) dá a situação de agora; `statusLidoEm` diz quando, e a
+  proveniência atribui `status` a essa leitura. Com o portal fora do ar fica a situação da coleta; o filtro
+  `em andamento`, nesse caso, dá erro em vez de um zero falso.
+
+### Fixed
+
+- **Evento cancelado saía como "agendado" na lista lida ao vivo** (situação 5 do portal).
+
+### Changed
+
+- **Limite do job das observações sobe de 120 para 240 min:** o leitor novo faz o job reler o arquivo inteiro uma
+  vez (63 min em 01/12/2026, com 60% das linhas de hoje).
+
 ## [4.1.6] - 2026-12-15
 
 ### Fixed

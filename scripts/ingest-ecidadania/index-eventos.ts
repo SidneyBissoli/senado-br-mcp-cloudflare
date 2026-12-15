@@ -32,7 +32,7 @@ import { dirname, join } from "node:path";
 import { sleep } from "./http.js";
 import { fetchParsedPage, firstContactOpts, logPageFailure } from "./page-retry.js";
 import { criarDisjuntor } from "./breaker.js";
-import { parseEventoListingPage, findLastPageEventos, type EventoListingItem } from "./eventos-listing.js";
+import { parseEventoListingPage, findLastPageEventos, type EventoListingItem } from "../../src/scraper/eventos-listagem.js";
 import { ECIDADANIA_BASE, buildEventoResumo, buildEventoResumoEnriquecido, type EventoResumo } from "../../src/scraper/ecidadania.js";
 import { contentHash, planEntitySync, type SyncRecord } from "../../src/scraper/pipeline.js";
 import { classifyRun, parseAnomalyMinPct } from "../../src/scraper/anomaly.js";

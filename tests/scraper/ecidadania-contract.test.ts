@@ -92,7 +92,7 @@ describe("contract: eventos list JSON", () => {
     expect(result.length).toBeGreaterThan(0);
     expect(typeof result[0].id).toBe("number");
     expect(result[0].titulo.length).toBeGreaterThan(0);
-    expect(["agendado", "encerrado"]).toContain(result[0].status);
+    expect(["agendado", "em andamento", "encerrado", "cancelado"]).toContain(result[0].status);
   });
 });
 
@@ -126,7 +126,7 @@ describe("contract: evento detail HTML", () => {
     stubWith(eventoDetalheHtml);
     const r = await obterEventoInternal(39329);
     expect(r.id).toBe(39329);
-    expect(["agendado", "encerrado", "cancelado"]).toContain(r.status);
+    expect(["agendado", "em andamento", "encerrado", "cancelado"]).toContain(r.status);
     expect(r.titulo.length).toBeGreaterThan(0);
   });
 });

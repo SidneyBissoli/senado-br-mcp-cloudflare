@@ -8,7 +8,7 @@
  * (b) o dicionário de variáveis (`dictionary.ts`) — não há um segundo lugar a manter em sincronia.
  *
  * Base factual: `docs/reconhecimento-ecidadania.md` (recon de escopo fechado, 30/06–01/07/2026) e os
- * parsers reais do repo (`scripts/ingest-ecidadania/{listing,ideias-listing,eventos-listing,csv}.ts`,
+ * parsers reais do repo (`scripts/ingest-ecidadania/{listing,ideias-listing,csv}.ts`, `src/scraper/eventos-listagem.ts`,
  * `src/scraper/ecidadania.ts`). Os `sourceField` apontam para o campo/seletor UPSTREAM verdadeiro —
  * NÃO para o payload já normalizado — porque a ETAPA 4 do ROADMAP valida cada `sourceField` à mão.
  *
@@ -441,11 +441,11 @@ const eventosSchema: EntitySchema = {
     {
       name: "status",
       type: "string",
-      description: "Situação do evento: \"agendado\" | \"encerrado\" | \"cancelado\".",
+      description: "Situação do evento: \"agendado\" | \"em andamento\" | \"encerrado\" | \"cancelado\".",
       sourceEndpoint: EP_EVENTOS_LISTING,
       sourceField: "sufixo da classe resumo-audiencia-STATUS (fallback por data)",
       operationalization:
-        "mapEventoStatus: CANCELADO→cancelado; REALIZADO/ENCERRADO→encerrado; AGENDADO→agendado; sem classe → por data.",
+        "mapEventoStatus: CANCELADO→cancelado; REALIZADO/ENCERRADO→encerrado; AGENDADO→agendado; EM_ANDAMENTO→em andamento; sem classe → por data.",
       derived: true,
       caveat:
         "Fidelidade (Recon §4.1): o sufixo REGISTRADO (sabatina \"sem data prevista\") cai em \"agendado\" — indistinguível dos agendados genuínos. Não corrigido nesta fase (é dívida de tool, não de dataset); apenas declarado.",

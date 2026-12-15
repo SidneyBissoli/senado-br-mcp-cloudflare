@@ -36,10 +36,12 @@ permissions:
 jobs:
   observacoes:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # Leitor novo = releitura do arquivo inteiro: 63 min em 01/12/2026, e o arquivo cresce todo dia
+    # (o cursor foi de 102 mil para 164 mil linhas em 14 dias). A rodada comum leva ~7 min.
+    timeout-minutes: 240
     env:
       # A situação da listagem de eventos compara a data com o instante da leitura em hora LOCAL
-      # (eventos-listing.ts): fixar o fuso mantém o reprocessamento determinístico.
+      # (eventos-listagem.ts): fixar o fuso mantém o reprocessamento determinístico.
       TZ: UTC
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

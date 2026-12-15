@@ -15,12 +15,13 @@
  *        <em class="sigla" title="Comissão …"> | CCT</em>
  *     </div></footer>
  *   </article>
- * Status is the class suffix (AGENDADO | ENCERRADO | REALIZADO | CANCELADO | REGISTRADO); date/time live in
+ * Status is the class suffix (AGENDADO | EM_ANDAMENTO | ENCERRADO | CANCELADO | REGISTRADO | SUSPENSO); date/time live in
  * `<span class="data">`; the committee sigla is the token after "| " in `<em class="sigla">`.
  */
 
-import { extractId, extractDate, extractTime } from "../../src/scraper/ecidadania.js";
-import { decodeEntities } from "./listing.js";
+import { ecidadaniaFetchError, extractId, extractDate, extractTime, fetchPage } from "./ecidadania.js";
+import { decodeEntities } from "./entidades-html.js";
+import { situacaoDaClasse } from "./evento-situacao.js";
 
 export interface EventoListingItem {
   id: number;
@@ -29,16 +30,14 @@ export interface EventoListingItem {
   hora: string | null;
   comissao: string | null;
   comentarios: number;
-  /** agendado | encerrado | cancelado — derived from the block's class suffix (date fallback). */
+  /** agendado | em andamento | encerrado | cancelado — derived from the block's class suffix (date fallback). */
   status: string;
 }
 
 /** Map the `resumo-audiencia-STATUS` class suffix to the EventoResumo status vocabulary. */
 export function mapEventoStatus(classSuffix: string | null, data: string | null, now: Date): string {
-  const st = (classSuffix || "").toUpperCase();
-  if (st === "CANCELADO") return "cancelado";
-  if (st === "REALIZADO" || st === "ENCERRADO") return "encerrado";
-  if (st === "AGENDADO") return "agendado";
+  const situacao = situacaoDaClasse(classSuffix);
+  if (situacao) return situacao;
   // TODO(registrado): the live listing now also emits a `resumo-audiencia-REGISTRADO` class.
   // The page shows three visible sections — "Eventos agendados", "Eventos sem data prevista",
   // and "Eventos encerrados" — with no explicit "registrado" label, so REGISTRADO most likely
@@ -67,7 +66,7 @@ export function parseEventoListingPage(html: string, now: Date = new Date()): Ev
     const id = extractId(block);
     if (id === null) continue;
 
-    const classSuffixMatch = block.match(/^[^"]*resumo-audiencia-([A-Z]+)/i);
+    const classSuffixMatch = block.match(/^[^"]*resumo-audiencia-([A-Z_]+)/i);
     const tituloMatch = block.match(/class="descricao"[\s\S]*?<a[^>]*>([^<]+)<\/a>/i);
     const dataMatch = block.match(/class="data"[^>]*>([^<]+)<\/span>/i);
     const dataRaw = dataMatch ? dataMatch[1] : "";
@@ -96,3 +95,17 @@ export function findLastPageEventos(html: string): number {
   const pages = [...html.matchAll(/principalaudiencia\?p=(\d+)/gi)].map((m) => parseInt(m[1], 10));
   return pages.length ? Math.max(...pages) : 1;
 }
+
+/**
+ * Situação de agora dos eventos da 1ª página da listagem (`[id, status]`). O portal a ordena por
+ * situação: em andamento, agendados, sem data prevista e os encerrados mais recentes, nessa ordem
+ * (lido em 15/12/2026) — uma ida alcança todo evento que muda ao longo do dia. Página sem nenhum
+ * evento é molde que mudou, nunca "ninguém em andamento": lança.
+ */
+export async function lerSituacoesDeAgora(): Promise<Array<[number, string]>> {
+  const itens = parseEventoListingPage(await fetchPage(CAMINHO_SITUACOES_DE_AGORA));
+  if (itens.length === 0) throw ecidadaniaFetchError("A listagem de eventos do e-Cidadania veio sem nenhum evento", true, "fonte");
+  return itens.map((e) => [e.id, e.status]);
+}
+
+export const CAMINHO_SITUACOES_DE_AGORA = "/principalaudiencia?p=1";

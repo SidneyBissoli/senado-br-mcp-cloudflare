@@ -22,7 +22,7 @@
  */
 
 import { extractId, parseBrNum } from "../../src/scraper/ecidadania.js";
-import { decodeEntities } from "./listing.js";
+import { decodeEntities } from "../../src/scraper/entidades-html.js";
 
 /** situacao GET value → IdeiaResumo status vocabulary (aberta | encerrada | convertida).
  *  Mapping read from the live <option value> of the pesquisaideia Situação dropdown. */

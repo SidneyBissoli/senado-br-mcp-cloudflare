@@ -229,7 +229,7 @@ export const DICIONARIO: TabelaDoDicionario[] = [
       { nome: "descricao", tipo: "string", descricao: "Finalidade do evento.", fonte: `bloco detalhe: ${P.evento}${RESERVA}` },
       { nome: "videoUrl", tipo: "string", descricao: "Vídeo do evento (YouTube), quando houver.", fonte: `bloco detalhe: ${P.evento}${RESERVA}` },
       { nome: "comentarios", tipo: "integer", descricao: "Número de comentários (contagem canônica, do fragmento).", fonte: `bloco comentários: ${P.comentarios}${RESERVA}` },
-      { nome: "status", tipo: "string", descricao: "agendado | encerrado | cancelado.", fonte: `bloco resumo: classe da listagem ou do detalhe${RESERVA}`, calculada: true, nota: "REGISTRADO (\"sem data prevista\") é dobrado em agendado (Recon §4.1)." },
+      { nome: "status", tipo: "string", descricao: "agendado | em andamento | encerrado | cancelado.", fonte: `bloco resumo: classe da listagem ou do detalhe${RESERVA}`, calculada: true, nota: "REGISTRADO (\"sem data prevista\") é dobrado em agendado (Recon §4.1)." },
       url(`${E}/visualizacaoaudiencia?id={id}`),
       firstSeen,
       ...origem("Resumo", "título, comissão e situação", "listagem | detalhe (arquivo de páginas) | corpus"),

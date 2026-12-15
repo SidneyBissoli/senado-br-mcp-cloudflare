@@ -596,6 +596,17 @@ describe("listarEventosInternal", () => {
     expect(result[0].status).toBe("agendado");
   });
 
+  it("translates every situacaoAudienciaId of the portal's legend", async () => {
+    const ids = [1, 2, 3, 4, 5, 6];
+    mockFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify(ids.map((n) => ({ id: n, titulo: "A", situacaoAudienciaId: n, qtdComentario: 0, dataPublicacao: "" }))), { status: 200 }),
+    );
+    // 1 (sem data prevista) and 6 (suspenso) have no value of their own in the contract.
+    expect((await listarEventosInternal({ limite: 10 })).map((e) => e.status)).toEqual([
+      "agendado", "agendado", "em andamento", "encerrado", "cancelado", "agendado",
+    ]);
+  });
+
   it("filters by status", async () => {
     mockFetch.mockResolvedValueOnce(
       new Response(
@@ -684,6 +695,16 @@ describe("obterEventoInternal", () => {
 
     const result = await obterEventoInternal(400);
     expect(result.status).toBe("encerrado");
+  });
+
+  it.each([
+    ["the CSS class", '<div class="situacao-audiencia-EM_ANDAMENTO"></div>', "em andamento"],
+    ["the visible tag, without the class", '<span class="audiencia-tag">Sabatina</span><span class="audiencia-tag">CRE</span><span class="audiencia-tag">Em andamento</span>', "em andamento"],
+    ["the visible tag, without the class", '<span class="audiencia-tag">Sabatina</span><span class="audiencia-tag">CRE</span><span class="audiencia-tag">Cancelado</span>', "cancelado"],
+    ["a class without a value of its own", '<div class="situacao-audiencia-SUSPENSO"></div>', "agendado"],
+  ])("reads the status from %s", async (_de, marca, esperado) => {
+    mockFetch.mockResolvedValueOnce(new Response(`<html><div class="audiencia-titulo">Evento</div>${marca}</html>`, { status: 200 }));
+    expect((await obterEventoInternal(401)).status).toBe(esperado);
   });
 
   it("extracts YouTube video URL", async () => {

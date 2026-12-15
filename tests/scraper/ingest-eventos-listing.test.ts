@@ -12,7 +12,7 @@ import {
   parseEventoListingPage,
   findLastPageEventos,
   mapEventoStatus,
-} from "../../scripts/ingest-ecidadania/eventos-listing.js";
+} from "../../src/scraper/eventos-listagem.js";
 import { buildEventoResumo } from "../../src/scraper/ecidadania.js";
 import { contentHash } from "../../src/scraper/pipeline.js";
 import eventosHtml from "../fixtures/ecidadania/eventos-listing-p1.html?raw";
@@ -65,6 +65,20 @@ describe("mapEventoStatus", () => {
     expect(mapEventoStatus("AGENDADO", null, NOW)).toBe("agendado");
     expect(mapEventoStatus("REALIZADO", null, NOW)).toBe("encerrado");
     expect(mapEventoStatus("CANCELADO", null, NOW)).toBe("cancelado");
+    expect(mapEventoStatus("EM_ANDAMENTO", "2026-06-23", NOW)).toBe("em andamento");
+  });
+
+  it("keeps the date fallback for the classes without a value of their own", () => {
+    for (const classe of ["REGISTRADO", "SUSPENSO"]) {
+      expect(mapEventoStatus(classe, null, NOW)).toBe("agendado");
+      expect(mapEventoStatus(classe, "2025-01-01", NOW)).toBe("encerrado");
+    }
+  });
+
+  it("reads the underscore of the class in the block", () => {
+    const html = eventosHtml.replace("resumo-audiencia-AGENDADO", "resumo-audiencia-EM_ANDAMENTO");
+    expect(html).not.toBe(eventosHtml);
+    expect(parseEventoListingPage(html, NOW)[0]).toMatchObject({ id: 39529, status: "em andamento" });
   });
 
   it("falls back to the date when there is no class suffix", () => {
