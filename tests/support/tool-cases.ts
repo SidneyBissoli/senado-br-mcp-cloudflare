@@ -49,6 +49,19 @@ const amostraParcialDeclarada = (meta: Json): void => {
   contem(meta?.aviso, "Lista PARCIAL", "meta.aviso");
 };
 
+/**
+ * A fonte lista quem está EM EXERCÍCIO, não as cadeiras: entre o afastamento do titular e a
+ * posse do suplente a vaga não aparece (15/12/2026: 80 senadores e o PI com 2, titular afastado
+ * em 10/12). O teto é constitucional (3 por UF, 81 no total); o piso é folga nossa, para que
+ * uma lista truncada continue reprovando.
+ */
+const SENADORES_POR_UF = 3;
+const CADEIRAS = 27 * SENADORES_POR_UF;
+const PISO_EM_EXERCICIO = 75;
+
+const bancadaPossivel = (n: unknown): boolean =>
+  Number.isInteger(n) && (n as number) >= 1 && (n as number) <= SENADORES_POR_UF;
+
 export const TOOL_CASES: ToolCase[] = [
   // ── Referência ───────────────────────────────────────────────────────────
   {
@@ -56,11 +69,14 @@ export const TOOL_CASES: ToolCase[] = [
     tool: "senado_tabelas_referencia",
     args: { tabela: "ufs" },
     fontes: ["legis"],
-    protege: "27 UFs e 81 cadeiras",
+    protege: "27 UFs, até 3 senadores em cada e até 81 no total",
     check: (s) => {
       assert.equal(s.count, 27);
-      assert.equal(s.totalSenadores, 81);
-      algum(s.ufs, (u: Json) => u.sigla === "AC" && u.senadores === 3, "ufs");
+      todos(s.ufs, (u: Json) => bancadaPossivel(u.senadores), "ufs");
+      algum(s.ufs, (u: Json) => u.sigla === "AC" && u.nome === "Acre", "ufs");
+      const soma = s.ufs.reduce((n: number, u: Json) => n + u.senadores, 0);
+      assert.equal(s.totalSenadores, soma, "total difere da soma das UFs");
+      assert.ok(soma >= PISO_EM_EXERCICIO && soma <= CADEIRAS, `total ${soma}`);
     },
   },
 
@@ -70,9 +86,9 @@ export const TOOL_CASES: ToolCase[] = [
     tool: "senado_listar_senadores",
     args: { emExercicio: true, uf: "AC" },
     fontes: ["legis"],
-    protege: "o filtro de UF devolve os 3 do AC, todos em exercício",
+    protege: "o filtro de UF devolve só os do AC (até 3), todos em exercício",
     check: (s) => {
-      assert.equal(s.count, 3);
+      assert.ok(bancadaPossivel(s.count), `count ${s.count}`);
       todos(s.senadores, (x: Json) => x.uf === "AC" && x.emExercicio === true, "senadores");
     },
   },

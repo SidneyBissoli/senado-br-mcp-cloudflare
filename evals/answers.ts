@@ -29,7 +29,7 @@ const DATA_08_11_2023 = /08\/11\/2023|8 de novembro de 2023|2023-11-08|8\/11\/20
 
 export const ANSWER_QUESTIONS: AnswerQuestion[] = [
   // ── Referência e senadores ───────────────────────────────────────────────
-  { id: "a-tabelas_referencia", tool: "senado_tabelas_referencia", alsoOk: ["senado_listar_senadores"], question: "Segundo a tabela de UFs dos dados abertos do Senado, quantos senadores em exercício há no total e quantos por estado? Consulte a tabela.", mustMatch: [/81/, /\b3\b|três/i] },
+  { id: "a-tabelas_referencia", tool: "senado_tabelas_referencia", alsoOk: ["senado_listar_senadores"], question: "Segundo a tabela de UFs dos dados abertos do Senado, quantos senadores em exercício há no total e quantos por estado? Consulte a tabela.", mustMatch: [/\b(7[5-9]|8[01])\b/, /\b3\b|três/i] },
   { id: "a-listar_senadores", tool: "senado_listar_senadores", question: "Quais são os senadores em exercício pelo Acre?", mustMatch: [/Alan Rick/, /Petecão/, /Bittar/] },
   { id: "a-obter_senador", tool: "senado_obter_senador", alsoOk: ["senado_listar_senadores"], question: "Qual a data de nascimento do senador Alan Rick (código 5672)?", mustMatch: [/23\/10\/1976|23 de outubro de 1976|1976-10-23/] },
   { id: "a-votacoes_senador", tool: "senado_votacoes_senador", alsoOk: ["senado_obter_votacao"], question: "Em 2023, como o senador Alan Rick (código 5672) votou no 1º turno da PEC 45/2019 no plenário (votação 6773)?", mustMatch: [/\bSim\b|a favor|favorável/i] },
