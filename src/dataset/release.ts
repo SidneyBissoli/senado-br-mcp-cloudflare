@@ -205,7 +205,7 @@ export const RELEASE_CAVEATS: string[] = [
   "Série de apoios das ideias, origem corpus: antes de 18/10/2026, apoios = 0 pode ser contagem AUSENTE lida como 0; a origem do arquivo de páginas (desde 30/10/2026) não tem essa ambiguidade.",
   "autorNome é o nome do autor da ideia como o portal o publica (já abreviado); null quando o detalhe da ideia ainda vem do corpus, que nunca guardou o nome, ou quando o titular pediu a omissão. Comentaristas de eventos seguem sem nome. Finalidade, limites de reúso e direitos do titular (LGPD): seção \"Dado pessoal\" do dicionario.md.",
   "Não existe data de abertura de consulta upstream (Recon Parte II).",
-  "Status de eventos dobra REGISTRADO/'sem data prevista' em 'agendado' (Recon §4.1) — declarado, não corrigido.",
+  "Situação dos eventos: até 15/12/2026, 'sem data prevista' (REGISTRADO) e 'suspenso' eram gravados como 'agendado' no corpus (Recon §4.1); desde então têm valor próprio.",
   "O acervo Arquimedes (votos por UF) é publicado em windows-1252; aqui está em UTF-8.",
 ];
 

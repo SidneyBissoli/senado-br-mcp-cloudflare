@@ -92,7 +92,7 @@ describe("eventos: situação de agora sobre a cópia da madrugada", () => {
   it("a lista diz a situação do portal e só abre a página dos três que a listagem não resolve", async () => {
     const { s } = await chamar("senado_ecidadania_listar_eventos");
     expect(situacoes(s)).toEqual({
-      1: "em andamento", 2: "encerrado", 3: "agendado", 4: "encerrado", 5: "agendado", 6: "agendado", 7: "cancelado", 8: "removido",
+      1: "em andamento", 2: "encerrado", 3: "agendado", 4: "encerrado", 5: "agendado", 6: "sem data prevista", 7: "cancelado", 8: "removido",
     });
     expect(idas()).toEqual([URL_DA_LISTAGEM, urlDoEvento(6), urlDoEvento(7), urlDoEvento(8)]);
     const porId = new Map<number, any>(s.eventos.map((e: any) => [e.id, e]));
@@ -123,7 +123,10 @@ describe("eventos: situação de agora sobre a cópia da madrugada", () => {
   it("o filtro usa a situação de agora", async () => {
     const ids = async (status: string) => (await chamar("senado_ecidadania_listar_eventos", { status })).s.eventos.map((e: any) => e.id).sort();
     expect(await ids("em andamento")).toEqual([1]);
-    expect(await ids("agendado")).toEqual([3, 5, 6]);
+    expect(await ids("agendado")).toEqual([3, 5]);
+    expect(await ids("sem data prevista")).toEqual([6]);
+    expect(await ids("cancelado")).toEqual([7]);
+    expect(await ids("suspenso")).toEqual([]);
     expect(await ids("removido")).toEqual([8]);
     expect(await ids("encerrado")).toEqual([2, 4]);
   });

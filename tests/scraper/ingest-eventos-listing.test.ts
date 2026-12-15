@@ -68,11 +68,13 @@ describe("mapEventoStatus", () => {
     expect(mapEventoStatus("EM_ANDAMENTO", "2026-06-23", NOW)).toBe("em andamento");
   });
 
-  it("keeps the date fallback for the classes without a value of their own", () => {
-    for (const classe of ["REGISTRADO", "SUSPENSO"]) {
-      expect(mapEventoStatus(classe, null, NOW)).toBe("agendado");
-      expect(mapEventoStatus(classe, "2025-01-01", NOW)).toBe("encerrado");
+  it("REGISTRADO and SUSPENSO keep the portal's words, whatever the date; an unknown class falls back to it", () => {
+    for (const data of [null, "2025-01-01", "2099-01-01"]) {
+      expect(mapEventoStatus("REGISTRADO", data, NOW)).toBe("sem data prevista");
+      expect(mapEventoStatus("SUSPENSO", data, NOW)).toBe("suspenso");
     }
+    expect(mapEventoStatus("OUTRA", "2025-01-01", NOW)).toBe("encerrado");
+    expect(mapEventoStatus("OUTRA", null, NOW)).toBe("agendado");
   });
 
   it("reads the underscore of the class in the block", () => {

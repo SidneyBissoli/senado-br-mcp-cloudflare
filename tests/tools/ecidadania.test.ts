@@ -601,9 +601,8 @@ describe("listarEventosInternal", () => {
     mockFetch.mockResolvedValueOnce(
       new Response(JSON.stringify(ids.map((n) => ({ id: n, titulo: "A", situacaoAudienciaId: n, qtdComentario: 0, dataPublicacao: "" }))), { status: 200 }),
     );
-    // 1 (sem data prevista) and 6 (suspenso) have no value of their own in the contract.
     expect((await listarEventosInternal({ limite: 10 })).map((e) => e.status)).toEqual([
-      "agendado", "agendado", "em andamento", "encerrado", "cancelado", "agendado",
+      "sem data prevista", "agendado", "em andamento", "encerrado", "cancelado", "suspenso",
     ]);
   });
 
@@ -701,7 +700,10 @@ describe("obterEventoInternal", () => {
     ["the CSS class", '<div class="situacao-audiencia-EM_ANDAMENTO"></div>', "em andamento"],
     ["the visible tag, without the class", '<span class="audiencia-tag">Sabatina</span><span class="audiencia-tag">CRE</span><span class="audiencia-tag">Em andamento</span>', "em andamento"],
     ["the visible tag, without the class", '<span class="audiencia-tag">Sabatina</span><span class="audiencia-tag">CRE</span><span class="audiencia-tag">Cancelado</span>', "cancelado"],
-    ["a class without a value of its own", '<div class="situacao-audiencia-SUSPENSO"></div>', "agendado"],
+    ["the visible tag, without the class", '<span class="audiencia-tag">Sabatina</span><span class="audiencia-tag">CRE</span><span class="audiencia-tag">Sem data prevista</span>', "sem data prevista"],
+    ["the class REGISTRADO", '<div class="situacao-audiencia-REGISTRADO"></div>', "sem data prevista"],
+    ["the class SUSPENSO", '<div class="situacao-audiencia-SUSPENSO"></div>', "suspenso"],
+    ["an unknown class", '<div class="situacao-audiencia-OUTRA"></div>', "agendado"],
   ])("reads the status from %s", async (_de, marca, esperado) => {
     mockFetch.mockResolvedValueOnce(new Response(`<html><div class="audiencia-titulo">Evento</div>${marca}</html>`, { status: 200 }));
     expect((await obterEventoInternal(401)).status).toBe(esperado);

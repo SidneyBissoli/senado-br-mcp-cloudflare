@@ -141,7 +141,7 @@ function main(): void {
       "firstSeenAt censurado à esquerda, baseline por entidade: consultas 16/06/2026 (98,6%; série interpretável a partir de 22/06/2026), ideias 29/06/2026 (~99,9%; a partir de 30/06/2026), eventos 29/06/2026 (~99,5%; a partir de 30/06/2026); o vintage de baseline deve ser excluído de análises de ritmo.",
       "consultas_votos é acervo de vintage único (série = 1); único campo temporal = referencePeriod.",
       "Não existe data de abertura de consulta upstream (Recon Parte II).",
-      "Status de eventos dobra REGISTRADO/'sem data prevista' em 'agendado' (Recon §4.1) — declarado, não corrigido.",
+      "Situação dos eventos: até 15/12/2026, 'sem data prevista' (REGISTRADO) e 'suspenso' eram gravados como 'agendado' no corpus (Recon §4.1); desde então têm valor próprio.",
       "CSV Arquimedes transcodificado de windows-1252 para UTF-8 na leitura.",
       "v2 (schema 2.0.0): eventos enriquecidos pelo detalhe (data/hora canônicas — estudo A3 — + comissaoNomeCompleto/local/descricao/pauta/convidados/videoUrl); comentarios = contagem canônica via AJAX (volátil, recontada por ciclo). Campos detail-only ficam null nas linhas ainda não enriquecidas pelo backfill.",
       "v2: nível-comentário em eventos_comentarios (1 linha por comentário). Privacidade: conteúdo de cidadão guarda UF + texto + timestamp, SEM nome. Agentes públicos (autoria/relator de consultas, convidados de eventos) têm nome mantido.",

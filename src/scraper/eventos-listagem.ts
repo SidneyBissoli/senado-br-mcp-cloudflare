@@ -30,7 +30,7 @@ export interface EventoListingItem {
   hora: string | null;
   comissao: string | null;
   comentarios: number;
-  /** agendado | em andamento | encerrado | cancelado — derived from the block's class suffix (date fallback). */
+  /** sem data prevista | agendado | em andamento | encerrado | cancelado | suspenso — derived from the block's class suffix (date fallback). */
   status: string;
 }
 
@@ -38,12 +38,6 @@ export interface EventoListingItem {
 export function mapEventoStatus(classSuffix: string | null, data: string | null, now: Date): string {
   const situacao = situacaoDaClasse(classSuffix);
   if (situacao) return situacao;
-  // TODO(registrado): the live listing now also emits a `resumo-audiencia-REGISTRADO` class.
-  // The page shows three visible sections — "Eventos agendados", "Eventos sem data prevista",
-  // and "Eventos encerrados" — with no explicit "registrado" label, so REGISTRADO most likely
-  // maps to "sem data prevista" (no date → date fallback below yields "agendado", which is the
-  // sensible reading for an event not yet held). Not adding an explicit case until the
-  // class→section binding is confirmed against the raw HTML — guessing could mislabel status.
   // Fallback by date: a past event is encerrado, otherwise agendado.
   if (data) return data < toISODate(now) ? "encerrado" : "agendado";
   return "agendado";

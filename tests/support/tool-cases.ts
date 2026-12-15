@@ -32,6 +32,7 @@
  * gravador e a avaliação de respostas importem esta tabela fora do vitest.
  */
 
+import { EVENTO_REMOVIDO, SITUACOES_DO_EVENTO } from "../../src/scraper/evento-situacao.js";
 import assert from "node:assert/strict";
 import { algum, contem, todos, type CasoDeTool, type Json } from "@sbissoli/mcp-tool-tests";
 
@@ -1050,7 +1051,7 @@ export const TOOL_CASES: ToolCase[] = [
     fontes: ["ecidadania"],
     protege: "os eventos em destaque trazem título, situação conhecida e o link do portal",
     check: (s) => {
-      todos(s.eventos, (e: Json) => e.titulo.length > 0 && ["agendado", "em andamento", "encerrado", "cancelado", "removido"].includes(e.status) && e.url === `https://www12.senado.leg.br/ecidadania/visualizacaoaudiencia?id=${e.id}`, "eventos");
+      todos(s.eventos, (e: Json) => e.titulo.length > 0 && [...SITUACOES_DO_EVENTO, EVENTO_REMOVIDO].includes(e.status) && e.url === `https://www12.senado.leg.br/ecidadania/visualizacaoaudiencia?id=${e.id}`, "eventos");
       amostraParcialDeclarada(s.meta);
     },
   },
