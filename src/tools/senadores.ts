@@ -15,6 +15,8 @@ import { errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validat
 import { digArrayRoot, digObjectRoot } from "../utils/upstream-parse.js";
 import { derivado, leituraDoCache, provenanceFor, resultWithProvenance, toBrasiliaIso, withFieldSources, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
+import { FILIACOES_PARTIDARIAS } from "../data/filiacoes-partidarias.js";
+import { casaPartido, partidosDaEpoca, siglaNaFonte, type Filiacao, type PartidosDaEpoca } from "../senadores/filiacoes.js";
 import {
   camposDePeriodosNaoLidos, carimboDaJanela, hojeEmBrasilia, lerPorAno, maisAntigo, paraISO, recusarJanelaInvertida,
 } from "../utils/janela.js";
@@ -111,7 +113,7 @@ export function resumosDaListagem(
 
 /** Server-side cross of a legislature list with the current one (contract v1.3 `derived`). */
 export const NOTA_DERIVACAO_EM_EXERCICIO =
-  "Situação de exercício de cada senador da legislatura determinada pelo servidor, cruzando a lista da legislatura com a lista oficial dos senadores em exercício hoje.";
+  "Situação de exercício de cada senador da legislatura determinada pelo servidor, cruzando a lista da legislatura com a lista oficial dos senadores em exercício hoje; partidos na legislatura determinados pelo servidor, cruzando as datas de filiação publicadas pela fonte com as datas da legislatura.";
 
 /**
  * Provenance of `senado_listar_senadores`. A plain list (atual/afastados) restates the
@@ -138,24 +140,87 @@ export function provenanceDaListagem(
         dataset_id: "lista/atual",
         ...leituraDoCache(atual),
       },
+      {
+        fields: ["partidosNaLegislatura", "partidosSemData", "filiacoes"],
+        source_url: `${baseUrl.replace(/\/$/, "")}/senador/{codigo}/filiacoes`,
+        dataset_id: `filiacoes; legislatura=${params.legislatura}`,
+        retrieved_at: FILIACOES_PARTIDARIAS.extraidoEm,
+      },
     ]),
     NOTA_DERIVACAO_EM_EXERCICIO,
   );
 }
 
+/** Filters by party outside a legislature: the party the official list states today. */
+export const matchesPartido = casaPartido;
+
+/** The item as it leaves the tool: the period's parties by name (dates only under the party filter). */
+export function comPartidosDaEpoca<T extends object>(p: T & { epoca?: PartidosDaEpoca }) {
+  const { epoca, ...resto } = p;
+  if (!epoca) return resto;
+  const nomes = (fs: Filiacao[]) => [...new Set(fs.map((f) => f.partido))];
+  return {
+    ...resto,
+    partidosNaLegislatura: nomes(epoca.naLegislatura),
+    ...(epoca.semData.length > 0 ? { partidosSemData: nomes(epoca.semData) } : {}),
+  };
+}
+
+const PARTIDOS_NO_AVISO = 40;
+
 /**
- * Match a party filter tolerantly (OBS-6). The upstream stores the official sigla
- * ("PODEMOS"), so an exact match against a common short form ("PODE") silently
- * returned 0. Accept an exact match, or a prefix relationship when the shorter side
- * has ≥4 chars (catches PODE↔PODEMOS without collapsing PP↔PPS).
+ * Party filter of `senado_listar_senadores`. Without `legislatura`, the list's own party. With it, the
+ * party of the PERIOD (see `src/senadores/filiacoes.ts`): dated affiliations that cross the legislature,
+ * plus the undated ones, marked as such. Whoever has no published party stays out and is COUNTED — the
+ * count used to come short without a word.
  */
-export function matchesPartido(sigla: unknown, filtro: string): boolean {
-  const sp = String(sigla ?? "").trim().toUpperCase();
-  const p = filtro.trim().toUpperCase();
-  if (!sp || !p) return false;
-  if (sp === p) return true;
-  const shorter = Math.min(sp.length, p.length);
-  return shorter >= 4 && (sp.startsWith(p) || p.startsWith(sp));
+export function filtrarPorPartido<T extends { partido: string | null } & Partial<{ epoca: PartidosDaEpoca }>>(
+  pessoas: T[],
+  partido: string,
+  legislatura?: number,
+): { pessoas: Array<T & { filiacoes?: Filiacao[] }>; semPartidoNaFonte: number; aviso: string | null } {
+  if (!legislatura) {
+    const semPartidoNaFonte = pessoas.filter((p) => !p.partido).length;
+    return {
+      pessoas: pessoas.filter((p) => matchesPartido(p.partido, partido)),
+      semPartidoNaFonte,
+      aviso: semPartidoNaFonte > 0 ? `A lista oficial traz ${semPartidoNaFonte} pessoa(s) sem partido, fora deste filtro.` : null,
+    };
+  }
+  const todas = (p: T) => [...(p.epoca?.naLegislatura ?? []), ...(p.epoca?.semData ?? [])];
+  const existentes = new Set(pessoas.flatMap((p) => todas(p).map((f) => f.partido)));
+  const sigla = siglaNaFonte(partido, existentes);
+  let semData = 0;
+  const achadas: Array<T & { filiacoes?: Filiacao[] }> = [];
+  for (const p of pessoas) {
+    const datadas = (p.epoca?.naLegislatura ?? []).filter((f) => casaPartido(f.partido, sigla));
+    const incertas = (p.epoca?.semData ?? []).filter((f) => casaPartido(f.partido, sigla));
+    if (datadas.length === 0 && incertas.length === 0) continue;
+    if (datadas.length === 0) semData++;
+    achadas.push({ ...p, filiacoes: datadas.length > 0 ? datadas : incertas.slice(0, 1) });
+  }
+  const semPartidoNaFonte = pessoas.filter((p) => todas(p).length === 0).length;
+  const avisos: string[] = [];
+  if (sigla !== partido) avisos.push(`A fonte publica "${partido}" como "${sigla}", inclusive nas filiações antigas.`);
+  if (achadas.length === 0 && existentes.size > 0) {
+    const siglas = [...existentes].sort();
+    const resto = siglas.length - PARTIDOS_NO_AVISO;
+    avisos.push(
+      `Nenhuma filiação a "${partido}" publicada para esta seleção. Partidos que aparecem nela: ` +
+        `${siglas.slice(0, PARTIDOS_NO_AVISO).join(", ")}${resto > 0 ? ` e mais ${resto}` : ""}.`,
+    );
+  }
+  if (semData > 0) {
+    avisos.push(
+      `${semData} de ${achadas.length} têm filiação publicada sem data: pertenceram ao partido, mas a fonte não diz se durante esta legislatura.`,
+    );
+  }
+  if (semPartidoNaFonte > 0) {
+    avisos.push(
+      `${semPartidoNaFonte} de ${pessoas.length} pessoas da lista não têm partido publicado para o período e ficaram fora deste filtro.`,
+    );
+  }
+  return { pessoas: achadas, semPartidoNaFonte, aviso: avisos.length > 0 ? avisos.join(" ") : null };
 }
 
 /**
@@ -468,13 +533,13 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A1. senado_listar_senadores (filtro `nome` substitui a antiga busca por nome)
   server.tool(
     "senado_listar_senadores",
-    "Use para pedidos como 'liste os senadores em exercício', 'senadores atuais', 'lista atual de senadores' ou filtros por UF/partido. Lista senadores em exercício, fora de exercício ou de uma legislatura específica, com filtros opcionais por `nome`, `uf` e `partido`. Retorna `{ count, senadores }`, cada item com `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio`, mais proveniência oficial da lista lida. `emExercicio` é a situação de HOJE: sem `legislatura`, `true` (padrão) lista os em exercício (titulares e suplentes que assumiram a vaga) e `false` lista os fora de exercício (titulares licenciados e suplentes fora da vaga — a mesma lista de `senado_senadores_afastados`); com `legislatura`, omitido traz a legislatura inteira e `true`/`false` filtra pela situação de hoje. `nome` faz correspondência parcial ignorando acentos/maiúsculas (use quando você só tem o nome e precisa do `codigo`); `uf`/`partido` filtram localmente. Use o `codigo` em `senado_obter_senador` ou `senado_votacoes_senador`.",
+    "Use para pedidos como 'liste os senadores em exercício', 'senadores atuais', 'lista atual de senadores' ou filtros por UF/partido. Lista senadores em exercício, fora de exercício ou de uma legislatura específica, com filtros opcionais por `nome`, `uf` e `partido`. Retorna `{ count, senadores }`, cada item com `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio`, mais proveniência oficial da lista lida. `emExercicio` é a situação de HOJE: sem `legislatura`, `true` (padrão) lista os em exercício (titulares e suplentes que assumiram a vaga) e `false` lista os fora de exercício (titulares licenciados e suplentes fora da vaga — a mesma lista de `senado_senadores_afastados`); com `legislatura`, omitido traz a legislatura inteira e `true`/`false` filtra pela situação de hoje. `partido` no item é o atual (ou o último) que a lista da fonte traz. Com `legislatura`, cada item traz também `partidosNaLegislatura` (filiações com data dentro dela) e, quando houver, `partidosSemData` (filiações que a fonte não data: comuns até a 48ª), e o filtro `partido` usa essas filiações, não o partido atual: cada resultado vem com `filiacoes` (`partido`/`dataFiliacao`/`dataDesfiliacao`), `semPartidoNaFonte` diz quantas pessoas ficaram de fora por não terem partido publicado e `aviso` explica as ressalvas. `nome` faz correspondência parcial ignorando acentos/maiúsculas (use quando você só tem o nome e precisa do `codigo`); `uf`/`partido` filtram localmente. Use o `codigo` em `senado_obter_senador` ou `senado_votacoes_senador`.",
     {
       emExercicio: z.boolean().optional().describe("Situação de hoje: true = em exercício (padrão sem `legislatura`), false = fora de exercício. Com `legislatura`, omitido = todos"),
       legislatura: z.number().int().min(1).optional().describe("Número da legislatura (ex: 57 para 2023-2027)"),
       nome: z.string().optional().describe("Nome ou parte do nome (busca parcial, sem acento)"),
       uf: z.string().max(2).optional().describe("Sigla do estado (ex: SP, RJ, MG)"),
-      partido: z.string().optional().describe("Sigla do partido (ex: PT, PL, MDB); tolera formas curtas como PODE→PODEMOS"),
+      partido: z.string().optional().describe("Sigla do partido (ex: PT, PL, MDB); tolera formas curtas como PODE→PODEMOS. Com `legislatura`, traz quem foi filiado a ele durante a legislatura"),
     },
     async (params) => {
       try {
@@ -492,11 +557,21 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
           const uf = params.uf.toUpperCase();
           senadores = senadores.filter((s) => s.uf.toUpperCase() === uf);
         }
-        if (params.partido) {
-          senadores = senadores.filter((s) => matchesPartido(s.partido, params.partido!));
-        }
+        const { legislatura, partido } = params;
+        const pessoas = senadores.map((s) =>
+          legislatura
+            ? { ...s, epoca: partidosDaEpoca(FILIACOES_PARTIDARIAS, s.codigo, legislatura, s.partido, hojeEmBrasilia()) }
+            : s,
+        );
+        const filtro = partido ? filtrarPorPartido(pessoas, partido, legislatura) : null;
         const prov = provenanceDaListagem(baseUrl, params, principal, atual);
-        return resultWithProvenance({ count: senadores.length, senadores }, prov);
+        const saida = (filtro?.pessoas ?? pessoas).map(comPartidosDaEpoca);
+        return resultWithProvenance({
+          count: saida.length,
+          ...(filtro ? { semPartidoNaFonte: filtro.semPartidoNaFonte } : {}),
+          ...(filtro?.aviso ? { aviso: filtro.aviso } : {}),
+          senadores: saida,
+        }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao listar senadores");
       }

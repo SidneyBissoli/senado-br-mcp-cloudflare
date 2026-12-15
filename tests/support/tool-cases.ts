@@ -105,6 +105,31 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "listar_senadores-legislatura-57-psd",
+    tool: "senado_listar_senadores",
+    args: { legislatura: 57, partido: "PSD" },
+    fontes: ["legis"],
+    protege: "o filtro de partido na legislatura usa o partido da época: traz quem deixou o PSD durante ela",
+    check: (s) => {
+      assert.ok(s.count >= 25, `count ${s.count}`);
+      todos(s.senadores, (x: Json) => x.partidosNaLegislatura.includes("PSD") && x.filiacoes.length > 0, "senadores");
+      algum(s.senadores, (x: Json) => x.codigo === 5732 && x.filiacoes[0].dataDesfiliacao === "2026-03-31", "Rodrigo Pacheco");
+      assert.ok(s.semPartidoNaFonte > 0 && s.aviso.includes("não têm partido publicado"));
+    },
+  },
+  {
+    id: "listar_senadores-legislatura-45-arena",
+    tool: "senado_listar_senadores",
+    args: { legislatura: 45, partido: "ARENA" },
+    fontes: ["legis"],
+    protege: "legislatura antiga: filiação sem data entra no filtro, com a ressalva (respondia 0)",
+    check: (s) => {
+      assert.ok(s.count >= 62, `count ${s.count}`);
+      todos(s.senadores, (x: Json) => x.partidosSemData.includes("ARENA"), "senadores");
+      assert.ok(s.aviso.includes("sem data"));
+    },
+  },
+  {
     id: "obter_senador-5900",
     tool: "senado_obter_senador",
     args: { codigoSenador: 5900 },

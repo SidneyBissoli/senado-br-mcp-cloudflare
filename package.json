@@ -1,6 +1,6 @@
 {
   "name": "senado-br-mcp",
-  "version": "4.4.1",
+  "version": "4.5.0",
   "description": "MCP server for Brazilian Senate open data — runs hosted on Cloudflare Workers or locally via npx (stdio)",
   "keywords": [
     "mcp",
@@ -65,6 +65,7 @@
     "ingest:ecidadania:consultas-votos": "tsx scripts/ingest-ecidadania/index-consultas-votos.ts",
     "ingest:ecidadania:autoria": "tsx scripts/ingest-ecidadania/index-autoria.ts",
     "ingest:estrutura": "tsx scripts/ingest-estrutura/index.ts",
+    "ingest:filiacoes": "tsx scripts/ingest-filiacoes/index.ts",
     "observacoes": "tsx scripts/observacoes/index.ts",
     "build:dataset": "tsx scripts/build-dataset/index.ts",
     "dataset:dictionary": "tsx scripts/build-dataset/index.ts --dictionary-only",

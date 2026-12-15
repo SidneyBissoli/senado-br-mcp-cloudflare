@@ -393,7 +393,7 @@ Used by Groups A, E, F, H, I, J, K, L, M, N. The `.json` suffix is appended auto
 | `/senador/lista/atual` | `senado_listar_senadores` |
 | `/senador/lista/legislatura/{legislatura}` | `senado_listar_senadores` (param `legislatura`; `emExercicio` crossed with `/senador/lista/atual`) |
 | `/senador/{codigo}` (+ `/mandatos`) | `senado_obter_senador` (biografia + mandatos via chamada extra) |
-| `/senador/{codigo}/licencas`, `/comissoes`, `/cargos`, `/historicoAcademico`, `/filiacoes`, `/profissao` | `senado_senador_historico` (`tipo` enum) |
+| `/senador/{codigo}/licencas`, `/comissoes`, `/cargos`, `/historicoAcademico`, `/filiacoes`, `/profissao` | `senado_senador_historico` (`tipo` enum); `/filiacoes` also feeds the bundled snapshot that gives `senado_listar_senadores` the party of each legislature (refreshed weekly) |
 | `/senador/afastados` | `senado_senadores_afastados`, `senado_listar_senadores` (`emExercicio: false`) |
 | `/senador/{codigo}/apartes` | `senado_discursos_senador` (`tipo=apartes`) |
 | `/comissao/lista/colegiados` | `senado_listar_comissoes` (+ sigla-to-code resolution) |
@@ -629,7 +629,7 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 
 | Tool | Description |
 |------|-------------|
-| `senado_listar_senadores` | Lista senadores em exercício, fora de exercício (`emExercicio: false`) ou por legislatura, com filtros `nome` (busca parcial sem acento), `uf` e `partido` |
+| `senado_listar_senadores` | Lista senadores em exercício, fora de exercício (`emExercicio: false`) ou por legislatura, com filtros `nome` (busca parcial sem acento), `uf` e `partido` (com `legislatura`, o partido da época, pelas datas de filiação) |
 | `senado_obter_senador` | Detalhe biográfico de um senador: bio, mandatos, partido, contato |
 | `senado_votacoes_senador` ⊕ | Como um senador votou em cada matéria (via v3 `/votacao`) |
 | `senado_senador_historico` | Histórico funcional via `tipo` enum: licencas, comissoes, cargos, historico-academico, filiacoes, profissoes |
