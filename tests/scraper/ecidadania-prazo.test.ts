@@ -4,7 +4,7 @@
  * cabeçalhos; sem `PrazoDoCorpo`, um portal que trava no corpo pendurava a chamada.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fetchEcidadaniaJson, fetchPage } from "../../src/scraper/ecidadania.js";
+import { fetchEcidadaniaJson, fetchPage, PRAZO_LEITURA_DE_AGORA_MS } from "../../src/scraper/ecidadania.js";
 
 const mockFetch = vi.fn();
 
@@ -57,6 +57,36 @@ describe("e-Cidadania: prazo no corpo", () => {
     });
     await vi.advanceTimersByTimeAsync(10_500);
     await esperado;
+  });
+
+  it.each([
+    ["o corpo", () => cabecalhosSemCorpo()],
+    ["os cabeçalhos", () => mockFetch.mockImplementation((_u: string, init: { signal: AbortSignal }) => new Promise((_ok, falha) => {
+      init.signal.addEventListener("abort", () => falha(Object.assign(new Error("aborted"), { name: "AbortError" })));
+    }))],
+  ])("leitura de agora: %s travando, desiste em 4 s e repete uma vez", async (_o, travar) => {
+    travar();
+    const opts = { prazoMs: PRAZO_LEITURA_DE_AGORA_MS };
+    const lida = fetchPage("/visualizacaoaudiencia?id=1", opts);
+    await vi.advanceTimersByTimeAsync(3_900);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    mockFetch.mockResolvedValueOnce(new Response("<html>ok</html>", { status: 200 }));
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(lida).resolves.toBe("<html>ok</html>");
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    const falha = expect(fetchPage("/visualizacaoaudiencia?id=1", opts)).rejects.toMatchObject({
+      message: "e-Cidadania: timeout (4s) ao acessar /visualizacaoaudiencia?id=1", retryable: true,
+    });
+    await vi.advanceTimersByTimeAsync(8_400);
+    await falha;
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("leitura de agora: página removida (404) não se repete", async () => {
+    mockFetch.mockImplementation(async () => new Response("", { status: 404 }));
+    await expect(fetchPage("/visualizacaoaudiencia?id=1", { prazoMs: PRAZO_LEITURA_DE_AGORA_MS })).rejects.toMatchObject({ retryable: false });
+    expect(mockFetch).toHaveBeenCalledOnce();
   });
 
   it("corpo que chega a tempo continua lido normalmente", async () => {

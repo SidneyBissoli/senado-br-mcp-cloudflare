@@ -286,6 +286,12 @@ export class CorpoForaDoPrazoError extends Error {
 export class PrazoDoCorpo {
   readonly #controller = new AbortController();
   readonly #inicio = Date.now();
+  readonly #totalMs: number;
+
+  /** `totalMs` = o orçamento da ida inteira (cabeçalhos + corpo); padrão, o da política. */
+  constructor(totalMs: number = UPSTREAM_POLICY.budgetMs) {
+    this.#totalMs = totalMs;
+  }
 
   /** Para passar na ida (`call.response(url, { signal })`). */
   get signal(): AbortSignal {
@@ -294,7 +300,7 @@ export class PrazoDoCorpo {
 
   /** Lê o corpo como texto; estourando o orçamento, lança `CorpoForaDoPrazoError`. */
   async texto(response: Response): Promise<string> {
-    const resta = UPSTREAM_POLICY.budgetMs - (Date.now() - this.#inicio);
+    const resta = this.#totalMs - (Date.now() - this.#inicio);
     const timer = setTimeout(() => this.#controller.abort(), Math.max(0, resta));
     try {
       return await response.text();

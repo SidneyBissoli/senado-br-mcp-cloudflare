@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.4.1] - 2026-12-15
+
+### Fixed
+
+- **Evento em aberto deixa de sair com a situação velha quando uma leitura do portal trava.** Cada tentativa de leitura ao
+  vivo passa a ter 4 s e a se repetir uma vez; antes, uma leitura travada gastava 10 s e a resposta caía na cópia do banco.
+
 ## [4.4.0] - 2026-12-15
 
 ### Added
