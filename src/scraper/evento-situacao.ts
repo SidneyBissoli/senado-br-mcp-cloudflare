@@ -6,34 +6,43 @@
  * do REST, com a legenda do formulário de busca: 1 sem data prevista (REGISTRADO), 2 agendado, 3 em
  * andamento, 4 encerrado, 5 cancelado, 6 suspenso.
  *
- * REGISTRADO, SUSPENSO e ARQUIVADO não têm valor próprio no contrato: aqui dão `null`, e quem chama decide
- * (a listagem cai na data; o detalhe e o REST, em "agendado").
+ * As situações saem com as palavras do portal (decisão do dono, 15/12/2026): até a 4.3.0, REGISTRADO e
+ * SUSPENSO saíam como "agendado". Sem a classe, a etiqueta visível da página ("Sem data prevista") diz o
+ * mesmo; por isso ela também está no mapa. Marca desconhecida dá `null`, e quem chama decide (a listagem
+ * cai na data; o detalhe e o REST, em "agendado"). Nenhum evento estava suspenso em 15/12/2026: a legenda
+ * vem do formulário de busca, e a classe SUSPENSO segue o padrão das outras.
  */
 
-export type SituacaoDoEvento = "agendado" | "em andamento" | "encerrado" | "cancelado";
+/** As situações que o portal publica, na ordem do formulário de busca dele. */
+export const SITUACOES_DO_EVENTO = ["sem data prevista", "agendado", "em andamento", "encerrado", "cancelado", "suspenso"] as const;
+export type SituacaoDoEvento = (typeof SITUACOES_DO_EVENTO)[number];
 
 /**
  * O evento saiu do portal: fora da listagem E com a página em 404/410 (41551, 15/12/2026). Não é situação
  * publicada: é o que o servidor conclui, como a `removida` das ideias; os demais campos são os últimos vistos.
  */
-export const EVENTO_REMOVIDO = "removido";
+export const EVENTO_REMOVIDO = "removido" as const;
 
 const POR_CLASSE: Record<string, SituacaoDoEvento> = {
+  REGISTRADO: "sem data prevista",
+  SEM_DATA_PREVISTA: "sem data prevista",
   AGENDADO: "agendado",
   EM_ANDAMENTO: "em andamento",
   REALIZADO: "encerrado",
   ENCERRADO: "encerrado",
   CANCELADO: "cancelado",
+  SUSPENSO: "suspenso",
 };
 
-const POR_ID: Record<number, SituacaoDoEvento> = { 2: "agendado", 3: "em andamento", 4: "encerrado", 5: "cancelado" };
+/** `situacaoAudienciaId` = a posição no formulário de busca, a partir de 1. */
+const POR_ID: Record<number, SituacaoDoEvento> = Object.fromEntries(SITUACOES_DO_EVENTO.map((s, i) => [i + 1, s]));
 
-/** Sufixo da classe (`EM_ANDAMENTO`) → situação, ou null quando o contrato não tem valor para ela. */
+/** Sufixo da classe (`EM_ANDAMENTO`) → situação, ou null para marca desconhecida. */
 export function situacaoDaClasse(sufixo: string | null | undefined): SituacaoDoEvento | null {
   return POR_CLASSE[(sufixo ?? "").toUpperCase()] ?? null;
 }
 
-/** `situacaoAudienciaId` do REST → situação, ou null quando o contrato não tem valor para ela. */
+/** `situacaoAudienciaId` do REST → situação, ou null para número desconhecido. */
 export function situacaoDoId(id: unknown): SituacaoDoEvento | null {
   return POR_ID[Number(id)] ?? null;
 }

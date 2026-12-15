@@ -119,8 +119,8 @@ export function buildDictionaryMarkdown(generatedAt?: string): string {
       "O único campo temporal é `referencePeriod` (carimbo do CSV).",
   );
   lines.push(
-    "- **Fidelidade conhecida (não corrigida nesta fase — é dívida de tool, não de dataset):** o status " +
-      "de eventos dobra `REGISTRADO`/\"sem data prevista\" em `agendado` (Recon §4.1).",
+    "- **Situação dos eventos antes de 15/12/2026:** \"sem data prevista\" (`REGISTRADO`) e \"suspenso\" " +
+      "eram gravados como `agendado` (Recon §4.1); desde então têm valor próprio.",
   );
   lines.push("");
 

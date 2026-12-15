@@ -144,7 +144,7 @@ describe("harmonizeRow — eventos (v2: enriquecido pelo detalhe)", () => {
     expect(rec.fields.videoUrl.value).toContain("youtube.com/embed");
   });
 
-  it("status documenta o fold REGISTRADO→agendado como caveat", () => {
+  it("status documenta como caveat que REGISTRADO era gravado como agendado", () => {
     const def = ENTITY_SCHEMAS.eventos.variables.find((v) => v.name === "status")!;
     expect(def.caveat).toMatch(/REGISTRADO/);
     expect(rec.fields.comissao.sourceField).toContain("sigla");

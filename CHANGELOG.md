@@ -6,6 +6,21 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-12-15
+
+### Added
+
+- **Situações `sem data prevista` e `suspenso` nos eventos do e-Cidadania** (decisão do dono), com as palavras do portal,
+  na lista, no detalhe e na coleta. Saíam como "agendado", o oposto do que o portal diz de um evento sem data.
+- **O filtro `status` de `senado_ecidadania_listar_eventos` aceita todas as situações**, inclusive `cancelado`, que a
+  descrição citava e o filtro recusava.
+
+### Changed
+
+- **`status: "agendado"` deixa de trazer os eventos sem data prevista e os suspensos.** Quem quer tudo o que ainda vai
+  acontecer soma os três.
+- Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.
+
 ## [4.3.0] - 2026-12-15
 
 ### Added

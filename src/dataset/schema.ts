@@ -441,14 +441,14 @@ const eventosSchema: EntitySchema = {
     {
       name: "status",
       type: "string",
-      description: "Situação do evento: \"agendado\" | \"em andamento\" | \"encerrado\" | \"cancelado\" | \"removido\" (retirado do portal; demais campos = último estado conhecido).",
+      description: "Situação do evento, nas palavras do portal: \"sem data prevista\" | \"agendado\" | \"em andamento\" | \"encerrado\" | \"cancelado\" | \"suspenso\"; ou \"removido\" (retirado do portal; demais campos = último estado conhecido).",
       sourceEndpoint: EP_EVENTOS_LISTING,
       sourceField: "sufixo da classe resumo-audiencia-STATUS (fallback por data)",
       operationalization:
-        "mapEventoStatus: CANCELADO→cancelado; REALIZADO/ENCERRADO→encerrado; AGENDADO→agendado; EM_ANDAMENTO→em andamento; sem classe → por data. \"removido\" quando o evento em aberto sai da listagem e a página dele responde HTTP 404 ou 410 (desde 15/12/2026).",
+        "mapEventoStatus: REGISTRADO→sem data prevista; SUSPENSO→suspenso; CANCELADO→cancelado; REALIZADO/ENCERRADO→encerrado; AGENDADO→agendado; EM_ANDAMENTO→em andamento; sem classe → por data. \"removido\" quando o evento em aberto sai da listagem e a página dele responde HTTP 404 ou 410 (desde 15/12/2026).",
       derived: true,
       caveat:
-        "Fidelidade (Recon §4.1): o sufixo REGISTRADO (sabatina \"sem data prevista\") cai em \"agendado\" — indistinguível dos agendados genuínos. Não corrigido nesta fase (é dívida de tool, não de dataset); apenas declarado.",
+        "Até 15/12/2026, os sufixos REGISTRADO (\"sem data prevista\") e SUSPENSO caíam em \"agendado\" (Recon §4.1): as versões do histórico anteriores a essa data não os distinguem. Em \"sem data prevista\", a data, quando há, é a que a página do evento ainda mostra, não um dia marcado.",
     },
     {
       name: "url",
