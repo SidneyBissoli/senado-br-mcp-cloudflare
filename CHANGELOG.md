@@ -6,6 +6,28 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-15
+
+### Added
+
+- **Evento retirado do portal sai com a situação `removido`**, em `senado_ecidadania_listar_eventos` (também no
+  filtro `status`) e `senado_ecidadania_obter_evento`, com os últimos dados conhecidos, como a `removida` das ideias.
+  O evento 41551 sumiu da listagem, a página dele responde 404, e ele seguia "agendado" para 08/12/2026. A ausência
+  sozinha não basta: é a página que decide.
+
+### Fixed
+
+- **Evento remarcado ou adiado saía com a data velha.** A data vem da página do evento, relida em rodízio de alguns
+  dias: o 41390 saía com 01/12/2026, e o portal dizia 16/12 às 14h. A coleta diária passa a reler a página de todo evento em aberto (15 páginas,
+  21 s em 15/12/2026), e as ferramentas conferem situação, data e hora no portal a cada pedido (em cache).
+- **Evento cancelado no dia seguia "agendado" até a coleta da madrugada.** Os cancelados ficam nas últimas páginas da
+  listagem; agora o evento em aberto que falta na primeira página tem a página dele lida na hora.
+
+### Changed
+
+- `senado_ecidadania_obter_evento` lê na hora a página inteira do evento em aberto (`origemDetalhe`: `ao-vivo`), porque
+  local, pauta e convidados também mudam até o dia. Com o portal fora do ar, fica o que a coleta viu.
+
 ## [4.2.0] - 2026-12-15
 
 ### Added

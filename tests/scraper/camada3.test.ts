@@ -193,8 +193,8 @@ describe("camada 3 — as ferramentas leem a cópia (servidor real, transporte e
   };
 
   beforeAll(async () => {
-    // Antes da data do evento 900: sem evento em aberto até hoje, a situação não é relida no portal
-    // (esse caminho está em `tests/tools/eventos-situacao.test.ts`).
+    // O evento 900 está encerrado: nada é relido no portal (o evento em aberto está em
+    // `tests/tools/eventos-situacao.test.ts`).
     vi.useFakeTimers({ toFake: ["Date"], now: AGORA });
     const db = d1De(bancoC3(linhasDeExemplo()));
     const server = createServer({ ECIDADANIA_DB: db } as never);
