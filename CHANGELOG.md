@@ -6,6 +6,23 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-15
+
+### Added
+
+- **`senado_listar_senadores` com `legislatura` traz o partido da época.** Cada item ganha `partidosNaLegislatura`
+  (filiações com data dentro dela) e, quando houver, `partidosSemData` (as que a fonte publica sem data, comuns até a
+  48ª legislatura).
+
+### Fixed
+
+- **O filtro `partido` com `legislatura` deixava nomes de fora sem avisar.** Ele usava o partido atual da lista, que as
+  legislaturas antigas nem trazem: ARENA na 45ª respondia 0 (são 62) e PSD na 57ª trazia 21 de 25. Agora usa as
+  filiações, devolve as datas em `filiacoes`, conta em `semPartidoNaFonte` quem não tem partido publicado e explica as
+  ressalvas em `aviso`. Um resultado vazio lista os partidos que existem na seleção.
+- **Siglas antigas são reconhecidas** (PMDB, PPS, PRB, PR e outras): a fonte publica até as filiações antigas com a
+  sigla atual. O filtro também deixa de depender de acento (`UNIAO` acha `UNIÃO`).
+
 ## [4.4.1] - 2026-12-15
 
 ### Fixed
