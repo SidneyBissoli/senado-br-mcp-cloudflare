@@ -18,6 +18,8 @@
  *      hora pelo `apply-d1.sh` — uma falha no meio não perde o que já foi lido, e o run seguinte
  *      retoma do último lote gravado. O vigia mede CADA lote antes de gravá-lo (ver lotes.ts). Uma
  *      linha `[eventos][andamento]` por lote, visível ao vivo na página do job.
+ *      Antes da fatia, a página de TODO evento em aberto é relida (fora do rodízio e sem mexer no cursor),
+ *      e a de quem sumiu da listagem: 404 = removido (ver eventos-abertos.ts).
  *   4. No fim, `out-eventos.sql` (todo o corpus: os da fatia voltam com o mesmo hash, sem segunda
  *      versão no histórico; os demais só com os campos de listagem) + run row 'ok' + cursor.
  *
@@ -43,6 +45,7 @@ import { mesclarCampo, vigiarCampos, descreverVigia } from "../../src/scraper/me
 import { fecharLote, LoteReprovadoError, LOTE_PADRAO, type Leitura } from "./lotes.js";
 import { descreverAndamento } from "./andamento.js";
 import { ligarArquivo, type ArquivoLigado } from "./arquivo-run.js";
+import { eventoSumido, lerEmAberto, selecionarEmAberto, TETO_EM_ABERTO, type LeiturasEmAberto } from "./eventos-abertos.js";
 
 // Arquivo bruto (B4, 15/11/2026): listagem, detalhe e fragmento de comentários de cada evento são
 // guardados antes de lidos. `sair` descarrega o índice pendente antes de encerrar o processo.
@@ -199,6 +202,7 @@ async function enrichSlice(
   existingHashes: Map<number, string>,
   existingComentHashes: Map<string, string>,
   cursor: { afterId: number; fullPasses: number; now: string },
+  emAberto: LeiturasEmAberto,
 ): Promise<EnrichResult> {
   const sliceIds = new Set(slice.map((it) => it.id));
   const eventoRecords: SyncRecord[] = [];
@@ -309,9 +313,27 @@ async function enrichSlice(
     if (lote.records.length >= LOTE || i === slice.length - 1) gravarLote();
   }
 
-  // Fora da fatia: preserva o detalhe já gravado, atualiza só campos de listagem.
+  // Fora da fatia: o evento em aberto leva a página relida agora; os demais preservam o detalhe já
+  // gravado e atualizam só os campos de listagem.
   for (const it of items) {
-    if (!sliceIds.has(it.id)) eventoRecords.push(toSyncRecord(preserveEvento(it, existingPayloads.get(it.id))));
+    if (sliceIds.has(it.id)) continue;
+    const prevJson = existingPayloads.get(it.id);
+    const detalhe = emAberto.detalhes.get(it.id);
+    eventoRecords.push(toSyncRecord(detalhe
+      ? buildEventoResumoEnriquecido({
+          id: it.id, titulo: it.titulo, comissao: it.comissao, status: it.status,
+          dataListagem: it.data, horaListagem: it.hora, comentariosListagem: it.comentarios,
+          detalhe, comentariosCanon: null,
+          guardado: prevJson ? (JSON.parse(prevJson) as Partial<EventoResumo>) : undefined,
+        })
+      : preserveEvento(it, prevJson)));
+  }
+  // Os que sumiram da listagem não estão em `items`: sem isto a linha ficaria "agendado" para sempre.
+  const listados = new Set(items.map((it) => it.id));
+  for (const id of [...emAberto.removidos, ...emAberto.detalhes.keys()]) {
+    const prevJson = existingPayloads.get(id);
+    const ev = listados.has(id) || !prevJson ? null : eventoSumido(id, prevJson, emAberto);
+    if (ev) eventoRecords.push(toSyncRecord(ev));
   }
 
   return { eventoRecords, detailFails, commentFails, enrichedCount, comentariosColetados, gravadas, comentariosGravados, lotes: seq.n, cursorGravado, horaDoCursor, leituras };
@@ -366,15 +388,30 @@ async function main(): Promise<void> {
   }
   const nextCursor = slice.length ? slice[slice.length - 1].id : afterId;
   const existingPayloads = readAllPayloads(ENTIDADE);
-  const existingHashes = new Map(readExistingMeta(ENTIDADE).map((r) => [r.id, r.content_hash]));
+  const existentes = readExistingMeta(ENTIDADE);
+  const existingHashes = new Map(existentes.map((r) => [r.id, r.content_hash]));
   const existingComentHashes = readComentarioHashes();
   console.log(
     `[eventos][slice] enriquecendo ${slice.length} de ${crawl.items.length} (cursor ${afterId}→${nextCursor}, passadas=${fullPasses}), gravados em lotes de ${LOTE}`,
   );
 
+  const alvo = selecionarEmAberto(crawl.items, existentes, new Set(slice.map((it) => it.id)));
+  const pedidos = alvo.listados.length + alvo.sumidos.length;
+  if (pedidos > TETO_EM_ABERTO) console.warn(`::warning title=Eventos em aberto::${pedidos} a reler, acima do teto de ${TETO_EM_ABERTO}; o excedente fica para o rodízio`);
+  const emAberto = await lerEmAberto(alvo, {
+    ler: fetchEventoDetalhe,
+    pausa: () => sleep(DETAIL_DELAY_MS),
+    acerto: () => disjuntor.sucesso(),
+    falha: (e, onde) => disjuntor.falha(e, onde),
+  });
+  console.log(
+    `[eventos][em-aberto] ${emAberto.detalhes.size} relidos de ${pedidos} (${alvo.listados.length} na listagem, ${alvo.sumidos.length} fora dela); ` +
+      `removidos do portal: ${[...emAberto.removidos].join(",") || "nenhum"}; falhas=${emAberto.falhas}`,
+  );
+
   let enriched: EnrichResult;
   try {
-    enriched = await enrichSlice(crawl.items, slice, existingPayloads, existingHashes, existingComentHashes, { afterId, fullPasses, now });
+    enriched = await enrichSlice(crawl.items, slice, existingPayloads, existingHashes, existingComentHashes, { afterId, fullPasses, now }, emAberto);
   } catch (e) {
     if (!(e instanceof LoteReprovadoError)) throw e;
     // Vigia reprovou um lote: o leitor deixou de reconhecer a página. Este lote não foi gravado; os

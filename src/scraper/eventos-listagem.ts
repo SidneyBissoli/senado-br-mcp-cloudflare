@@ -19,9 +19,9 @@
  * `<span class="data">`; the committee sigla is the token after "| " in `<em class="sigla">`.
  */
 
-import { ecidadaniaFetchError, extractId, extractDate, extractTime, fetchPage } from "./ecidadania.js";
+import { ecidadaniaFetchError, ehPaginaRemovida, extractId, extractDate, extractTime, fetchPage, obterEventoDetalhe } from "./ecidadania.js";
 import { decodeEntities } from "./entidades-html.js";
-import { situacaoDaClasse } from "./evento-situacao.js";
+import { EVENTO_REMOVIDO, situacaoDaClasse, type EventoDeAgora } from "./evento-situacao.js";
 
 export interface EventoListingItem {
   id: number;
@@ -97,15 +97,31 @@ export function findLastPageEventos(html: string): number {
 }
 
 /**
- * Situação de agora dos eventos da 1ª página da listagem (`[id, status]`). O portal a ordena por
+ * Situação, data e hora de agora dos eventos da 1ª página da listagem. O portal a ordena por
  * situação: em andamento, agendados, sem data prevista e os encerrados mais recentes, nessa ordem
- * (lido em 15/12/2026) — uma ida alcança todo evento que muda ao longo do dia. Página sem nenhum
+ * (lido em 15/12/2026) — uma ida alcança todo evento em aberto. Os cancelados ficam nas últimas
+ * páginas: quem falta aqui se resolve pela página dele (`lerEventoDeAgora`). Página sem nenhum
  * evento é molde que mudou, nunca "ninguém em andamento": lança.
  */
-export async function lerSituacoesDeAgora(): Promise<Array<[number, string]>> {
+export async function lerSituacoesDeAgora(): Promise<Array<{ id: number } & EventoDeAgora>> {
   const itens = parseEventoListingPage(await fetchPage(CAMINHO_SITUACOES_DE_AGORA));
   if (itens.length === 0) throw ecidadaniaFetchError("A listagem de eventos do e-Cidadania veio sem nenhum evento", true, "fonte");
-  return itens.map((e) => [e.id, e.status]);
+  return itens.map((e) => ({ id: e.id, status: e.status, data: e.data, hora: e.hora }));
+}
+
+/**
+ * Situação, data e hora de agora de UM evento, pela página dele. Página inexistente = removido (data e
+ * hora ficam com quem chama: são as últimas vistas). Página sem título é molde que mudou: lança.
+ */
+export async function lerEventoDeAgora(id: number): Promise<EventoDeAgora> {
+  try {
+    const d = await obterEventoDetalhe(id);
+    if (!d.titulo) throw ecidadaniaFetchError(`A página do evento ${id} do e-Cidadania veio sem título`, true, "fonte");
+    return { status: d.status, data: d.data, hora: d.hora };
+  } catch (e) {
+    if (ehPaginaRemovida(e)) return { status: EVENTO_REMOVIDO, data: null, hora: null };
+    throw e;
+  }
 }
 
 export const CAMINHO_SITUACOES_DE_AGORA = "/principalaudiencia?p=1";

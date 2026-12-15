@@ -110,7 +110,7 @@ export function linhasDeExemplo(): Record<string, Record<string, unknown>[]> {
     "eventos/eventos": [
       {
         id: 900, titulo: "Audiência", data: "2026-11-25", hora: "10:00", comissao: "CDH", comissaoNomeCompleto: "Comissão de Direitos Humanos",
-        local: "Plenário 2", descricao: "Debate", comentarios: 12, status: "agendado", url: "https://www12.senado.leg.br/ecidadania/visualizacaoaudiencia?id=900",
+        local: "Plenário 2", descricao: "Debate", comentarios: 12, status: "encerrado", url: "https://www12.senado.leg.br/ecidadania/visualizacaoaudiencia?id=900",
         origemResumo: "listagem", coletadoEmResumo: R, origemDetalhe: "arquivo", coletadoEmDetalhe: D, origemComentarios: "arquivo", coletadoEmComentarios: D,
       },
     ],

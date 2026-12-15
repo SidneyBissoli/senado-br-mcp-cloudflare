@@ -76,6 +76,20 @@ describe("D1 — eventos", () => {
     expect(t.comentarios.map((c) => c.comentarioId)).toEqual(["5", "7"]);
   });
 
+  it("página em 404 depois da última vista: em aberto vira removido, com os últimos dados; encerrado fica", () => {
+    const sumiu = (id: string, d: number) => leitura("eventos", id, "detalhe", d, f({ statusHttp: "404" }));
+    const listado = (id: string, d: number, status: string) => leitura("eventos", id, "listagem", d, f({ titulo: "Audiência", comissao: "CE", status }));
+    const obs = fundir([], [
+      det("1", 1, []), sumiu("1", 3),
+      det("2", 1, []), listado("2", 2, "encerrado"), sumiu("2", 3),
+      det("3", 1, []), sumiu("3", 2), listado("3", 4, "agendado"), // voltou à listagem
+    ]);
+    const t = tabelasDosEventos(obs, [], [], new Map());
+    expect(t.eventos.map((e) => [e.id, e.status, e.coletadoEmResumo, e.titulo, e.data])).toEqual([
+      ["1", "removido", dia(3), "Audiência", "2026-11-24"], ["2", "encerrado", dia(2), "Audiência", "2026-11-24"], ["3", "agendado", dia(4), "Audiência", "2026-11-24"],
+    ]);
+  });
+
   it("sem nada no arquivo: corpus em todos os blocos, comentários do corpus", () => {
     const t = tabelasDosEventos([], [corpus("2")], [{ eventoId: "2", comentarioId: "9", uf: "RJ", data: null, hora: null, texto: "x", momentoVideoUrl: null, convidadoAssociado: null }], new Map());
     expect([t.eventos[0].origemResumo, t.eventos[0].origemDetalhe, t.eventos[0].origemComentarios, t.eventos[0].comentarios]).toEqual(["corpus", "corpus", "corpus", 2]);

@@ -174,6 +174,17 @@ describe("a classe dos escritores — leitura vazia não apaga nenhum campo guar
     expect(r).toEqual(guardado);
   });
 
+  it("evento adiado: a data só some quando a listagem E a página, lidas agora, dizem que não há", () => {
+    const guardado = buildEventoResumo({ id: 7, titulo: "Sabatina", data: "2026-12-15", hora: "09:00", local: "Plenário 3", status: "agendado" });
+    const detalhe = { titulo: "Sabatina", descricao: null, data: null, hora: null, comissao: "CRE", comissaoNomeCompleto: null, local: null, status: "agendado", pauta: [], convidados: [], videoUrl: null };
+    const com = (o: object) => buildEventoResumoEnriquecido({ id: 7, status: "agendado", dataListagem: null, horaListagem: null, detalhe, guardado, ...o });
+    expect(com({})).toMatchObject({ data: null, hora: null, local: "Plenário 3" });
+    expect(com({ detalhe: null }).data).toBe("2026-12-15"); // página não lida
+    expect(com({ detalhe: { ...detalhe, titulo: "" } }).data).toBe("2026-12-15"); // página fora do molde
+    expect(com({ dataListagem: "2026-12-15" }).data).toBe("2026-12-15"); // a listagem ainda traz a data
+    expect(com({ status: "encerrado" }).data).toBe("2026-12-15"); // não é adiamento
+  });
+
   it("listagem de consultas — bloco sem placar dá null, não 0", () => {
     const html = `<div class="resumo-materia"><header><a href="visualizacaomateria?id=5">PL 5/2024</a></header><section><a href="x">Ementa</a></section></div>`;
     expect(parseConsultaListingPage(html)[0]).toMatchObject({ codigoMateria: 5, votosSim: null, votosNao: null });

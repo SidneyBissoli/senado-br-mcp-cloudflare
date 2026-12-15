@@ -15,8 +15,8 @@ import { UPSTREAM_TIMEOUT_MS } from "../types.js";
 import { USER_AGENT } from "../version.js";
 import { CorpoForaDoPrazoError, PrazoDoCorpo, upstreamCall } from "../throttle/upstream.js";
 import type { ErrorClass } from "../call-shape.js";
-import { situacaoDaClasse, situacaoDoId } from "./evento-situacao.js";
-import { lerBrNum, mesclarCampo } from "./mesclar.js";
+import { eventoEmAberto, situacaoDaClasse, situacaoDoId } from "./evento-situacao.js";
+import { apagarComMotivo, lerBrNum, mesclarCampo } from "./mesclar.js";
 import { lerIdeiaDetalhe, type IdeiaDetalhe, type ProposicaoDaIdeia } from "./ideia-detalhe.js";
 
 export const ECIDADANIA_BASE = "https://www12.senado.leg.br/ecidadania";
@@ -36,6 +36,11 @@ export const ECIDADANIA_BASE = "https://www12.senado.leg.br/ecidadania";
 export function ecidadaniaFetchError(message: string, retryable: boolean, classe?: ErrorClass, hint?: string): Error {
   return Object.assign(new Error(message), classe ? { retryable, classe } : { retryable }, hint ? { hint } : {});
 }
+/** A página pedida não existe no portal (404) ou foi retirada (410): resposta da fonte, não falha de ida. */
+export function ehPaginaRemovida(e: unknown): boolean {
+  return (e as { classe?: unknown } | null)?.classe === "nao_encontrado";
+}
+
 const isTransientStatus = (status: number) => status >= 500 || status === 429;
 
 /**
@@ -894,11 +899,16 @@ export function buildEventoResumoEnriquecido(fields: {
 }): EventoResumo {
   const d = fields.detalhe ?? null;
   const g = fields.guardado;
+  // Adiado sem nova data: a listagem E a página, lidas agora, dizem que não há data. Só as duas juntas
+  // apagam a guardada; uma leitura vazia sozinha não apaga nada (`mesclarCampo`).
+  const adiado = !!d?.titulo && !d.data && fields.dataListagem === null && eventoEmAberto(fields.status)
+    ? apagarComMotivo("evento adiado: a listagem e a página dizem sem data prevista")
+    : null;
   return buildEventoResumo({
     id: fields.id,
     titulo: d?.titulo || fields.titulo,
-    data: mesclarCampo(d?.data, g?.data) ?? fields.dataListagem ?? null,
-    hora: mesclarCampo(d?.hora, g?.hora) ?? fields.horaListagem ?? null,
+    data: mesclarCampo(adiado ?? d?.data, g?.data) ?? fields.dataListagem ?? null,
+    hora: mesclarCampo(adiado ?? d?.hora, g?.hora) ?? fields.horaListagem ?? null,
     comissao: fields.comissao ?? mesclarCampo(d?.comissao, g?.comissao),
     comissaoNomeCompleto: mesclarCampo(d?.comissaoNomeCompleto, g?.comissaoNomeCompleto),
     local: mesclarCampo(d?.local, g?.local),

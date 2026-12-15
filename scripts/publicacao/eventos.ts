@@ -4,7 +4,8 @@
  * pauta e os convidados (uma linha por item, na ordem da página) e os comentários (um por linha).
  *
  * Três blocos de página (decisão 2, com a página de comentários que só os eventos têm):
- *   RESUMO      — a leitura mais recente que traz título, comissão e situação (listagem ou detalhe);
+ *   RESUMO      — a leitura mais recente que traz título, comissão e situação (listagem ou detalhe); a página
+ *                 que passou a responder 404/410 depois dela torna "removido" o evento que estava em aberto;
  *   DETALHE     — `visualizacaoaudiencia`: data e hora canônicas (estudo A3), descrição, comissão por
  *                 extenso, local, vídeo, pauta e convidados;
  *   COMENTÁRIOS — o fragmento AJAX: a contagem canônica e os comentários um a um.
@@ -12,6 +13,7 @@
  */
 
 import type { Observacao } from "../observacoes/fundir.js";
+import { eventoEmAberto, EVENTO_REMOVIDO } from "../../src/scraper/evento-situacao.js";
 import { agruparPorId, compararIds, int, json, naLeitura, ultimaLeitura } from "./comum.js";
 
 export const URL_DO_EVENTO = "https://www12.senado.leg.br/ecidadania/visualizacaoaudiencia?id=";
@@ -130,6 +132,13 @@ export function tabelasDosEventos(
       Object.assign(e, { titulo: na.v("titulo"), comissao: na.v("comissao"), status: na.v("status"), origemResumo: res.fonte === "detalhe" ? "detalhe" : "listagem", coletadoEmResumo: res.r });
     } else if (c) {
       Object.assign(e, { titulo: c.titulo, comissao: c.comissao, status: c.status, origemResumo: "corpus", coletadoEmResumo: c.scrapedAt });
+    }
+
+    // Saiu do portal: a página responde 404/410 DEPOIS da última vez em que o evento foi visto. Título e
+    // comissão são os últimos conhecidos; a data do bloco é a da resposta, que é quem diz "removido".
+    const http = ultimaLeitura(os, (f) => f === "detalhe", "statusHttp");
+    if (http && res && http.r > res.r && eventoEmAberto(e.status) && ["404", "410"].includes(naLeitura(os, "detalhe", http.r).v("statusHttp") ?? "")) {
+      Object.assign(e, { status: EVENTO_REMOVIDO, origemResumo: "detalhe", coletadoEmResumo: http.r });
     }
 
     // Detalhe aberto emite `titulo`; a recusada só erroLeitura, o 404/410 só statusHttp.
