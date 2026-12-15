@@ -19,7 +19,7 @@
  * `<span class="data">`; the committee sigla is the token after "| " in `<em class="sigla">`.
  */
 
-import { ecidadaniaFetchError, ehPaginaRemovida, extractId, extractDate, extractTime, fetchPage, obterEventoDetalhe } from "./ecidadania.js";
+import { ecidadaniaFetchError, ehPaginaRemovida, extractId, extractDate, extractTime, fetchPage, obterEventoDetalhe, PRAZO_LEITURA_DE_AGORA_MS } from "./ecidadania.js";
 import { decodeEntities } from "./entidades-html.js";
 import { EVENTO_REMOVIDO, situacaoDaClasse, type EventoDeAgora } from "./evento-situacao.js";
 
@@ -98,7 +98,7 @@ export function findLastPageEventos(html: string): number {
  * evento é molde que mudou, nunca "ninguém em andamento": lança.
  */
 export async function lerSituacoesDeAgora(): Promise<Array<{ id: number } & EventoDeAgora>> {
-  const itens = parseEventoListingPage(await fetchPage(CAMINHO_SITUACOES_DE_AGORA));
+  const itens = parseEventoListingPage(await fetchPage(CAMINHO_SITUACOES_DE_AGORA, { prazoMs: PRAZO_LEITURA_DE_AGORA_MS }));
   if (itens.length === 0) throw ecidadaniaFetchError("A listagem de eventos do e-Cidadania veio sem nenhum evento", true, "fonte");
   return itens.map((e) => ({ id: e.id, status: e.status, data: e.data, hora: e.hora }));
 }
@@ -109,7 +109,7 @@ export async function lerSituacoesDeAgora(): Promise<Array<{ id: number } & Even
  */
 export async function lerEventoDeAgora(id: number): Promise<EventoDeAgora> {
   try {
-    const d = await obterEventoDetalhe(id);
+    const d = await obterEventoDetalhe(id, { prazoMs: PRAZO_LEITURA_DE_AGORA_MS });
     if (!d.titulo) throw ecidadaniaFetchError(`A página do evento ${id} do e-Cidadania veio sem título`, true, "fonte");
     return { status: d.status, data: d.data, hora: d.hora };
   } catch (e) {

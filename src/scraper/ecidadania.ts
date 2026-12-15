@@ -13,7 +13,7 @@
 import { UpstreamError as PkgUpstreamError } from "@sbissoli/mcp-upstream";
 import { UPSTREAM_TIMEOUT_MS } from "../types.js";
 import { USER_AGENT } from "../version.js";
-import { CorpoForaDoPrazoError, PrazoDoCorpo, upstreamCall } from "../throttle/upstream.js";
+import { CorpoForaDoPrazoError, PrazoDoCorpo, upstreamCall, upstreamIo } from "../throttle/upstream.js";
 import type { ErrorClass } from "../call-shape.js";
 import { eventoEmAberto, situacaoDaClasse, situacaoDoId } from "./evento-situacao.js";
 import { apagarComMotivo, lerBrNum, mesclarCampo } from "./mesclar.js";
@@ -47,18 +47,29 @@ const isTransientStatus = (status: number) => status >= 500 || status === 429;
  * Fetch an HTML page from e-Cidadania with descriptive errors.
  * `opts.ajax` sends the XHR headers the internal `ajax*` fragment endpoints expect
  * (`X-Requested-With: XMLHttpRequest`, wider `Accept`).
+ * `opts.prazoMs`: teto curto por tentativa (cabeçalhos + corpo), com UMA repetição se a falha for
+ * transitória, timeout incluído (ver `PRAZO_LEITURA_DE_AGORA_MS`).
  */
 export async function fetchPage(
   path: string,
-  opts: { ajax?: boolean; allowEmpty?: boolean } = {},
+  opts: { ajax?: boolean; allowEmpty?: boolean; prazoMs?: number } = {},
 ): Promise<string> {
-  const text = await idaEcidadania(
+  const ida = () => idaEcidadania(
     path,
     opts.ajax
       ? { Accept: "text/html,*/*", "User-Agent": USER_AGENT, "X-Requested-With": "XMLHttpRequest" }
       : { Accept: "text/html", "User-Agent": USER_AGENT },
     "e-Cidadania",
+    opts.prazoMs,
   );
+  let text: string;
+  try {
+    text = await ida();
+  } catch (e) {
+    if (opts.prazoMs === undefined || !(e as { retryable?: boolean }).retryable) throw e;
+    await upstreamIo.sleep(ESPERA_DA_REPETICAO_MS);
+    text = await ida();
+  }
   // AJAX comment fragments are legitimately empty for events with zero comments — allowEmpty
   // lets the caller treat "" as a valid (empty) result instead of a transient failure.
   if (!opts.allowEmpty && !text.trim()) {
@@ -94,6 +105,15 @@ export async function fetchEcidadaniaJson(endpoint: string): Promise<any[]> {
 }
 
 /**
+ * Teto por tentativa das leituras AO VIVO de eventos, que têm a cópia do banco como reserva. Medido em
+ * 15/12/2026: 3 de 28 idas do Worker travaram os 10 s inteiros e a resposta saiu com a situação velha,
+ * enquanto as boas levam até 1,7 s. Esperar 10 s por uma ida travada e não repetir trocava uma segunda
+ * tentativa barata por dado velho. A coleta fora do Worker segue com os 10 s e a repetição dela.
+ */
+export const PRAZO_LEITURA_DE_AGORA_MS = 4_000;
+const ESPERA_DA_REPETICAO_MS = 300;
+
+/**
  * A ida ao portal, pelo fetch comum do portfólio (desde a 3.11.0; antes um
  * `fetch` cru com timeout de 10 s e sem retry). Mesma política da API do Senado
  * (`upstreamSenado`: teto 10 s, 5xx/429/rede repetem, timeout não) e mesmo
@@ -107,14 +127,18 @@ export async function fetchEcidadaniaJson(endpoint: string): Promise<any[]> {
  * `response` o pacote só cobre até os cabeçalhos, e um portal que trava no
  * corpo pendurava a chamada (e o cron) sem prazo.
  */
-async function idaEcidadania(path: string, headers: Record<string, string>, rotulo: string): Promise<string> {
+async function idaEcidadania(path: string, headers: Record<string, string>, rotulo: string, prazoMs?: number): Promise<string> {
   const url = `${ECIDADANIA_BASE}${path}`;
-  const prazo = new PrazoDoCorpo();
+  const prazo = new PrazoDoCorpo(prazoMs);
   const foraDoPrazo = () =>
-    ecidadaniaFetchError(`${rotulo}: timeout (${UPSTREAM_TIMEOUT_MS / 1000}s) ao acessar ${path}`, true, "fonte");
+    ecidadaniaFetchError(`${rotulo}: timeout (${(prazoMs ?? UPSTREAM_TIMEOUT_MS) / 1000}s) ao acessar ${path}`, true, "fonte");
   let resp: Response;
   try {
-    resp = await upstreamCall().response(url, { headers, signal: prazo.signal });
+    resp = await upstreamCall().response(url, {
+      headers, signal: prazo.signal,
+      // Com prazo curto, uma tentativa por ida: quem repete é `fetchPage`, e o corpo ainda cabe no prazo.
+      ...(prazoMs === undefined ? {} : { timeoutMs: prazoMs, retries: 0 }),
+    });
   } catch (e) {
     if (!(e instanceof PkgUpstreamError)) throw e;
     switch (e.kind) {
@@ -755,7 +779,7 @@ export function parseEventoDetalhe(html: string): EventoDetalhe {
 }
 
 export async function obterEventoInternal(id: number) {
-  const html = await fetchPage(`/visualizacaoaudiencia?id=${id}`);
+  const html = await fetchPage(`/visualizacaoaudiencia?id=${id}`, { prazoMs: PRAZO_LEITURA_DE_AGORA_MS });
   const d = parseEventoDetalhe(html);
   const comentarioMatch = stripHtml(html).match(/(\d+)\s*coment[aá]rio/i);
 
@@ -779,8 +803,8 @@ export async function obterEventoInternal(id: number) {
 }
 
 /** Fetch + parse the corpus-facing event detail (canonical data/hora + v2 detail fields). */
-export async function obterEventoDetalhe(id: number): Promise<EventoDetalhe> {
-  const html = await fetchPage(`/visualizacaoaudiencia?id=${id}`);
+export async function obterEventoDetalhe(id: number, opts: { prazoMs?: number } = {}): Promise<EventoDetalhe> {
+  const html = await fetchPage(`/visualizacaoaudiencia?id=${id}`, opts);
   return parseEventoDetalhe(html);
 }
 
