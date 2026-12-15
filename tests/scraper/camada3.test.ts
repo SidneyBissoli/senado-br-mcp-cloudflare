@@ -270,6 +270,10 @@ describe("camada 3 — as ferramentas leem a cópia (servidor real, transporte e
     expect(i.ideias[0].dataCriacaoEstimada).toBe("2020-01-02");
     const e = await chamar("senado_ecidadania_listar_eventos");
     expect(e.eventos[0]).toMatchObject({ id: 900, origemResumo: "listagem" });
+    const daSituacao = e.eventos[0].status;
+    const outra = daSituacao === "agendado" ? "encerrado" : "agendado";
+    expect((await chamar("senado_ecidadania_listar_eventos", { status: daSituacao })).eventos.map((x: any) => x.id)).toContain(900);
+    expect((await chamar("senado_ecidadania_listar_eventos", { status: outra })).eventos.map((x: any) => x.id)).not.toContain(900);
     const v = await chamar("senado_ecidadania_consultas_votos", { uf: "SP" });
     expect(v.consultas.map((x: any) => x.id)).toEqual([77]);
     expect(v.consultas[0].recorteUf).toEqual({ uf: "SP", votosSim: 10, votosNao: 2, totalVotos: 12 });

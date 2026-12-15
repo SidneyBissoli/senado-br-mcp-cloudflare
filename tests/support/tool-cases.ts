@@ -1019,13 +1019,16 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
-    id: "ecidadania_listar_eventos-agendado",
+    // Sem filtro de status: o destaque do portal tem 5 vagas e, na hora das audiências, as 5 são
+    // de eventos em andamento (15/12/2026, 12h: nenhum agendado; minutos depois, só agendados).
+    // O filtro é provado sem rede, em `tests/scraper/camada3.test.ts`.
+    id: "ecidadania_listar_eventos-destaques",
     tool: "senado_ecidadania_listar_eventos",
-    args: { status: "agendado", limite: 2 },
+    args: { status: "todos", limite: 5 },
     fontes: ["ecidadania"],
-    protege: "eventos agendados trazem o link do portal",
+    protege: "os eventos em destaque trazem título, situação conhecida e o link do portal",
     check: (s) => {
-      todos(s.eventos, (e: Json) => e.status === "agendado" && String(e.url).startsWith("https://www12.senado.leg.br/ecidadania/"), "eventos");
+      todos(s.eventos, (e: Json) => e.titulo.length > 0 && ["agendado", "encerrado"].includes(e.status) && e.url === `https://www12.senado.leg.br/ecidadania/visualizacaoaudiencia?id=${e.id}`, "eventos");
       amostraParcialDeclarada(s.meta);
     },
   },
