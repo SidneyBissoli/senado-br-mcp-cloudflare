@@ -20,6 +20,26 @@ import {
 } from "../utils/janela.js";
 
 /**
+ * UF of the most recent mandate, or "". The source states the UF in
+ * `IdentificacaoParlamentar` only for whoever is seated today; for everyone else it lives
+ * in the mandate. Measured 15/12/2026 over 5.409 records of `/senador/lista/legislatura/N`:
+ * 5.202 lack it in the identification, none in the mandate, and no record mixes two UFs.
+ */
+export function ufDoMandatoMaisRecente(mandatos: unknown[]): string {
+  let uf = "";
+  let inicio = "";
+  for (const m of mandatos as any[]) {
+    if (!m?.UfParlamentar) continue;
+    const i = m.PrimeiraLegislaturaDoMandato?.DataInicio ?? "";
+    if (!uf || i > inicio) {
+      uf = m.UfParlamentar;
+      inicio = i;
+    }
+  }
+  return uf;
+}
+
+/**
  * `emExercicio` is NOT read from the record: none of the three list endpoints carries
  * a usable flag. The participation lives inside `Mandato` and only says titular/suplente
  * — and a suplente in `/senador/lista/atual` IS seated (11 of 81 on 30/10/2026). Until
@@ -36,7 +56,8 @@ export function parseSenadorResumo(parlamentar: any, emExercicio: boolean | null
     nome: id.NomeParlamentar || "",
     nomeCompleto: id.NomeCompletoParlamentar || id.NomeParlamentar || "",
     partido: m.Partido?.SiglaPartido || id.SiglaPartidoParlamentar || null,
-    uf: m.UfParlamentar || id.UfParlamentar || "",
+    // `Mandato` (atual/afastados) or `Mandatos.Mandato` (legislature list).
+    uf: m.UfParlamentar || id.UfParlamentar || ufDoMandatoMaisRecente(ensureArray(parlamentar.Mandatos?.Mandato)),
     foto: id.UrlFotoParlamentar || null,
     emExercicio,
   };
@@ -366,20 +387,27 @@ export async function fetchSenadorDetalhe(codigoSenador: number, baseUrl: string
     // sub-endpoint unavailable — keep the (empty) mandatos from the detail
   }
   const hoje = toBrasiliaIso(new Date()).slice(0, 10);
+  // The biographical detail omits the UF of whoever is not seated today.
+  const ufDosMandatos = detalhe.uf ? "" : ufDoMandatoMaisRecente(mandatosBrutos);
   return {
     path,
     fetchedAt,
     fromCache,
     mandatosLeitura,
+    camposDosMandatos: ufDosMandatos ? [...CAMPOS_DOS_MANDATOS, "uf"] : CAMPOS_DOS_MANDATOS,
     detalhe: {
       ...detalhe,
+      uf: detalhe.uf || ufDosMandatos,
       emExercicio: derivarEmExercicio(mandatosBrutos, hoje),
       mandatos: mandatosBrutos.map(parseMandato),
     },
   };
 }
 
-/** Campos do detalhe que vêm de `/senador/{codigo}/mandatos`, não do detalhe biográfico. */
+/**
+ * Campos do detalhe que vêm sempre de `/senador/{codigo}/mandatos`, não do detalhe biográfico.
+ * `uf` se junta a eles quando o biográfico não a traz (quem está fora do exercício).
+ */
 const CAMPOS_DOS_MANDATOS = ["mandatos", "emExercicio"];
 
 /**
@@ -400,6 +428,7 @@ export function provenanceSenadorDetalhe(
     fetchedAt: string;
     fromCache: boolean;
     mandatosLeitura?: { fetchedAt: string; fromCache: boolean };
+    camposDosMandatos?: string[];
     /** Só as chaves importam: elas nomeiam os campos de cada sub-fonte. */
     detalhe: Record<string, unknown>;
   },
@@ -408,17 +437,18 @@ export function provenanceSenadorDetalhe(
   const topo = { dataset_id, retrieved_at: leitura.fetchedAt };
   if (!leitura.mandatosLeitura) return provenanceFor("SENADO_LEGIS", baseUrl, leitura.path, topo);
   const base = baseUrl.replace(/\/$/, "");
+  const dosMandatos = leitura.camposDosMandatos ?? CAMPOS_DOS_MANDATOS;
   return provenanceFor("SENADO_LEGIS", baseUrl, leitura.path, {
     ...topo,
     field_sources: [
       {
-        fields: Object.keys(leitura.detalhe).filter((k) => !CAMPOS_DOS_MANDATOS.includes(k)),
+        fields: Object.keys(leitura.detalhe).filter((k) => !dosMandatos.includes(k)),
         source_url: `${base}${leitura.path}`,
         dataset_id,
         ...leituraDoCache(leitura),
       },
       {
-        fields: CAMPOS_DOS_MANDATOS,
+        fields: dosMandatos,
         source_url: `${base}${leitura.path}/mandatos`,
         dataset_id,
         ...leituraDoCache(leitura.mandatosLeitura),

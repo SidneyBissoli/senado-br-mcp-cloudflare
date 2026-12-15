@@ -93,6 +93,28 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "listar_senadores-legislatura-57-pi",
+    tool: "senado_listar_senadores",
+    args: { legislatura: 57, uf: "PI" },
+    fontes: ["legis"],
+    protege: "o filtro de UF na legislatura alcança também quem não está em exercício (suplentes do PI)",
+    check: (s) => {
+      todos(s.senadores, (x: Json) => x.uf === "PI", "senadores");
+      for (const codigo of [739, 742, 5898, 5900]) algum(s.senadores, (x: Json) => x.codigo === codigo, `senadores (${codigo})`);
+    },
+  },
+  {
+    id: "obter_senador-5900",
+    tool: "senado_obter_senador",
+    args: { codigoSenador: 5900 },
+    fontes: ["legis"],
+    protege: "suplente que não está em exercício sai com a UF do mandato",
+    check: (s) => {
+      assert.equal(s.nome, "Gil Paraibano");
+      assert.equal(s.uf, "PI");
+    },
+  },
+  {
     id: "obter_senador-5672",
     tool: "senado_obter_senador",
     args: { codigoSenador: 5672 },

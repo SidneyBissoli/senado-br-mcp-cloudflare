@@ -72,6 +72,17 @@ describe("parseSenadorResumo", () => {
     expect(result.uf).toBe("SP");
   });
 
+  it("reads the UF from the legislature list's mandates when the identification omits it", () => {
+    const mandato = (UfParlamentar: string, DataInicio: string) => ({ UfParlamentar, PrimeiraLegislaturaDoMandato: { DataInicio } });
+    const p = (Mandato: unknown) => ({ IdentificacaoParlamentar: { CodigoParlamentar: "739" }, Mandatos: { Mandato } });
+    expect(parseSenadorResumo(p([mandato("PI", "2019-02-01")])).uf).toBe("PI");
+    // Object instead of array, and the most recent mandate wins whatever the order.
+    expect(parseSenadorResumo(p(mandato("PI", "2019-02-01"))).uf).toBe("PI");
+    expect(parseSenadorResumo(p([mandato("MA", "1971-02-01"), mandato("AP", "1991-02-01")])).uf).toBe("AP");
+    expect(parseSenadorResumo(p([mandato("AP", "1991-02-01"), mandato("MA", "1971-02-01")])).uf).toBe("AP");
+    expect(parseSenadorResumo(p([])).uf).toBe("");
+  });
+
   it("defaults codigo to 0 when missing", () => {
     const result = parseSenadorResumo({});
     expect(result.codigo).toBe(0);

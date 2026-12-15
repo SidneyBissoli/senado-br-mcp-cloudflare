@@ -6,6 +6,17 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.1.6] - 2026-12-15
+
+### Fixed
+
+- **Senador fora de exercício saía sem UF, e o filtro por estado o perdia sem avisar.** A fonte só traz a UF na
+  identificação de quem está em exercício; para os demais ela está no mandato, que `senado_listar_senadores` com
+  `legislatura` e `senado_obter_senador` não liam. Na legislatura 57, 162 de 245 nomes saíam com `uf` vazia, e o
+  filtro `uf: "PI"` devolvia 2 senadores, sem o titular afastado em 10/12/2026 nem os suplentes. Medido em
+  15/12/2026 em 5.409 registros de 56 legislaturas: a UF está sempre no mandato. No detalhe, a proveniência passa a
+  atribuir `uf` à leitura dos mandatos quando ela vem de lá. Vale também para o `fetch` de senador.
+
 ### Changed
 
 - **Override `ws` removido, que o sentinela achou redundante no PR do Dependabot #260:** o miniflare passou a

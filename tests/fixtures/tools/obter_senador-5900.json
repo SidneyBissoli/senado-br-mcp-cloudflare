@@ -1,0 +1,171 @@
+{
+  "caso": "obter_senador-5900",
+  "tool": "senado_obter_senador",
+  "args": {
+    "codigoSenador": 5900
+  },
+  "gravadoEm": "2026-12-15T15:39:53.921Z",
+  "interacoes": [
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/senador/5900.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "DetalheParlamentar": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/DetalheParlamentarv6.xsd",
+          "Metadados": {
+            "Versao": "15/12/2026 12:39:52",
+            "VersaoServico": "6",
+            "DataVersaoServico": "2021-09-09",
+            "DescricaoDataSet": "Retorna os detalhes de um Senador informado no parâmetro."
+          },
+          "Parlamentar": {
+            "IdentificacaoParlamentar": {
+              "CodigoParlamentar": "5900",
+              "NomeParlamentar": "Gil Paraibano",
+              "NomeCompletoParlamentar": "Gil Marques de Medeiros",
+              "SexoParlamentar": "Masculino",
+              "SiglaPartidoParlamentar": "PP"
+            },
+            "DadosBasicosParlamentar": {
+              "DataNascimento": "1947-08-10",
+              "Naturalidade": "Malta",
+              "UfNaturalidade": "PB"
+            },
+            "OutrasInformacoes": {
+              "Servico": [
+                {
+                  "NomeServico": "ApartesParlamentar",
+                  "DescricaoServico": "Apartes do parlamentar",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/apartes?v=5"
+                },
+                {
+                  "NomeServico": "CargoParlamentar",
+                  "DescricaoServico": "Cargos do parlamentar ao longo do(s) mandato(s).",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/cargos?v=5"
+                },
+                {
+                  "NomeServico": "DiscursosParlamentar",
+                  "DescricaoServico": "Discursos do parlamentar. Se não informar o período, serão retornados os discursos dos últimos 30 dias.",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/discursos?v=5"
+                },
+                {
+                  "NomeServico": "FiliacaoParlamentar",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/filiacoes?v=5"
+                },
+                {
+                  "NomeServico": "HistoricoAcademicoParlamentar",
+                  "DescricaoServico": "Retorna o histporico acadêmico do parlamentar.",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/historicoAcademico/5900/historicoAcademico?v=1"
+                },
+                {
+                  "NomeServico": "LicencaParlamentar",
+                  "DescricaoServico": "Licenças do parlamentar.",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/licencas?v=6"
+                },
+                {
+                  "NomeServico": "LiderancaParlamentar",
+                  "DescricaoServico": "Cargos de liderança do parlamentar ao longo do(s) mandato(s)",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/liderancas?v=5"
+                },
+                {
+                  "NomeServico": "MandatoParlamentar",
+                  "DescricaoServico": "Mandatos do parlamentar (atual e anteriores, se houver)",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/mandatos?v=5"
+                },
+                {
+                  "NomeServico": "MateriasAutoriaParlamentar",
+                  "DescricaoServico": "Matérias de autoria ou coautoria do parlamentar",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/autorias?v=7"
+                },
+                {
+                  "NomeServico": "MateriasRelatoriaParlamentar",
+                  "DescricaoServico": "Matérias de relatoria do parlamentar",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/relatorias?v=6"
+                },
+                {
+                  "NomeServico": "MembroComissaoParlamentar",
+                  "DescricaoServico": "Comissões em que o parlamentar é (ou foi) membro",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/comissoes?v=5"
+                },
+                {
+                  "NomeServico": "ProfissaoParlamentar",
+                  "DescricaoServico": "Retorna a(s) profissão(ões) do parlamentar.",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/profissao/5900/profissoes?v=1"
+                },
+                {
+                  "NomeServico": "VotacaoParlamentar",
+                  "DescricaoServico": "Votos do parlamentar ao longo do(s) mandato(s)",
+                  "UrlServico": "https://legis.senado.leg.br/dadosabertos/senador/5900/votacoes?v=7"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "url": "https://legis.senado.leg.br/dadosabertos/senador/5900/mandatos.json",
+      "status": 200,
+      "contentType": "application/json",
+      "json": {
+        "MandatoParlamentar": {
+          "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/MandatoParlamentarv5.xsd",
+          "Metadados": {
+            "Versao": "15/12/2026 12:39:52",
+            "VersaoServico": "5",
+            "DataVersaoServico": "2021-09-09",
+            "DescricaoDataSet": "Retorna a relação dos Mandatos do Senador informado no parâmetro."
+          },
+          "Parlamentar": {
+            "Codigo": "5900",
+            "Nome": "Gil Paraibano",
+            "Mandatos": {
+              "Mandato": [
+                {
+                  "CodigoMandato": "524",
+                  "UfParlamentar": "PI",
+                  "PrimeiraLegislaturaDoMandato": {
+                    "NumeroLegislatura": "56",
+                    "DataInicio": "2019-02-01",
+                    "DataFim": "2023-01-31"
+                  },
+                  "SegundaLegislaturaDoMandato": {
+                    "NumeroLegislatura": "57",
+                    "DataInicio": "2023-02-01",
+                    "DataFim": "2027-01-31"
+                  },
+                  "DescricaoParticipacao": "2º Suplente",
+                  "Titular": {
+                    "DescricaoParticipacao": "Titular",
+                    "CodigoParlamentar": "739",
+                    "NomeParlamentar": "Ciro Nogueira"
+                  },
+                  "Suplentes": {
+                    "Suplente": [
+                      {
+                        "DescricaoParticipacao": "1º Suplente",
+                        "CodigoParlamentar": "5898",
+                        "NomeParlamentar": "Eliane Nogueira"
+                      }
+                    ]
+                  },
+                  "Partidos": {
+                    "Partido": {
+                      "CodigoPartido": "418",
+                      "Sigla": "PP",
+                      "Nome": "Progressistas",
+                      "DataFiliacao": "2026-12-15"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
