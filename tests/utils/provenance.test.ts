@@ -481,6 +481,19 @@ describe("tools que fundem uma 2ª leitura declaram as duas e o topo é a mais a
       expect(mandatos.served_from_cache).toBe(true);
     });
 
+    it("`uf` read from the mandates is attributed to them, not to the biographical detail", () => {
+      const p = provenanceSenadorDetalhe("https://legis/dadosabertos", 5, {
+        path: "/senador/5",
+        ...novo,
+        mandatosLeitura: velhoDoCache,
+        camposDosMandatos: ["mandatos", "emExercicio", "uf"],
+        detalhe: { ...detalhe, uf: "PI" },
+      });
+      const [bio, mandatos] = p.field_sources!;
+      expect(bio.fields).not.toContain("uf");
+      expect(mandatos.fields).toContain("uf");
+    });
+
     it("mandatos that failed are not a sub-source (the fields come from nowhere)", () => {
       const p = provenanceSenadorDetalhe("https://legis/dadosabertos", 5, {
         path: "/senador/5",
