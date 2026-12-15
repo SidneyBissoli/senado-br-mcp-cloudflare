@@ -1050,7 +1050,7 @@ export const TOOL_CASES: ToolCase[] = [
     fontes: ["ecidadania"],
     protege: "os eventos em destaque trazem título, situação conhecida e o link do portal",
     check: (s) => {
-      todos(s.eventos, (e: Json) => e.titulo.length > 0 && ["agendado", "encerrado"].includes(e.status) && e.url === `https://www12.senado.leg.br/ecidadania/visualizacaoaudiencia?id=${e.id}`, "eventos");
+      todos(s.eventos, (e: Json) => e.titulo.length > 0 && ["agendado", "em andamento", "encerrado", "cancelado"].includes(e.status) && e.url === `https://www12.senado.leg.br/ecidadania/visualizacaoaudiencia?id=${e.id}`, "eventos");
       amostraParcialDeclarada(s.meta);
     },
   },

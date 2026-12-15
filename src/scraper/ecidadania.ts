@@ -15,6 +15,7 @@ import { UPSTREAM_TIMEOUT_MS } from "../types.js";
 import { USER_AGENT } from "../version.js";
 import { CorpoForaDoPrazoError, PrazoDoCorpo, upstreamCall } from "../throttle/upstream.js";
 import type { ErrorClass } from "../call-shape.js";
+import { situacaoDaClasse, situacaoDoId } from "./evento-situacao.js";
 import { lerBrNum, mesclarCampo } from "./mesclar.js";
 import { lerIdeiaDetalhe, type IdeiaDetalhe, type ProposicaoDaIdeia } from "./ideia-detalhe.js";
 
@@ -32,7 +33,7 @@ export const ECIDADANIA_BASE = "https://www12.senado.leg.br/ecidadania";
  * frase, "falha de rede ao acessar" e "retornou HTTP 429/400/403" caíam em
  * `outro`. Sem ela, vale a frase, como sempre.
  */
-function ecidadaniaFetchError(message: string, retryable: boolean, classe?: ErrorClass, hint?: string): Error {
+export function ecidadaniaFetchError(message: string, retryable: boolean, classe?: ErrorClass, hint?: string): Error {
   return Object.assign(new Error(message), classe ? { retryable, classe } : { retryable }, hint ? { hint } : {});
 }
 const isTransientStatus = (status: number) => status >= 500 || status === 429;
@@ -590,10 +591,6 @@ export async function listarEventosInternal(params: { status?: string; comissao?
     const dataStr = dateMatch ? `${year}-${dateMatch[2]}-${dateMatch[1]}` : null;
     const horaStr = timeMatch ? `${timeMatch[1]}:${timeMatch[2]}` : null;
 
-    // situacaoAudienciaId: 2 = agendado, 3 = realizado/encerrado
-    let status = "agendado";
-    if (item.situacaoAudienciaId === 3 || item.situacaoAudienciaId === 4) status = "encerrado";
-
     return buildEventoResumo({
       id: item.id,
       titulo: item.titulo || item.tituloAbreviado || "",
@@ -601,7 +598,7 @@ export async function listarEventosInternal(params: { status?: string; comissao?
       hora: horaStr,
       comissao: item.sigla || null,
       comentarios: item.qtdComentario || 0,
-      status,
+      status: situacaoDoId(item.situacaoAudienciaId) ?? "agendado",
     });
   });
 
@@ -721,18 +718,12 @@ export function parseEventoDetalhe(html: string): EventoDetalhe {
   const localMatch = html.match(/class="audiencia-local"[^>]*>([^<]+)</);
   const local = localMatch ? stripHtml(localMatch[1]) || null : null;
 
-  // Status from class on #audiencia div: situacao-audiencia-AGENDADO / REALIZADO / CANCELADO
-  const statusClassMatch = html.match(/class="situacao-audiencia-([A-Z]+)"/);
-  let status = "agendado";
-  if (statusClassMatch) {
-    const st = statusClassMatch[1].toUpperCase();
-    if (st === "REALIZADO" || st === "ENCERRADO") status = "encerrado";
-    else if (st === "CANCELADO") status = "cancelado";
-  } else {
-    // Fallback: check status tag
-    const statusTag = tags.find((t) => /agendad|realizad|encerrad|cancelad/i.test(t));
-    if (statusTag?.toLowerCase().includes("realizad") || statusTag?.toLowerCase().includes("encerrad")) status = "encerrado";
-  }
+  // Status from class on #audiencia div: situacao-audiencia-AGENDADO / EM_ANDAMENTO / ENCERRADO / CANCELADO.
+  // Without the class, the visible tag says the same thing in words ("Em andamento").
+  const statusClassMatch = html.match(/class="situacao-audiencia-([A-Z_]+)"/);
+  const status = (statusClassMatch
+    ? situacaoDaClasse(statusClassMatch[1])
+    : tags.map((t) => situacaoDaClasse(t.replace(/\s+/g, "_"))).find((s) => s !== null)) ?? "agendado";
 
   // Convidados: <p class="titulo-convidados"><span>NAME</span></p> (nomes públicos — mantidos)
   const convidados: string[] = [];

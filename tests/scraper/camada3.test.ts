@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { createServer } from "../../src/server.js";
@@ -193,6 +193,9 @@ describe("camada 3 — as ferramentas leem a cópia (servidor real, transporte e
   };
 
   beforeAll(async () => {
+    // Antes da data do evento 900: sem evento em aberto até hoje, a situação não é relida no portal
+    // (esse caminho está em `tests/tools/eventos-situacao.test.ts`).
+    vi.useFakeTimers({ toFake: ["Date"], now: AGORA });
     const db = d1De(bancoC3(linhasDeExemplo()));
     const server = createServer({ ECIDADANIA_DB: db } as never);
     const [ct, st] = InMemoryTransport.createLinkedPair();
@@ -200,6 +203,7 @@ describe("camada 3 — as ferramentas leem a cópia (servidor real, transporte e
     await Promise.all([server.connect(st), client.connect(ct)]);
   });
   afterAll(async () => {
+    vi.useRealTimers();
     await client.close();
   });
 

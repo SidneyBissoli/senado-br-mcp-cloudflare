@@ -24,6 +24,7 @@
  */
 
 import { parseBrNum, extractId } from "../../src/scraper/ecidadania.js";
+import { decodeEntities } from "../../src/scraper/entidades-html.js";
 
 export interface ListingItem {
   /** e-Cidadania matter code (== codigoMateria), from visualizacaomateria?id=. */
@@ -38,21 +39,6 @@ export interface ListingItem {
   identificacao: string | null;
   /** Ementa text, when present on the listing. */
   ementa: string | null;
-}
-
-/** Decode the handful of HTML entities that appear in listing anchor text. */
-export function decodeEntities(s: string): string {
-  // `&amp;` goes LAST: decoded first, `&amp;lt;` (the literal text "&lt;") would become "<".
-  return s
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)))
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /**

@@ -25,7 +25,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseComentariosAudiencia, parseConsultaDetalheCorpus, parseEventoDetalhe } from "../../src/scraper/ecidadania.js";
 import { parseVotosCsv } from "../ingest-ecidadania/csv.js";
-import { parseEventoListingPage } from "../ingest-ecidadania/eventos-listing.js";
+import { parseEventoListingPage } from "../../src/scraper/eventos-listagem.js";
 import { parseConsultaListingPage } from "../ingest-ecidadania/listing.js";
 import type { Fato, Fonte } from "./fatos.js";
 import type { Leitura } from "./fundir.js";
@@ -201,8 +201,8 @@ export function versaoDoLeitorC5(entidade: EntidadeC5): string {
   const aqui = dirname(fileURLToPath(import.meta.url));
   const comuns = ["fatos-c5.ts", "fundir.ts"];
   const proprios: Record<EntidadeC5, string[]> = {
-    consultas: ["../ingest-ecidadania/listing.ts", "../../src/scraper/ecidadania.ts"],
-    eventos: ["../ingest-ecidadania/eventos-listing.ts", "../../src/scraper/ecidadania.ts"],
+    consultas: ["../ingest-ecidadania/listing.ts", "../../src/scraper/entidades-html.ts", "../../src/scraper/ecidadania.ts"],
+    eventos: ["../../src/scraper/eventos-listagem.ts", "../../src/scraper/evento-situacao.ts", "../../src/scraper/entidades-html.ts", "../../src/scraper/ecidadania.ts"],
     consultas_votos: ["../ingest-ecidadania/csv.ts"],
   };
   const h = createHash("sha256").update(entidade);

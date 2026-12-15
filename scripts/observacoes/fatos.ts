@@ -151,7 +151,7 @@ export function fonteDaUrl(url: string): TipoDePagina | null {
 export function versaoDoLeitor(): string {
   const h = createHash("sha256");
   const aqui = dirname(fileURLToPath(import.meta.url));
-  for (const rel of ["fatos.ts", "fundir.ts", "linhas.ts", "../../src/scraper/ideia-detalhe.ts", "../../src/scraper/ecidadania.ts", "../ingest-ecidadania/ideias-listing.ts", "../ingest-ecidadania/listing.ts"]) {
+  for (const rel of ["fatos.ts", "fundir.ts", "linhas.ts", "../../src/scraper/ideia-detalhe.ts", "../../src/scraper/ecidadania.ts", "../ingest-ecidadania/ideias-listing.ts", "../../src/scraper/entidades-html.ts"]) {
     // Fim de linha normalizado: o mesmo código dá a mesma versão no Windows (CRLF) e no CI (LF).
     h.update(readFileSync(join(aqui, rel), "utf8").replace(/\r\n/g, "\n"));
   }
