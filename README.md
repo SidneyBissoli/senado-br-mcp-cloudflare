@@ -1,10 +1,12 @@
 # Servidor MCP da Transparência · DataSenado
 
-O DataSenado mantém esta versão do [projeto original de Sidney da Silva Pereira Bissoli](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare). Ela permite consultar dados públicos do Senado Federal pelo seu assistente de inteligência artificial.
+O **Senado Federal** institucionalizou este projeto a partir do [MCP original desenvolvido por Sidney da Silva Pereira Bissoli](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare). O Instituto de Pesquisa DataSenado mantém esta versão, que permite consultar dados públicos do Senado por meio de assistentes de inteligência artificial.
+
+Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional, escreva para o DataSenado em [datasenado@senado.leg.br](mailto:datasenado@senado.leg.br).
 
 **Como conectar** — Abra a página do serviço e selecione **Copiar endereço**. No seu aplicativo, adicione um servidor MCP remoto, cole o endereço e escolha **Streamable HTTP**. O endereço funciona com ou sem o sufixo `/mcp`.
 
-[Alterações do DataSenado](https://github.com/DataSenado/senado-br-mcp/compare/37c2425...ded5af5) · [Secretaria de Transparência](mailto:transparencia@senado.leg.br)
+[Alterações do DataSenado](https://github.com/DataSenado/senado-br-mcp/compare/37c2425...ded5af5)
 
 ## Documentação do projeto original
 
@@ -24,7 +26,7 @@ Os endereços de serviço, indicadores e instruções de hospedagem a seguir se 
 [![License: MIT](https://img.shields.io/github/license/SidneyBissoli/senado-br-mcp-cloudflare)](LICENSE)
 [![Status](https://img.shields.io/website?url=https%3A%2F%2Fsenado.sidneybissoli.com%2Fhealth&up_message=online&down_message=offline&label=status)](https://senado.sidneybissoli.com/status)
 
-🇧🇷 [Leia em Português](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare/blob/master/LEIA-ME.md)
+🇧🇷 [Leia em Português](LEIA-ME.md)
 
 A **public, hosted** MCP server that gives AI assistants live, structured access to **Brazilian Senate open data** — **no installation, no account, no API key**. Point your MCP client at the hosted endpoint and start asking about senators, bills, votes, expenses, and more. It runs on Cloudflare Workers over Streamable HTTP.
 
