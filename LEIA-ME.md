@@ -1,4 +1,14 @@
-# Senado Brasil MCP Server
+# Servidor MCP da Transparência · DataSenado
+
+O DataSenado mantém esta versão do [projeto original de Sidney da Silva Pereira Bissoli](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare). Ela permite consultar dados públicos do Senado Federal pelo seu assistente de inteligência artificial.
+
+**Como conectar** — Abra a página do serviço e selecione **Copiar endereço**. No seu aplicativo, adicione um servidor MCP remoto, cole o endereço e escolha **Streamable HTTP**. O endereço funciona com ou sem o sufixo `/mcp`.
+
+[Alterações do DataSenado](https://github.com/DataSenado/senado-br-mcp/compare/37c2425...ded5af5) · [Secretaria de Transparência](mailto:transparencia@senado.leg.br)
+
+## Documentação do projeto original
+
+Os endereços de serviço, indicadores e instruções de hospedagem a seguir se referem ao projeto original.
 
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-1f6feb)
