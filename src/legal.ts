@@ -6,7 +6,7 @@ export const TERMS_PATHS = new Set(["/terms", "/terms-of-use"]);
 export const PRIVACY_URL = `${SITE_ORIGIN}/privacy`;
 export const TERMS_URL = `${SITE_ORIGIN}/terms`;
 
-const UPDATED_AT = "2026-06-28";
+const UPDATED_AT = "2026-12-17";
 export const CONTACT_EMAIL = "sbissoli76@gmail.com";
 
 /**
@@ -60,7 +60,13 @@ const privacyBody = `
     <p>The service returns public information from official open-data sources, including legislative data, administrative data, and public e-Cidadania content. Some public source records may include names, roles, compensation, expenses, procurement data, comments, or other information that the source itself makes public.</p>
 
     <h2>Logs and analytics</h2>
-    <p>Operational logs may include request method, path, status code, latency, error class, cache/live indicators, and aggregate tool-use metrics. The service is not designed to store full user prompts, authentication headers, or a database of individual user queries.</p>
+    <p>The service does not log query content, the values of tool parameters, request bodies, full user prompts or authentication headers, and keeps no database of individual user queries. What it records:</p>
+    <ul>
+      <li><strong>Per-call telemetry:</strong> for each call, the tool name, the outcome (and error class), the names of the parameters used (never their values), the country and the network organisation of the request as reported by Cloudflare, whether the answer came from cache, and how many requests to the Senate's open-data endpoints it took. No IP address and no query content are recorded.</li>
+      <li><strong>MCP session id and client name:</strong> on each <code>initialize</code> the service issues a random session id (UUID v4) and the client echoes it on later requests. It is kept only in the usage telemetry, to link the messages of one handshake; it identifies neither a person nor a device. The name of the client software declared in the handshake (<code>clientInfo.name</code>, normalised) is recorded on the handshake line only.</li>
+      <li><strong>Request logs</strong> (Cloudflare Workers Logs) carry only the HTTP method, path, response status and latency, never the request body, tool arguments or client IP.</li>
+      <li><strong>Aggregate counters</strong> (requests, errors, tool calls, cache hits, upstream calls) per running instance, publicly visible at <code>/metrics</code>, with no IP addresses and no query content.</li>
+    </ul>
     <p>Cloudflare, as the hosting provider, may process standard network metadata such as IP address, user agent, and request timing to deliver and secure the service. If you use the service through ChatGPT or another client, that client may process your messages under its own privacy policy.</p>
 
     <h2>Retention</h2>
