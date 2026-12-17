@@ -6,6 +6,17 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [4.5.1] - 2026-12-17
+
+### Fixed
+
+- **O servidor do Senado apontava para o domínio do projeto original.** O `serverInfo` do handshake (site e ícone que
+  os clientes MCP exibem), o `server.json`, o domínio do widget do app da OpenAI e o aviso do e-Cidadania que indica
+  onde está o acervo completo usavam `senado.sidneybissoli.com`. Passam a usar o endereço da instalação do Senado
+  (`https://mcp.senado.leg.br/transparencia`, `SITE_URL` em `src/institutional.ts`), que serve o próprio ícone em
+  `/icon.jpg`. Sem isso, desligar o servidor original deixaria o do Senado sem ícone e mandaria os usuários para um
+  serviço desativado.
+
 ## [4.5.0] - 2026-12-15
 
 ### Added

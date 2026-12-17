@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "4.5.0",
-    "sha256": "0c3e6b04f01be98cca723a6623e4d1808f7afa09a30999741af02e1282e34540",
+    "versao": "4.5.1",
+    "sha256": "f499d396dedc263c1e328d55101a49e5d2f93d4fd80fd452ad041650cb9c376b",
     "conteudo": {
       "full": {
         "initialize": {
@@ -26,12 +26,12 @@
                 "sizes": [
                   "512x512"
                 ],
-                "src": "https://senado.sidneybissoli.com/icon.jpg"
+                "src": "https://mcp.senado.leg.br/transparencia/icon.jpg"
               }
             ],
             "name": "senado-br-mcp",
             "title": "Dados Abertos Senado BR MCP",
-            "websiteUrl": "https://senado.sidneybissoli.com"
+            "websiteUrl": "https://mcp.senado.leg.br/transparencia"
           }
         },
         "prompts": [
@@ -31277,12 +31277,12 @@
                 "sizes": [
                   "512x512"
                 ],
-                "src": "https://senado.sidneybissoli.com/icon.jpg"
+                "src": "https://mcp.senado.leg.br/transparencia/icon.jpg"
               }
             ],
             "name": "senado-br-mcp",
             "title": "Dados Abertos Senado BR MCP",
-            "websiteUrl": "https://senado.sidneybissoli.com"
+            "websiteUrl": "https://mcp.senado.leg.br/transparencia"
           }
         },
         "prompts": [
