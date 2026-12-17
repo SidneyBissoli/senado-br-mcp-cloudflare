@@ -9,11 +9,8 @@ name: Contract tests (upstream shape drift)
 # network-free); see docs/contract-tests.pt-BR.md.
 
 on:
-  schedule:
-    # Monday 03:20 America/Sao_Paulo (06:20 UTC). Nightly until 2026-10-27;
-    # weekly since then (owner's decision), when the job moved to the
-    # owner's desktop runner (see runs-on) with the other five servers.
-    - cron: "20 6 * * 1"
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
 
 permissions:

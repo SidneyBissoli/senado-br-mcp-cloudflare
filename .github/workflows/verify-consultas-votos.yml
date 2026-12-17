@@ -25,8 +25,8 @@ name: Ingest consultas_votos (semanal)
 # ONLY — never add a pull_request/pull_request_target trigger (repo is public).
 
 on:
-  schedule:
-    - cron: "0 5 * * 1" # Mondays 05:00 UTC
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
     inputs:
       force:

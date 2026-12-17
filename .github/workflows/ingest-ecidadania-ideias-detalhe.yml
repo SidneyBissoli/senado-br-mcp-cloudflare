@@ -6,8 +6,8 @@ name: Ingest e-Cidadania — ideias-detalhe
 # so it does not queue behind them in the shared ecidadania-ingest concurrency group.
 # All logic lives in the reusable ingest-ecidadania-entity.yml.
 on:
-  schedule:
-    - cron: "0 2 * * *" # daily 02:00 UTC (23:00 America/Sao_Paulo)
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
 
 # Menor privilégio: sem este bloco o token herda o padrão do repositório

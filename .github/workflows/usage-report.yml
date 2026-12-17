@@ -11,8 +11,8 @@ name: Monthly usage report (Vetor B)
 # Requires a repo secret CF_API_TOKEN with `Account Analytics: Read`.
 
 on:
-  schedule:
-    - cron: "0 0 1 * *" # 1st of each month, 00:00 UTC — reports the previous month
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
     inputs:
       month:

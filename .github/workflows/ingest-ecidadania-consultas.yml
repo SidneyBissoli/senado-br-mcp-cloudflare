@@ -3,8 +3,8 @@ name: Ingest e-Cidadania — consultas
 # Scheduler stub: crawls the full consultas listing + enriches a bounded (conditional) detail slice.
 # All logic lives in the reusable ingest-ecidadania-entity.yml.
 on:
-  schedule:
-    - cron: "0 5 * * *" # daily 05:00 UTC (02:00 America/Sao_Paulo)
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
     inputs:
       force:

@@ -10,8 +10,8 @@ name: Ingest — Filiações partidárias
 # Repo público: dispara SÓ em schedule/workflow_dispatch. NUNCA adicione pull_request.
 
 on:
-  schedule:
-    - cron: "0 7 * * 2" # terças, 07:00 UTC (04:00 America/Sao_Paulo)
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
     inputs:
       force:
