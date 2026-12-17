@@ -55,6 +55,8 @@ Streamable HTTP — **sem instalação, sem conta, sem chave de API, sem configu
 https://senado.sidneybissoli.com/mcp
 ```
 
+O Worker também aceita Streamable HTTP na raiz do site. Ao abrir essa URL no navegador, você continua vendo a página pública.
+
 ### Superficie para app OpenAI / ChatGPT
 
 Para submissao e revisao pelo OpenAI Apps SDK, o Worker tambem expoe uma superficie MCP curada:

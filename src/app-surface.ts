@@ -121,6 +121,7 @@ export function mcpRouteForProfile(profile: SenadoToolProfile): string {
 export function handlerRouteForPath(pathname: string, profile: SenadoToolProfile): string {
   const normalized = normalizeMcpRoute(pathname);
   if (
+    pathname === "/" ||
     OPENAI_APP_MCP_ROUTES.has(normalized) ||
     normalized === DEFAULT_MCP_ROUTE ||
     normalized === SELF_MCP_ROUTE
