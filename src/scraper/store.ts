@@ -13,6 +13,7 @@
  * ecidadania_detalhe fire-and-forget (ctx.waitUntil), deduped by content_hash.
  */
 
+import { SITE_URL } from "../institutional.js";
 import { logger } from "../utils/logger.js";
 import { contentHash, type Entidade } from "./pipeline.js";
 
@@ -84,7 +85,8 @@ export interface ReadMeta {
   aviso?: string;
 }
 
-export const SERVIDOR_HOSPEDADO_MCP = "https://senado.sidneybissoli.com/mcp";
+// O servidor do Senado aceita MCP na raiz do endereço público.
+export const SERVIDOR_HOSPEDADO_MCP = SITE_URL;
 
 /**
  * O aviso da amostra ao vivo. Até a 3.28.0 o caminho ao vivo devolvia os ~5 destaques do

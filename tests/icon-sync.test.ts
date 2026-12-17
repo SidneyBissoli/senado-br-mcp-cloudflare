@@ -86,7 +86,7 @@ describe("server icon: serverInfo x manifest x route", () => {
 
   it("the declared URL is served by the server's own domain, on a public route", () => {
     const icone = manifesto()![0]!;
-    expect(icone.src).toBe("https://senado.sidneybissoli.com/icon.jpg");
+    expect(icone.src).toBe("https://mcp.senado.leg.br/transparencia/icon.jpg");
     const indexTs = readFileSync(join(raiz, "src", "index.ts"), "utf8");
     // Public and BEFORE the Bearer check: whoever fetches the icon is a
     // directory crawler, never an authenticated client.

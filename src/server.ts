@@ -85,10 +85,13 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
       title: "Dados Abertos Senado BR MCP",
       // O DOMÍNIO PRÓPRIO, não o repositório: é o que o `server.json` declara e
       // é quem serve o ícone logo abaixo. O par estava desalinhado.
-      websiteUrl: "https://senado.sidneybissoli.com",
+      // Endereço público da instalação do Senado (= SITE_URL em src/institutional.ts).
+      // O ícone fica em texto literal porque tests/icon-sync.test.ts confere este
+      // arquivo contra o `server.json`.
+      websiteUrl: "https://mcp.senado.leg.br/transparencia",
       icons: [
         {
-          src: "https://senado.sidneybissoli.com/icon.jpg",
+          src: "https://mcp.senado.leg.br/transparencia/icon.jpg",
           mimeType: "image/jpeg",
           sizes: ["512x512"],
         },

@@ -1,3 +1,5 @@
+import { SITE_URL } from "./institutional.js";
+
 export const DEFAULT_MCP_ROUTE = "/mcp";
 export const OPENAI_APP_LEGACY_MCP_ROUTE = "/mcp/openai-app";
 export const OPENAI_APP_MCP_ROUTE = "/mcp/openai-app-v2";
@@ -8,7 +10,8 @@ export const OPENAI_APP_MCP_ROUTE = "/mcp/openai-app-v2";
 // o handler e montado numa rota diferente da que a requisicao pediu.
 export const SELF_MCP_ROUTE = "/mcp/uso-proprio";
 export const OPENAI_APP_WIDGET_URI = "ui://senado-br-mcp/openai-app-dashboard-v2.html";
-export const OPENAI_APP_WIDGET_DOMAIN = "https://senado.sidneybissoli.com";
+// Origem (sem caminho) da instalação do Senado: o widgetDomain é um domínio.
+export const OPENAI_APP_WIDGET_DOMAIN = new URL(SITE_URL).origin;
 
 const OPENAI_APP_MCP_ROUTES = new Set([OPENAI_APP_LEGACY_MCP_ROUTE, OPENAI_APP_MCP_ROUTE]);
 
