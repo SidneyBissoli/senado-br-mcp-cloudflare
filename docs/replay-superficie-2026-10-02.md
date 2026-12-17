@@ -4,7 +4,7 @@ Gerado por `mcp-surface replay` (`@sbissoli/mcp-surface`): cada versão publicad
 
 ## O que está no ar
 
-- Endpoint: `https://senado.sidneybissoli.com/mcp` — `/status` declara **3.11.0**.
+- Serviço avaliado: MCP original de Sidney Bissoli — `/status` declara **3.11.0**.
 - Superfície servida: `407b8b7cdacd`.
 - **Confere:** é a superfície da 3.11.0 publicada no npm.
 - Versões publicadas com exatamente esta superfície: 3.10.0, 3.11.0.

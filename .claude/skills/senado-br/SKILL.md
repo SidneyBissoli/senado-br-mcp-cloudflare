@@ -8,7 +8,7 @@ description: >-
   terceirizados e execução orçamentária. Use ao responder perguntas sobre o Senado brasileiro, processo
   legislativo, como um senador votou, gastos/transparência parlamentar ou participação cidadã, em português
   ou inglês (Brazilian Federal Senate, legislation, senators, roll-call votes, CEAPS expenses, e-Cidadania).
-  Requer o servidor MCP "senado-br" conectado (hospedado em senado.sidneybissoli.com/mcp ou via npx senado-br-mcp).
+  Requer o servidor MCP "senado-br" conectado (endereço previsto para produção em https://mcp.senado.leg.br/transparencia ou via npx senado-br-mcp).
 ---
 
 # Senado BR — dados abertos do Senado Federal
@@ -19,7 +19,7 @@ resposta vem com **proveniência** (fonte oficial + `retrieved_at`), porque o p�
 jornalistas e pesquisadores: cite a fonte ao reportar números.
 
 > **Pré-requisito:** o servidor precisa estar conectado como MCP. Se as ferramentas `senado_*` não
-> aparecerem, oriente o usuário a conectar `https://senado.sidneybissoli.com/mcp` (hospedado, sem setup)
+> aparecerem, oriente o usuário a conectar `https://mcp.senado.leg.br/transparencia` (endereço previsto para produção)
 > ou rodar `npx senado-br-mcp` (local/stdio). As ferramentas são apenas leitura — nunca alteram dados.
 
 ## Quando usar

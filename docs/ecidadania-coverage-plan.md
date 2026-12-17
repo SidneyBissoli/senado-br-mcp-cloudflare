@@ -19,7 +19,7 @@ The e-Cidadania **list and analysis** tools silently survey only the portal's "h
 
 ### 1.1 Evidence
 
-Captured live on 2026-06-15 via the deployed MCP (`senado.sidneybissoli.com/mcp`), and cross-checked against an independent full-listing scrape of `www12.senado.leg.br/ecidadania/pesquisamateria`:
+Captured live on 2026-06-15 via the original MCP deployment, and cross-checked against an independent full-listing scrape of `www12.senado.leg.br/ecidadania/pesquisamateria`:
 
 | Source | What it sees |
 |--------|--------------|

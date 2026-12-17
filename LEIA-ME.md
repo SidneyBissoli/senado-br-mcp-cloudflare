@@ -4,29 +4,20 @@ O **Senado Federal** institucionalizou este projeto a partir do [MCP original de
 
 Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional, escreva para o DataSenado em [datasenado@senado.leg.br](mailto:datasenado@senado.leg.br).
 
-**Como conectar** — Abra a página do serviço e selecione **Copiar endereço**. No seu aplicativo, adicione um servidor MCP remoto, cole o endereço e escolha **Streamable HTTP**. O endereço funciona com ou sem o sufixo `/mcp`.
+**Endereço previsto para produção** · [https://mcp.senado.leg.br/transparencia](https://mcp.senado.leg.br/transparencia)
 
-[Alterações do DataSenado](https://github.com/DataSenado/senado-br-mcp/compare/37c2425...ded5af5)
+Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
 
-## Documentação do projeto original
+[Histórico do DataSenado](https://github.com/DataSenado/senado-br-mcp/commits/master/) · [Status](https://mcp.senado.leg.br/transparencia/status) · [Privacidade](https://mcp.senado.leg.br/transparencia/privacy) · [Termos de uso](https://mcp.senado.leg.br/transparencia/terms)
 
-Os endereços de serviço, indicadores e instruções de hospedagem a seguir se referem ao projeto original.
-
-![Cloudflare Workers](https://img.shields.io/badge/Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-1f6feb)
 ![Tools](https://img.shields.io/badge/tools-69-2ea44f)
-[![CI](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare/actions/workflows/ci.yml/badge.svg)](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare/actions/workflows/ci.yml)
-[![MCP Registry](https://img.shields.io/badge/MCP-Registry-blue)](https://registry.modelcontextprotocol.io)
-[![LobeHub](https://lobehub.com/badge/mcp/sidneybissoli-senado-br-mcp-cloudflare)](https://lobehub.com/mcp/sidneybissoli-senado-br-mcp-cloudflare)
-[![smithery badge](https://img.shields.io/badge/Smithery-listed-FF5601)](https://smithery.ai/servers/sidneybissoli/senado-br-mcp-cloudflare)
-[![senado-br-mcp-cloudflare MCP server](https://glama.ai/mcp/servers/SidneyBissoli/senado-br-mcp-cloudflare/badges/score.svg)](https://glama.ai/mcp/servers/SidneyBissoli/senado-br-mcp-cloudflare)
-[![GitHub stars](https://img.shields.io/github/stars/SidneyBissoli/senado-br-mcp-cloudflare?style=flat&logo=github)](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare)
-[![GitHub Sponsors](https://img.shields.io/github/sponsors/SidneyBissoli?logo=githubsponsors&label=Sponsor&color=db61a2)](https://github.com/sponsors/SidneyBissoli)
-[![License: MIT](https://img.shields.io/github/license/SidneyBissoli/senado-br-mcp-cloudflare)](LICENSE)
+[![CI](https://github.com/DataSenado/senado-br-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/DataSenado/senado-br-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/DataSenado/senado-br-mcp)](LICENSE)
 
 🇺🇸 [Read in English](README.md)
 
-Um servidor MCP **público e hospedado** que dá aos assistentes de IA acesso ao vivo e estruturado aos **dados abertos do Senado Federal do Brasil** — **sem instalação, sem conta, sem chave de API**. Aponte o seu cliente MCP para o endpoint hospedado e comece a perguntar sobre senadores, matérias, votações, despesas e muito mais. Roda em Cloudflare Workers via Streamable HTTP.
+O servidor MCP do DataSenado permite que assistentes de inteligência artificial consultem os dados abertos do Senado Federal via Streamable HTTP.
 
 Expõe **69 ferramentas**, **4 prompts** e **5 recursos** em dois domínios:
 
@@ -34,7 +25,6 @@ Expõe **69 ferramentas**, **4 prompts** e **5 recursos** em dois domínios:
 - **Administrativo** — despesas da cota parlamentar (CEAPS); auxílio-moradia; servidores e remunerações; horas extras; estagiários; contratos e licitações; terceirizados; suprimento de fundos; e execução orçamentária.
 
 Os dados vêm de três fontes oficiais — a [API de dados abertos legislativos](https://legis.senado.leg.br/dadosabertos/), a [API de dados abertos administrativos](https://adm.senado.gov.br/adm-dadosabertos/swagger-ui/index.html) e o portal e-Cidadania. Todas as respostas das ferramentas são em português (pt-BR). Veja o [CHANGELOG.md](CHANGELOG.md) para o histórico de versões.
-> **Projeto independente.** Este é um cliente não oficial, feito pela comunidade, dos dados públicos do Senado Federal (APIs de dados abertos e portal e-Cidadania). Não tem vínculo com o Senado Federal nem é endossado por ele; os dados são do Senado, servidos como publicados.
 
 ## Veja na prática
 
@@ -56,34 +46,28 @@ Outros servidores MCP brasileiros também tocam o Senado — o [mcp-brasil](http
 | [mcp-brasil](https://github.com/Mcp-Brasil/mcp-brasil) 0.14.0 | 26 | legislativo (senadores, matérias, votações de plenário, comissões, agenda) — e dezenas de outras fontes do governo | local ou auto-hospedado (Python) |
 | [mcp-dados-br](https://github.com/lucianoon/mcp-dados-br) 0.6.0 | 3 | senadores em exercício, lista de matérias, placar de votação — e IBGE, BCB, INMET, Câmara | local (Python) |
 
-**Prefira um agregador** quando a pergunta cruzar o Senado com a Câmara, o TSE ou o Portal da Transparência. **Prefira este servidor** para gastos (CEAPS), pessoal, contratos, orçamento, discursos, votações em comissão, vetos ou e-Cidadania — áreas que os outros não cobrem. Tabela completa por área, exemplos lado a lado e como remedir: [`docs/comparativo-alternativas.md`](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare/blob/master/docs/comparativo-alternativas.md).
+**Prefira um agregador** quando a pergunta cruzar o Senado com a Câmara, o TSE ou o Portal da Transparência. **Prefira este servidor** para gastos (CEAPS), pessoal, contratos, orçamento, discursos, votações em comissão, vetos ou e-Cidadania — áreas que os outros não cobrem. Tabela completa por área, exemplos lado a lado e como remedir: [`docs/comparativo-alternativas.md`](docs/comparativo-alternativas.md).
 
-## Como usar (hospedado — sem configuração)
+## Como conectar ao serviço do Senado
 
-Este é um servidor **remoto, hospedado e de acesso aberto**. Para usá-lo, aponte qualquer cliente MCP para o endpoint
-Streamable HTTP — **sem instalação, sem conta, sem chave de API, sem configuração**:
+Use o endereço previsto para produção em clientes compatíveis com Streamable HTTP.
 
 ```
-https://senado.sidneybissoli.com/mcp
+https://mcp.senado.leg.br/transparencia
 ```
 
-O Worker também aceita Streamable HTTP na raiz do site. Ao abrir essa URL no navegador, você continua vendo a página pública.
+Use a URL como está, sem acrescentar `/mcp`. No navegador, ela exibe as instruções de conexão.
 
 ### Superficie para app OpenAI / ChatGPT
 
 Para submissao e revisao pelo OpenAI Apps SDK, o Worker tambem expoe uma superficie MCP curada:
 
 ```
-https://senado.sidneybissoli.com/mcp/openai-app-v2
+https://mcp.senado.leg.br/transparencia/mcp/openai-app-v2
 ```
 
-Esse endpoint preserva o servidor MCP publico completo em `/mcp`, mas limita a descoberta a 27
-ferramentas de alto sinal, organizadas por intencao de usuario, para uso como app do ChatGPT.
-`/mcp/openai-app` continua disponivel como alias legado, mas novas configuracoes do app no ChatGPT
-devem usar `/mcp/openai-app-v2` para forcar a leitura do schema atual das ferramentas. As ferramentas
-continuam chamando os mesmos handlers e retornando o mesmo envelope de proveniencia; apenas a superficie
-anunciada fica mais estreita. Qualquer listagem de ChatGPT App deve apresentar isto como um app
-independente de pesquisa em dados abertos, nao como conector oficial do Senado, da OpenAI ou do ChatGPT.
+O endereço principal oferece 69 ferramentas.
+O perfil para o ChatGPT Apps reúne 27 ferramentas e consulta as mesmas fontes. O caminho legado `/mcp/openai-app` continua disponível.
 
 Para ChatGPT Apps, essas 27 ferramentas tambem anunciam um template UI compartilhado do MCP Apps em
 `ui://senado-br-mcp/openai-app-dashboard-v2.html`. O widget e autocontido e renderiza o
@@ -92,15 +76,15 @@ sem adicionar outra ferramenta de dados visivel ao modelo.
 
 URLs publicas legais para revisao do app:
 
-- Politica de privacidade: `https://senado.sidneybissoli.com/privacy`
-- Termos de uso: `https://senado.sidneybissoli.com/terms`
+- Politica de privacidade: `https://mcp.senado.leg.br/transparencia/privacy`
+- Termos de uso: `https://mcp.senado.leg.br/transparencia/terms`
 
 ### ChatGPT (Deep Research)
 
 O deep research do ChatGPT (e o company knowledge, e os workflows de pesquisa da API Responses) só usa um servidor MCP que exponha exatamente `search` e `fetch` — este servidor expõe, além das ferramentas `senado_*`, na superfície completa `/mcp` (não no perfil curado do app). Aponte o conector para o endpoint hospedado, sem chave:
 
 ```
-https://senado.sidneybissoli.com/mcp
+https://mcp.senado.leg.br/transparencia
 ```
 
 `search` ranqueia a consulta contra os senadores em exercício e as comissões ativas do Senado e do Congresso Nacional e devolve `{ id, title, url }` (`sen:<código>` / `com:<código>`); `fetch` devolve o documento em Markdown legível — a biografia e os mandatos do senador, ou o resumo e a mesa da comissão — com a página pública canônica (o perfil do senador em www25.senado.leg.br ou a página da comissão em legis.senado.leg.br), que é o que o ChatGPT cita. As duas carregam o mesmo bloco de proveniência das outras ferramentas, em `structuredContent` e `_meta` (o canal de texto é o JSON do contrato). No modo desenvolvedor do ChatGPT (Settings → Security and login → Developer mode) qualquer ferramenta é chamável — as `senado_*` continuam sendo as ferramentas para dados.
@@ -111,10 +95,9 @@ Para clientes que iniciam servidores MCP como um comando — e para uma configur
 ponte [`mcp-remote`](https://www.npmjs.com/package/mcp-remote). **Sem build, sem config, sem chave:**
 
 ```bash
-npx -y mcp-remote https://senado.sidneybissoli.com/mcp
+npx -y mcp-remote https://mcp.senado.leg.br/transparencia
 ```
 
-- **Um clique (LobeHub):** abra a [página do servidor](https://lobehub.com/mcp/sidneybissoli-senado-br-mcp-cloudflare) e clique em **Install**.
 - **URL remota nativa** (Claude Desktop/Code e outros clientes Streamable HTTP): veja [Conectando clientes MCP](#conectando-clientes-mcp).
 
 Tudo abaixo de *Arquitetura* (Pré-requisitos, Configuração, Deploy) é **apenas para opcionalmente auto-hospedar a sua
@@ -144,8 +127,8 @@ sem clone nem build:
 Para rodar direto ou mexer no código, use o checkout do fonte:
 
 ```bash
-git clone https://github.com/SidneyBissoli/senado-br-mcp-cloudflare
-cd senado-br-mcp-cloudflare
+git clone https://github.com/DataSenado/senado-br-mcp
+cd senado-br-mcp
 npm install
 npm run build
 node dist/cli.js   # serve o MCP por stdio (Ctrl+C para parar)
@@ -173,7 +156,7 @@ O Claude Code a descobre automaticamente ao trabalhar neste repositório. Para u
 
 ## Arquitetura
 
-- **Runtime:** Cloudflare Workers (ESM)
+- **Runtime:** Worker (ESM) em contêiner com Miniflare no Senado Federal.
 - **Transporte:** Streamable HTTP (spec MCP 2025-03-26) via `createMcpHandler` de `agents/mcp`
 - **Protocolo:** MCP sobre JSON-RPC — `/mcp` serve o catalogo publico completo; `/mcp/openai-app-v2` expoe um perfil curado de 27 ferramentas mais um widget MCP Apps compartilhado para revisao/submissao como app OpenAI (`/mcp/openai-app` permanece como alias legado)
 - **SDK:** `@modelcontextprotocol/server` 2.x (instâncias de McpServer por requisição; o `@modelcontextprotocol/sdk` v1 não é instalado — o `agents` ainda o lista como peer, dispensado pelo `legacy-peer-deps`)
@@ -188,8 +171,7 @@ O Claude Code a descobre automaticamente ao trabalhar neste repositório. Para u
 
 ## Auto-hospedagem (opcional)
 
-> **Não é necessário para usar o servidor** — ele já está hospedado em `https://senado.sidneybissoli.com/mcp`
-> (acesso aberto). Siga esta seção apenas se quiser rodar a sua **própria** instância privada.
+Estas instruções de implantação na Cloudflare se aplicam a uma instância própria. O Senado executa o Worker em um contêiner.
 
 ### Pré-requisitos
 
@@ -266,7 +248,7 @@ wrangler secret put API_KEY
 ```bash
 npm run dev
 # O servidor de dev roda localmente na porta 8787 (apenas local).
-# O endpoint MCP público é https://senado.sidneybissoli.com/mcp
+# Endereço previsto para produção no Senado: https://mcp.senado.leg.br/transparencia
 ```
 
 #### 6. Testes e typecheck
@@ -281,15 +263,17 @@ npm run typecheck    # tsc --noEmit
 
 ```bash
 npm run deploy
-# Servido em https://senado.sidneybissoli.com (domínio próprio) e
-# https://senado-br-mcp.sidneybissoli.workers.dev (fallback workers.dev)
+# Para sua própria implantação, use a URL informada pelo Wrangler.
 ```
 
 ## Endpoints
 
+Os caminhos abaixo são relativos a `https://mcp.senado.leg.br/transparencia`. A própria URL base aceita requisições MCP.
+
 | Caminho | Métodos | Descrição |
 |------|---------|-------------|
-| `/mcp` | POST, GET, DELETE, OPTIONS | Endpoint MCP Streamable HTTP (gerenciado por `createMcpHandler`) |
+| `/` | POST, GET, DELETE, OPTIONS | Servidor MCP completo. Ao abrir a página no navegador, você verá as instruções de conexão. |
+| `/mcp` | POST, GET, DELETE, OPTIONS | Endereço alternativo para clientes já configurados. |
 | `/health` | GET | Health check — retorna `ok` (sempre público) |
 | `/metrics` | GET | Contadores em JSON: requisições, chamadas de ferramentas, acertos/erros de cache, chamadas/retries/erros de upstream, falhas de auth (sempre público) |
 
@@ -882,16 +866,10 @@ tests/                    # Testes unitários Vitest espelhando src/ (parsers, c
 ## Conectando clientes MCP
 
 Este é um servidor **remoto** (Streamable HTTP, sem instalação, acesso aberto) — aponte qualquer cliente MCP para
-`https://senado.sidneybissoli.com/mcp`. Além das 69 ferramentas, ele expõe **prompts** (workflows prontos em pt-BR:
+`https://mcp.senado.leg.br/transparencia`. Além das 69 ferramentas, ele expõe **prompts** (workflows prontos em pt-BR:
 `senado_gastos_senador`, `senado_tramitacao_materia`, `senado_votos_senador`,
 `senado_panorama_ecidadania`) e **recursos** (`senado://guia`, `senado://catalogo`,
 `senado://glossario`, `senado://tabelas/tipos-materia`, `senado://tabelas/ufs`).
-
-### Um clique (LobeHub)
-
-Instale pelo marketplace do LobeHub — abra a
-[página do servidor](https://lobehub.com/mcp/sidneybissoli-senado-br-mcp-cloudflare) e clique em **Install**
-(ele pré-preenche o endpoint remoto, sem config necessária).
 
 ### Claude Desktop / Claude Code
 
@@ -901,7 +879,7 @@ Adicione à sua configuração MCP:
 {
   "mcpServers": {
     "senado-br": {
-      "url": "https://senado.sidneybissoli.com/mcp"
+      "url": "https://mcp.senado.leg.br/transparencia"
     }
   }
 }
@@ -914,7 +892,7 @@ Para clientes baseados em comando (ou qualquer cliente sem suporte remoto nativo
   "mcpServers": {
     "senado-br": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://senado.sidneybissoli.com/mcp"]
+      "args": ["-y", "mcp-remote", "https://mcp.senado.leg.br/transparencia"]
     }
   }
 }
@@ -923,7 +901,7 @@ Para clientes baseados em comando (ou qualquer cliente sem suporte remoto nativo
 ### MCP Inspector
 
 ```bash
-npx @modelcontextprotocol/inspector https://senado.sidneybissoli.com/mcp
+npx @modelcontextprotocol/inspector https://mcp.senado.leg.br/transparencia
 ```
 
 ## Licença

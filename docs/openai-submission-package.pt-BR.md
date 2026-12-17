@@ -1,6 +1,6 @@
 # Pacote de submissao OpenAI Apps SDK / ChatGPT App
 
-Atualizado: 2026-06-28.
+> Os endereços abaixo são os previstos para produção no Senado Federal. Valide as rotas antes da submissão.
 
 Status: **pronto para submeter apos deploy e smoke hospedado aprovados**. Este documento nao indica que o app
 foi submetido ou aprovado.
@@ -19,10 +19,10 @@ foi submetido ou aprovado.
 
 ## Requisitos oficiais e estado do repo
 
-| Requisito | Estado em 2026-06-28 |
+| Requisito | Configuração e verificações |
 | --- | --- |
-| Endpoint MCP remoto HTTPS | Implementado: `https://senado.sidneybissoli.com/mcp`. |
-| Endpoint curado para ChatGPT App | Implementado: `https://senado.sidneybissoli.com/mcp/openai-app-v2` (`/mcp/openai-app` permanece como alias legado). |
+| Endpoint MCP remoto HTTPS | Previsto para produção em `https://mcp.senado.leg.br/transparencia`. |
+| Endpoint curado para ChatGPT App | Previsto para produção em `https://mcp.senado.leg.br/transparencia/mcp/openai-app-v2` (`/mcp/openai-app` permanece como alias legado). |
 | Superficie revisavel | Implementado: 27 tools de alto sinal no perfil OpenAI; endpoint completo preservado. |
 | Instructions no handshake MCP | Implementado em `SERVER_INSTRUCTIONS` e `OPENAI_APP_SERVER_INSTRUCTIONS`. |
 | Metadados de tools | Implementado: tools read-only, non-destructive, idempotent, open-world, com template UI compartilhado. |
@@ -50,17 +50,17 @@ Pesquise dados publicos do Senado Federal do Brasil com fontes, datas de coleta 
 Descricao longa:
 
 ```text
-Dados Abertos Senado BR e um app independente para consultar, cruzar e citar informacoes publicas do Senado Federal do Brasil. Ele cobre senadores, materias legislativas, votacoes, comissoes, plenario, notas taquigraficas, e-Cidadania, CEAPS e contratacoes, usando um endpoint MCP somente leitura hospedado em Cloudflare Workers.
+O servidor MCP do DataSenado permite consultar e citar informações públicas do Senado Federal, incluindo matérias, votações, senadores, comissões, e-Cidadania, CEAPS e contratações.
 
 Cada resposta prioriza proveniencia: quando disponivel, os resultados incluem fonte oficial, URL de origem, periodo de referencia e data de coleta. O objetivo e ajudar jornalistas, pesquisadores, estudantes, equipes civicas e cidadaos a verificar dados legislativos e administrativos sem depender de numeros inferidos pelo modelo.
 
 Este app nao altera sistemas externos, nao executa acoes transacionais e nao exige login ou chave de API do usuario final no endpoint publico submetido para revisao. Os dados retornados podem mudar porque as fontes publicas do Senado e do e-Cidadania sao atualizadas ao longo do tempo.
 ```
 
-Politica de independencia institucional:
+Identificação institucional
 
 ```text
-Este app e independente. Nao e afiliado, mantido ou endossado pelo Senado Federal, pela OpenAI ou pelo ChatGPT. Ele consulta fontes publicas oficiais e apresenta proveniencia para apoiar verificacao pelo usuario.
+O Senado Federal institucionalizou este projeto a partir do MCP original de Sidney Bissoli. O Instituto de Pesquisa DataSenado mantém a versão institucional.
 ```
 
 Categorias sugeridas, se o formulario oferecer categorias equivalentes:
@@ -84,39 +84,39 @@ Evitar no formulario:
 Endpoint MCP para o app:
 
 ```text
-https://senado.sidneybissoli.com/mcp/openai-app-v2
+https://mcp.senado.leg.br/transparencia/mcp/openai-app-v2
 ```
 
 Privacidade:
 
 ```text
-https://senado.sidneybissoli.com/privacy
+https://mcp.senado.leg.br/transparencia/privacy
 ```
 
 Termos:
 
 ```text
-https://senado.sidneybissoli.com/terms
+https://mcp.senado.leg.br/transparencia/terms
 ```
 
 Icone:
 
 ```text
-https://senado.sidneybissoli.com/icon.jpg
+https://mcp.senado.leg.br/transparencia/icon.jpg
 ```
 
 Repositorio:
 
 ```text
-https://github.com/SidneyBissoli/senado-br-mcp-cloudflare
+https://github.com/DataSenado/senado-br-mcp
 ```
 
 Notas para reviewer:
 
 ```text
-This is an independent, read-only public-data app for Brazilian Federal Senate datasets. It is not affiliated with, maintained by, or endorsed by the Brazilian Federal Senate, OpenAI, or ChatGPT.
+DataSenado maintains this read-only service for Brazilian Federal Senate open data, based on the original MCP server by Sidney Bissoli.
 
-The submitted endpoint is /mcp/openai-app-v2, a curated profile with 25 read-only tools and one shared MCP Apps widget. /mcp/openai-app remains as a legacy alias. The full public MCP endpoint remains available at /mcp for technical users, but it is not the endpoint intended for ChatGPT App review.
+For ChatGPT App review, use https://mcp.senado.leg.br/transparencia/mcp/openai-app-v2 after production deployment. This profile offers 27 tools and one shared MCP Apps widget. The full MCP endpoint is https://mcp.senado.leg.br/transparencia.
 
 Suggested review prompts:
 1. Liste os senadores em exercicio por UF e cite a fonte.
@@ -133,7 +133,7 @@ The app does not write to external systems, does not require end-user login, and
 A documentacao publica consultada em 2026-06-28 nao expunha requisito publico obrigatorio de screenshot. Se o
 Dashboard pedir screenshots durante a submissao, capturar manualmente:
 
-- tela de teste do app no ChatGPT usando o endpoint `https://senado.sidneybissoli.com/mcp/openai-app-v2`;
+- tela de teste do app no ChatGPT usando o endpoint `https://mcp.senado.leg.br/transparencia/mcp/openai-app-v2`;
 - uma resposta com proveniencia visivel;
 - o widget `Dados Abertos Senado BR` renderizando metricas, itens e fonte;
 - a tela/listing sem qualquer alegacao de status oficial.
@@ -150,7 +150,7 @@ Checklist visual:
 
 1. Acessar `https://platform.openai.com/apps`.
 2. Criar ou abrir o app MCP.
-3. Informar o endpoint `https://senado.sidneybissoli.com/mcp/openai-app-v2`.
+3. Informar o endpoint `https://mcp.senado.leg.br/transparencia/mcp/openai-app-v2`.
 4. Preencher nome, descricoes, politica de privacidade, termos e contatos usando os textos acima.
 5. Concluir verificacao de identidade/perfil de builder, se o Dashboard solicitar.
 6. Aceitar as politicas e termos aplicaveis da OpenAI, se o fluxo solicitar.

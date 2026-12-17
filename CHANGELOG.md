@@ -319,7 +319,7 @@ MINOR porque a superfície publicada muda: uma descrição de tool.
 ## [3.38.4] - 2026-12-01
 
 **Publicada no npm e no MCP Registry.** É a primeira publicação desde a 3.27.0: as versões 3.28.0 a 3.38.3 foram
-numeradas e implantadas no Worker (senado.sidneybissoli.com), mas não publicadas. Quem instala pelo npm recebe
+numeradas e implantadas no Worker do projeto original, mas não publicadas. Quem instala pelo npm recebe
 tudo o que está nas seções abaixo, até a 3.28.0.
 
 ### Changed
@@ -2478,7 +2478,7 @@ comportamento. O pacote é só binário (`npx senado-br-mcp`), sem API exportada
 - Every tool now declares MCP annotations (`readOnlyHint`, `openWorldHint`) and a structured-output schema.
 
 ### Changed
-- Canonical endpoint moved to the custom domain `https://senado.sidneybissoli.com/mcp` (the `*.workers.dev` URL still works as a fallback).
+- The original project moved its canonical endpoint to a custom domain and retained a fallback address.
 
 ## [2.2.0]
 

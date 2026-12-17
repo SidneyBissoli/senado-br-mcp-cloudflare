@@ -1,6 +1,6 @@
 # Prontidao para OpenAI Apps SDK / ChatGPT App
 
-Atualizado: 2026-06-28.
+> Os endereços abaixo são os previstos para produção no Senado Federal. Valide as rotas antes da submissão.
 
 Este documento registra a estrategia para publicar o `senado-br-mcp` dentro do ecossistema da OpenAI, sem
 desorganizar o servidor MCP publico ja existente.
@@ -13,19 +13,18 @@ Nome sugerido para submissao: **Dados Abertos Senado BR**.
 
 Descricao curta sugerida:
 
-> App independente para pesquisar, cruzar e citar dados publicos do Senado Federal do Brasil, com
+> Aplicativo para pesquisar, cruzar e citar dados públicos do Senado Federal, com
 > proveniencia estruturada para materias, votacoes, senadores, comissoes, e-Cidadania, CEAPS,
 > contratos e outros conjuntos administrativos.
 
-Frase de independencia obrigatoria:
+Identificação institucional
 
-> Este app e independente. Nao e afiliado, mantido ou endossado pelo Senado Federal, pela OpenAI ou pelo
-> ChatGPT. As respostas consultam fontes publicas oficiais e incluem proveniencia quando disponivel.
+> O Instituto de Pesquisa DataSenado mantém esta versão a partir do MCP original de Sidney Bissoli. O aplicativo consulta fontes públicas e inclui a origem dos dados nas respostas.
 
 Evitar:
 
 - "Oficial", "certificado", "aprovado", "do Senado", "da OpenAI" ou "do ChatGPT" no nome ou subtitulo.
-- Uso de brasao, marca institucional ou identidade visual que faca o app parecer mantido pelo Senado.
+- Uso de marcas que sugira aprovação pela OpenAI ou por terceiros.
 - Apresentar o produto como mero "conector nao oficial do Senado".
 
 Enquadramento recomendado:
@@ -40,13 +39,13 @@ Enquadramento recomendado:
 Endpoint MCP completo, para usuarios tecnicos e registries:
 
 ```text
-https://senado.sidneybissoli.com/mcp
+https://mcp.senado.leg.br/transparencia
 ```
 
 Endpoint MCP curado para submissao como ChatGPT App:
 
 ```text
-https://senado.sidneybissoli.com/mcp/openai-app-v2
+https://mcp.senado.leg.br/transparencia/mcp/openai-app-v2
 ```
 
 O endpoint de app expoe uma allowlist de 27 ferramentas de alto sinal. `/mcp/openai-app` permanece como
@@ -61,16 +60,15 @@ As 27 ferramentas tambem anunciam um template UI compartilhado via `_meta.ui.res
 ui://senado-br-mcp/openai-app-dashboard-v2.html
 ```
 
-O resource do widget usa o MIME MCP Apps `text/html;profile=mcp-app`, origem dedicada
-`https://senado.sidneybissoli.com`, CSP sem dominios externos e aliases de compatibilidade do ChatGPT.
+O widget usa o tipo `text/html;profile=mcp-app`. Antes da publicação, confira a origem do widget e a política de segurança de conteúdo na configuração do aplicativo. A origem do serviço é `https://mcp.senado.leg.br`.
 O widget e generico: renderiza `window.openai.toolOutput` com metricas, colecao principal e fonte,
 sem criar ferramenta adicional nem executar HTML vindo dos dados.
 
 URLs publicas legais:
 
 ```text
-https://senado.sidneybissoli.com/privacy
-https://senado.sidneybissoli.com/terms
+https://mcp.senado.leg.br/transparencia/privacy
+https://mcp.senado.leg.br/transparencia/terms
 ```
 
 ## Superficie curada
@@ -136,7 +134,7 @@ buscou a mesma fonte pela web.
 Preflight:
 
 1. Rode `npm run smoke:openai-app`.
-2. Confirme que o endpoint usado no cadastro/revisao do app e `https://senado.sidneybissoli.com/mcp/openai-app-v2`.
+2. Confirme que o endpoint usado no cadastro/revisao do app e `https://mcp.senado.leg.br/transparencia/mcp/openai-app-v2`.
 3. Abra uma conversa nova no ChatGPT a partir do app instalado ou selecione explicitamente o app no seletor de apps/ferramentas.
 4. Se a interface oferecer busca web como ferramenta separada, deixe claro no prompt que a demonstracao deve usar o app.
 
@@ -198,7 +196,7 @@ Pontos tecnicos ja implementados:
 ## Checklist de submissao
 
 - [x] Endpoint HTTPS publico e estavel.
-- [x] Icone publico em `https://senado.sidneybissoli.com/icon.jpg`.
+- [ ] Verificar o ícone público em `https://mcp.senado.leg.br/transparencia/icon.jpg`.
 - [x] Instrucoes MCP no handshake.
 - [x] Superficie curada para app em `/mcp/openai-app-v2`.
 - [x] URLs publicas de politica de privacidade e termos de uso.

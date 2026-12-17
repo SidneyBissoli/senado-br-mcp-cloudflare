@@ -11,8 +11,8 @@ cobrem o núcleo legislativo; `senado-br-mcp` cobre o Senado **inteiro** — leg
 administrativo e e-Cidadania — com proveniência em toda resposta e um endpoint
 hospedado que não pede instalação nem chave.
 
-**Sobre o nome.** O servidor mora no repositório `senado-br-mcp-cloudflare` e é publicado
-no npm como [`senado-br-mcp`][np] e no [MCP Registry][mr] como
+**Sobre o nome.** O projeto original está no repositório `senado-br-mcp-cloudflare` e é publicado
+no npm como [`senado-br-mcp`][np] e no MCP Registry como
 `io.github.SidneyBissoli/senado-br-mcp-cloudflare`. O repositório antigo
 `senado-br-mcp` está arquivado; o pacote npm de mesmo nome é este servidor.
 
@@ -44,7 +44,7 @@ Senado Federal
 
 | | Linguagem / distribuição | Tools do Senado | Fontes do Senado cobertas | Onde roda | Proveniência na resposta |
 | --- | --- | --- | --- | --- | --- |
-| **senado-br-mcp** (este) | TypeScript, [npm][np] 3.18.0 + [MCP Registry][mr] | **69** (67 `senado_*` + `search`/`fetch`), 4 prompts, 5 resources | legislativa, administrativa e e-Cidadania | **Hospedado** em `https://senado.sidneybissoli.com/mcp`, sem chave; ou local, `npx senado-br-mcp` | **Sim**, em toda resposta |
+| **senado-br-mcp** (este) | TypeScript, [npm][np] 3.18.0 + MCP Registry | **69** (67 `senado_*` + `search`/`fetch`), 4 prompts, 5 resources | legislativa, administrativa e e-Cidadania | Produção prevista em `https://mcp.senado.leg.br/transparencia`, sem chave; ou local, `npx senado-br-mcp` | **Sim**, em toda resposta |
 | [mcp-brasil][mb] 0.14.0 | Python, PyPI | **26** | legislativa | Local (`uvx`/`pip`) ou auto-hospedado (HTTP, Docker); sem endpoint público | Não |
 | [mcp-dados-br][md] 0.6.0 | Python, PyPI + MCP Registry | **3** | legislativa | Local (`uvx`, stdio); HTTP opcional em `127.0.0.1` | Não |
 | [mcp-senado][ms] 0.2.1 | TypeScript, npm `@aredes.me/mcp-senado` | 56, segundo o README (não conferido no código) | legislativa | Local; há configuração para Cloudflare, sem endpoint público encontrado | — |
@@ -125,7 +125,7 @@ servem melhor. Para a participação cidadã do e-Cidadania em lote, há o
 
 ## Como conferir os números
 
-- **Este servidor:** `tools/list` no endpoint (`https://senado.sidneybissoli.com/mcp`) ou o
+- **Este servidor:** `tools/list` no endpoint (`https://mcp.senado.leg.br/transparencia`) ou o
   arquivo [`surface.lock.json`][lock], que guarda a superfície declarada da versão.
 - **mcp-brasil:** `src/mcp_brasil/data/senado/server.py` no [repositório][mb] — cada
   `mcp.tool(...)` registrado é uma tool (26 no commit `2efb258`).
@@ -135,9 +135,8 @@ servem melhor. Para a participação cidadã do e-Cidadania em lote, há o
   API do GitHub.
 - **congressbr:** a página do pacote no CRAN registra o arquivamento.
 
-Encontrou um número desatualizado ou uma cobertura que mudou? Abra uma
-[issue](https://github.com/SidneyBissoli/senado-br-mcp-cloudflare/issues) — a tabela é
-corrigida, inclusive quando o erro favorece este servidor.
+Encontrou um número desatualizado ou uma cobertura que mudou? Avise o
+[DataSenado](mailto:datasenado@senado.leg.br) e inclua a fonte da correção.
 
 [mb]: https://github.com/Mcp-Brasil/mcp-brasil
 [md]: https://github.com/lucianoon/mcp-dados-br
@@ -145,6 +144,5 @@ corrigida, inclusive quando o erro favorece este servidor.
 [cb]: https://cran.r-project.org/package=congressbr
 [api]: https://legis.senado.leg.br/dadosabertos/
 [np]: https://www.npmjs.com/package/senado-br-mcp
-[mr]: https://registry.modelcontextprotocol.io/v0/servers?search=senado-br-mcp-cloudflare
-[lock]: https://github.com/SidneyBissoli/senado-br-mcp-cloudflare/blob/master/surface.lock.json
+[lock]: ../surface.lock.json
 [zen]: https://doi.org/10.5281/zenodo.21183940

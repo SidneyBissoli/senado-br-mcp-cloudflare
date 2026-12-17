@@ -1,14 +1,10 @@
 # Registries e diretórios MCP
 
-Verificação de propriedade da listagem deste servidor em diretórios de terceiros.
+O endereço de produção previsto para o DataSenado é [https://mcp.senado.leg.br/transparencia](https://mcp.senado.leg.br/transparencia).
 
-## MseeP.ai
+## Histórico do projeto original no MseeP.ai
 
-[![Verified on MseeP](https://mseep.ai/badge.svg)](https://mseep.ai/app/cf092e90-b2cc-4322-8bb9-0f5a835377d6)
-
-Badge da listagem
-[mseep.ai/app/sidneybissoli-senado-br-mcp-cloudflare](https://mseep.ai/app/sidneybissoli-senado-br-mcp-cloudflare)
-(diretório com scan de segurança automatizado de servidores MCP).
+As observações abaixo descrevem a listagem do projeto de Sidney Bissoli.
 
 **Correção de 2026-08-26.** Este arquivo afirmava que o badge era "o mecanismo
 de verificação de propriedade" e que não devia ser removido. A visão de
