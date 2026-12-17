@@ -1,22 +1,3 @@
-/**
- * A landing page carrega, de fato, o que a torna encontrável.
- *
- * POR QUE ESTE ARQUIVO EXISTE. Esta página sempre teve texto — é a melhor dos
- * seis servidores do portfólio nesse ponto —, mas até 2026-08-31 não declarava
- * `meta description`, og: nem dado estruturado: havia o que ler e não havia o
- * que indexar. É o único endereço do produto que não pertence a terceiro (não é
- * o npm, não é o GitHub, não é ficha de diretório), e o monitor GEO mediu a
- * consequência no portfólio inteiro: 32 consultas de buscador em português
- * acharam ZERO produtos.
- *
- * O que se guarda aqui é a PRESENÇA, não a aparência: uma página perde a
- * `meta description` num refactor sem que nada quebre e sem que ninguém veja.
- *
- * A segunda metade guarda a decisão sobre Privacidade e Termos: são páginas de
- * obrigação, não superfície de produto, e por isso NÃO levam o cabeçalho de
- * descoberta — não faz sentido que disputem a busca com a landing.
- */
-
 import { describe, expect, it } from "vitest";
 
 import { buildLandingBody, HTML_TITLE, landingResponseForPath } from "../src/landing.js";
@@ -68,8 +49,8 @@ describe("landing page — identificação do cliente", () => {
     expect(corpo).toContain(`mailto:${CONTACT_EMAIL}`);
   });
 
-  it("liga os endpoints operacionais", () => {
-    const corpo = buildLandingBody();
+  it("liga os endpoints operacionais", async () => {
+    const corpo = await landing("/")!.text();
     expect(corpo).toContain("/status");
     expect(corpo).toContain("/health");
   });
@@ -85,7 +66,7 @@ describe("landing page — superfície de descoberta", () => {
   it("tem meta description e canonical no domínio próprio", async () => {
     const html = await corpo("/");
     expect(html).toMatch(/<meta name="description" content="[^"]{60,}">/);
-    expect(html).toContain('<link rel="canonical" href="https://senado.sidneybissoli.com/">');
+    expect(html).toContain('<link rel="canonical" href="https://mcp.senado.leg.br/transparencia/">');
   });
 
   it("publica dados estruturados válidos", async () => {
@@ -96,7 +77,7 @@ describe("landing page — superfície de descoberta", () => {
     expect(bruto, "landing sem bloco JSON-LD").toBeTruthy();
     const dados = JSON.parse(bruto as string) as Record<string, unknown>;
     expect(dados["@type"]).toBe("SoftwareApplication");
-    expect(dados.url).toBe("https://senado.sidneybissoli.com");
+    expect(dados.url).toBe("https://mcp.senado.leg.br/transparencia");
     expect(dados.inLanguage).toBe("pt-BR");
     // A descrição do JSON-LD é a mesma da meta: uma fonte, dois canais.
     expect(html).toContain(`<meta name="description" content="${dados.description as string}">`);
@@ -104,15 +85,15 @@ describe("landing page — superfície de descoberta", () => {
 
   it("mostra perguntas reais que o produto responde, em português", async () => {
     const html = await corpo("/");
-    expect(html).toContain("Perguntas que ele responde");
+    expect(html).toContain("Exemplos de perguntas");
     expect(html).toContain("em exercício");
     expect(html).toContain("CEAPS");
   });
 
   it("traz o produto em inglês, com resumo e exemplos próprios", async () => {
     const html = await corpo("/");
-    expect(html).toContain('<section lang="en">');
-    expect(html).toContain("Also in English");
+    expect(html).toContain('<details lang="en">');
+    expect(html).toContain("Instructions in English");
     expect(html).toMatch(/read-only MCP server for Brazilian Federal Senate open data/);
   });
 
@@ -120,7 +101,7 @@ describe("landing page — superfície de descoberta", () => {
     const html = await corpo("/");
     expect(html).toContain("github.com/SidneyBissoli/senado-br-mcp-cloudflare");
     expect(html).toContain("npmjs.com/package/senado-br-mcp");
-    expect(html).toContain("https://senado.sidneybissoli.com/mcp");
+    expect(html).toContain("Copiar endereço");
   });
 });
 
@@ -140,13 +121,32 @@ describe("título da página (Bing: 'title too short', 18/11/2026)", () => {
     const html = await corpo("/");
     expect(html).toContain(`<title>${HTML_TITLE}</title>`);
     expect(html).toContain(`<meta property="og:title" content="${HTML_TITLE}">`);
-    expect(html).toContain("<h1>Dados Abertos Senado BR MCP</h1>");
-    expect(HTML_TITLE.startsWith("Dados Abertos Senado BR MCP")).toBe(true);
+    expect(html).toContain("<h1>Servidor MCP da Transparência</h1>");
+    expect(HTML_TITLE.startsWith("Servidor MCP da Transparência")).toBe(true);
   });
 
   it("o título tem entre 50 e 60 caracteres, a faixa que o Bing recomenda", () => {
     const n = [...HTML_TITLE].length;
     expect(n).toBeGreaterThanOrEqual(50);
     expect(n).toBeLessThanOrEqual(60);
+  });
+});
+
+describe("DataSenado", () => {
+  it.each(["/mcp-datasenado", "/transparencia"])("preserva o prefixo %s nas páginas públicas", async (path) => {
+    const response = landingResponseForPath("/", new Request("https://example.org/"), path);
+    const html = await response!.text();
+    expect(html).toContain(`<code>${path}</code>`);
+    expect(html).not.toMatch(/homologaç|www6ghml/i);
+    expect(html).toContain("Streamable HTTP");
+    for (const page of [html, await legalResponseForPath("/privacy", path)!.text(), await legalResponseForPath("/terms", path)!.text()]) {
+      expect(page).toContain("mailto:transparencia@senado.leg.br");
+      expect(page).toContain("Secretaria de Transparência");
+      expect(page).not.toContain("gmail.com");
+      expect(page).not.toContain("sidneybissoli.com");
+      for (const route of ["health", "status", "terms", "privacy"]) {
+        expect(page).toContain(`href="${path}/${route}"`);
+      }
+    }
   });
 });

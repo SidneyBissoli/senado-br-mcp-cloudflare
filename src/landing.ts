@@ -1,37 +1,16 @@
-/**
- * Public landing page served at the domain root ("/").
- * This is the URL advertised in the outgoing User-Agent (src/version.ts), so its job is
- * to let an upstream sysadmin who saw that UA in the logs identify the client, understand
- * its load posture, and reach the operator — without leaving the page.
- */
-
-import { htmlPage, CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from "./legal.js";
+import { htmlPage } from "./public-page.js";
+import { CONTACT_EMAIL, REPOSITORY, SITE_URL, publicSite } from "./institutional.js";
 import { VERSION, USER_AGENT } from "./version.js";
 
-const GITHUB_URL = "https://github.com/SidneyBissoli/senado-br-mcp-cloudflare";
+export { SITE_URL };
 const NPM_URL = "https://www.npmjs.com/package/senado-br-mcp";
-export const SITE_URL = "https://senado.sidneybissoli.com";
-const PAGE_TITLE = "Dados Abertos Senado BR MCP";
-// `<title>` e `og:title`: o nome do produto (PAGE_TITLE, que segue no h1, no
-// og:site_name e no dado estruturado) mais o que ele entrega, em 50-60
-// caracteres. O Bing Webmaster acusou título curto no portfólio em 18/11/2026.
-export const HTML_TITLE = "Dados Abertos Senado BR MCP — votações, matérias, CEAPS";
+const PAGE_TITLE = "Servidor MCP da Transparência";
+export const HTML_TITLE = "Servidor MCP da Transparência | Dados do Senado Federal";
 
-/**
- * UMA frase, em português: o que o servidor serve e de qual fonte. Vira a
- * `meta description` e o parágrafo de abertura — até ~155 caracteres, que é o
- * que o resultado de busca mostra sem cortar.
- */
 const RESUMO =
   "Servidor MCP dos dados abertos do Senado Federal: senadores, matérias, votações, " +
   "comissões, e-Cidadania e dados administrativos, com fonte citada.";
 
-/**
- * Cabeçalho de DESCOBERTA. Esta é a única página do produto que não pertence a
- * terceiro — não é o npm, não é o GitHub, não é ficha de diretório. Até
- * 2026-08-31 ela não declarava `description`, og: nem dado estruturado: havia
- * texto para ler, mas nada para um buscador entender.
- */
 function seoHead(): string {
   const jsonLd = {
     "@context": "https://schema.org",
@@ -45,7 +24,7 @@ function seoHead(): string {
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     license: "https://opensource.org/licenses/MIT",
     author: { "@type": "Person", name: "Sidney da Silva Pereira Bissoli" },
-    codeRepository: GITHUB_URL,
+    codeRepository: REPOSITORY,
   };
   return `  <meta name="description" content="${RESUMO}">
   <link rel="canonical" href="${SITE_URL}/">
@@ -59,57 +38,67 @@ function seoHead(): string {
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>`;
 }
 
-export function buildLandingBody(): string {
+export function buildLandingBody(context?: string): string {
+  const { path } = publicSite(context);
   return `
-    <h1>${PAGE_TITLE}</h1>
-    <p class="muted">Versão ${VERSION} — serviço independente, somente leitura, não afiliado ao Senado Federal.</p>
-    <p class="lead">${RESUMO}</p>
-
-    <h2>Perguntas que ele responde</h2>
-    <ul>
-      <li>“Quais senadores estão em exercício hoje?”</li>
-      <li>“Como cada senador votou na última votação nominal do plenário?”</li>
-      <li>“Quais matérias sobre saúde foram apresentadas neste ano?”</li>
-      <li>“Quem mais gastou com a cota parlamentar (CEAPS) em 2025?”</li>
-    </ul>
-    <p>Este é um servidor <a href="https://modelcontextprotocol.io">MCP (Model Context Protocol)</a> que expõe os dados abertos do Senado Federal do Brasil — senadores, matérias, votações, comissões, e-Cidadania e dados administrativos (CEAPS, contratações, servidores, orçamento) — para assistentes de IA como Claude e ChatGPT. Código aberto sob licença MIT em <a href="${GITHUB_URL}">GitHub</a>.</p>
-
-    <h2>Identificação nos logs (User-Agent)</h2>
-    <p>Se você administra as APIs de dados abertos do Senado (<code>legis.senado.leg.br</code>, <code>adm.senado.gov.br</code>) ou o portal e-Cidadania e encontrou este domínio nos seus logs, as requisições vieram deste serviço, identificadas por:</p>
-    <p><code>${USER_AGENT}</code></p>
-    <p>Dúvidas, problemas de carga ou pedidos de ajuste: escreva para <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> — respondo e ajusto o comportamento do cliente.</p>
-
-    <h2>Postura de carga</h2>
-    <ul>
-      <li><strong>Somente leitura</strong> — nenhuma operação de escrita contra os sistemas do Senado.</li>
-      <li><strong>Cache em camadas</strong> — memória do isolate + Cache API da Cloudflare, com TTL por categoria de dado; a maioria das requisições dos usuários não chega ao upstream.</li>
-      <li><strong>Throttle global</strong> — token bucket compartilhado, máximo de 6 requisições concorrentes e orçamento total de 10&nbsp;s por chamada.</li>
-      <li><strong>Backoff educado</strong> — retry com backoff exponencial e jitter apenas em 429/503 e falhas de rede.</li>
-      <li><strong>Guarda de tamanho</strong> — respostas acima do limite são rejeitadas em vez de re-baixadas.</li>
-    </ul>
-
-    <h2>Links</h2>
-    <ul>
-      <li>Endpoint MCP: <code>https://senado.sidneybissoli.com/mcp</code> (Streamable HTTP)</li>
-      <li><a href="/status">/status</a> — versão e metadados do último deploy</li>
-      <li><a href="/health">/health</a> — health check</li>
-      <li><a href="${PRIVACY_URL}">Política de privacidade</a> · <a href="${TERMS_URL}">Termos de uso</a></li>
-      <li><a href="${GITHUB_URL}">Código-fonte no GitHub</a> · pacote npm <a href="${NPM_URL}"><code>senado-br-mcp</code></a></li>
-    </ul>
-
-    <section lang="en">
-      <h2>Also in English</h2>
-      <p>An independent, read-only MCP server for Brazilian Federal Senate open data — senators, bills, votes, committees, the e-Cidadania participation layer and administrative data (expenses, procurement, staff, budget), each answer carrying its source.</p>
-      <ul>
-        <li>“Which senators are currently in office?”</li>
-        <li>“How did each senator vote on the last recorded floor vote?”</li>
-      </ul>
-      <p>If you found this domain in your server logs, the requests came from this client; contact <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+    <h1>Servidor MCP da Transparência</h1>
+    <p class="lead">Consulte dados do Senado Federal pelo seu assistente de inteligência artificial. Pesquise votações, matérias, despesas parlamentares e ideias legislativas no e‑Cidadania.</p>
+    <section class="endpoint" aria-labelledby="address-title">
+      <h2 id="address-title">Endereço para conexão</h2>
+      <div class="address">
+        <span id="endpoint">Use o endereço desta página no seu aplicativo.</span>
+        <button type="button" hidden id="copy"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="10" height="12" rx="1"/><path d="M11 3V1H1v12h2"/></svg><span aria-live="polite">Copiar endereço</span></button>
+      </div>
     </section>
-`;
+    <script>
+      const button = document.getElementById('copy');
+      const endpoint = document.getElementById('endpoint');
+      const address = location.origin + location.pathname.replace(/[/]$/, '');
+      const label = button.querySelector('span');
+      button.hidden = false;
+      button.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(address);
+          label.textContent = 'Copiado!';
+        } catch {
+          endpoint.textContent = address;
+          const range = document.createRange();
+          range.selectNodeContents(endpoint);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          label.textContent = 'Copie o texto selecionado';
+        }
+      };
+    </script>
+    <h2>Como conectar</h2>
+    <ol>
+      <li>Abra as configurações do seu assistente e procure a opção de adicionar um servidor MCP remoto.</li>
+      <li>Cole o endereço que você copiou. Se o aplicativo pedir o tipo de conexão, selecione <strong>Streamable HTTP</strong>.</li>
+      <li>Salve a conexão e habilite as ferramentas do Senado. Abra uma conversa e faça sua pergunta.</li>
+    </ol>
+    <h2>Exemplos de perguntas</h2>
+    <ul>
+      <li>Quais senadores estão em exercício pelo meu estado?</li>
+      <li>Como cada senador votou na última votação nominal do Plenário?</li>
+      <li>Quais foram as despesas com a cota parlamentar (CEAPS) em 2025?</li>
+    </ul>
+    <p>Peça ao assistente os links das fontes e confira os dados antes de citá-los.</p>
+    <details><summary>O que é MCP?</summary>
+      <p>O <a href="https://modelcontextprotocol.io/">Model Context Protocol</a> permite que aplicativos de inteligência artificial consultem fontes externas. Este servidor oferece acesso de leitura aos dados do Senado.</p>
+    </details>
+    <details><summary>Informações técnicas</summary>
+      <p>Dados Abertos Senado BR MCP · Versão ${VERSION}. Caminho do serviço <code>${path || "/"}</code>. Clientes configurados com o sufixo <code>/mcp</code> continuam funcionando.</p>
+      <p>O serviço usa cache para reduzir as consultas às fontes. Identificação nas requisições (User-Agent) <code>${USER_AGENT}</code>.</p>
+      <p>Para relatar falhas, escreva para <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+      <p><a href="${NPM_URL}">Pacote npm do projeto original</a></p>
+    </details>
+    <details lang="en"><summary>Instructions in English</summary>
+      <p>This read-only MCP server for Brazilian Federal Senate open data works with remote MCP clients. Copy the address above, add a Streamable HTTP connection and enable the tools. Ask, for example, how senators voted in the latest roll call.</p>
+    </details>`;
 }
 
-export function landingResponseForPath(pathname: string, request: Request): Response | null {
+export function landingResponseForPath(pathname: string, request: Request, context?: string): Response | null {
   if (pathname !== "/" || (request.method !== "GET" && request.method !== "HEAD")) {
     return null;
   }
@@ -122,7 +111,8 @@ export function landingResponseForPath(pathname: string, request: Request): Resp
   if (acceptsStream) {
     return null;
   }
-  return new Response(htmlPage(HTML_TITLE, buildLandingBody(), "pt-BR", seoHead()), {
+  const { path } = publicSite(context);
+  return new Response(htmlPage(HTML_TITLE, buildLandingBody(context), path, seoHead()), {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",

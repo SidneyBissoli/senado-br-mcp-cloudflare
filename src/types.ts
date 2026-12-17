@@ -1,4 +1,5 @@
 export interface Env {
+  CONTEXT_PATH?: string;
   CACHE_KV: KVNamespace;
   ALLOWED_ORIGIN?: string;
   OPENAI_APPS_CHALLENGE_TOKEN?: string;

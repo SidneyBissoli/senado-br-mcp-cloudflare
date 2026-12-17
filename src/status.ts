@@ -9,11 +9,12 @@
 
 import { VERSION } from "./version.js";
 import { OPENAI_APP_MCP_ROUTE } from "./app-surface.js";
-import { PRIVACY_URL, TERMS_URL } from "./legal.js";
+import { publicSite } from "./institutional.js";
 import type { Env } from "./types.js";
 
 export function buildStatus(env: Env) {
   const meta = env.CF_VERSION_METADATA;
+  const { base } = publicSite(env.CONTEXT_PATH);
   return {
     status: "ok" as const,
     name: "senado-br-mcp",
@@ -21,8 +22,8 @@ export function buildStatus(env: Env) {
     mcp: "/mcp",
     openaiAppMcp: OPENAI_APP_MCP_ROUTE,
     legal: {
-      privacy: PRIVACY_URL,
-      terms: TERMS_URL,
+      privacy: base + "/privacy",
+      terms: base + "/terms",
     },
     ...(meta
       ? { deploy: { id: meta.id, tag: meta.tag || null, timestamp: meta.timestamp } }

@@ -58,7 +58,7 @@ export default {
     const descoberta = discoveryResponseForPath(url.pathname);
     if (descoberta) return descoberta;
 
-    const landingResponse = landingResponseForPath(url.pathname, request);
+    const landingResponse = landingResponseForPath(url.pathname, request, env.CONTEXT_PATH);
     if (landingResponse) {
       return landingResponse;
     }
@@ -79,7 +79,7 @@ export default {
       return openAiChallengeResponse;
     }
 
-    const legalResponse = legalResponseForPath(url.pathname);
+    const legalResponse = legalResponseForPath(url.pathname, env.CONTEXT_PATH);
     if (legalResponse) {
       return legalResponse;
     }
