@@ -4,14 +4,17 @@
  * Exercises the real Streamable HTTP route:
  *   initialize -> tools/list on /mcp/openai-app-v2
  *
- * Defaults to the hosted endpoint. For local Wrangler:
+ * Defaults to the approved Senate production URL. For local Wrangler:
  *   MCP_URL=http://127.0.0.1:8787/mcp/openai-app-v2 node scripts/smoke-openai-app.mjs
  */
 
-const BASE = process.env.MCP_URL || "https://senado.sidneybissoli.com/mcp/openai-app-v2";
-const ORIGIN = new URL(BASE).origin;
+const SITE = "https://mcp.senado.leg.br/transparencia";
+const BASE = process.env.MCP_URL || SITE + "/mcp/openai-app-v2";
+// Keep the ingress prefix when checking a local or staging endpoint.
+const endpoint = new URL(BASE);
+const prefix = endpoint.pathname.replace(/\/mcp\/openai-app(?:-v2)?\/?$/, "");
 const WIDGET_URI = "ui://senado-br-mcp/openai-app-dashboard-v2.html";
-const WIDGET_DOMAIN = "https://senado.sidneybissoli.com";
+const WIDGET_DOMAIN = new URL(SITE).origin;
 const WIDGET_MIME_TYPE = "text/html;profile=mcp-app";
 const EXPECTED_TOOLS = [
   "senado_agenda_plenario",
@@ -97,7 +100,7 @@ async function rpc(method, params) {
 console.log(`Endpoint: ${BASE}`);
 
 async function checkLegalPage(path, expectedText) {
-  const url = `${ORIGIN}${path}`;
+  const url = new URL(prefix + path, endpoint.origin);
   const response = await fetch(url);
   const text = await response.text();
   if (response.status !== 200) {
@@ -112,8 +115,8 @@ async function checkLegalPage(path, expectedText) {
   console.log(`${path} OK`);
 }
 
-await checkLegalPage("/privacy", "Privacy Policy");
-await checkLegalPage("/terms", "Terms of Use");
+await checkLegalPage("/privacy", "Privacidade");
+await checkLegalPage("/terms", "Termos de uso");
 
 const init = await rpc("initialize", {
   protocolVersion: "2025-06-18",
@@ -123,6 +126,9 @@ const init = await rpc("initialize", {
 
 if (init.serverInfo?.name !== "senado-br-mcp") {
   fail(`unexpected server name: ${init.serverInfo?.name}`);
+}
+if (init.serverInfo.websiteUrl !== SITE || init.serverInfo.icons?.[0]?.src !== SITE + "/icon.jpg") {
+  fail("serverInfo must advertise the Senate website and icon");
 }
 if (!init.instructions?.includes("superfície reduzida para ChatGPT Apps")) {
   fail("initialize did not return the OpenAI app server instructions");
