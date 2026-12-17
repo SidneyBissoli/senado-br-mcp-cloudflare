@@ -3,8 +3,8 @@ name: Ingest e-Cidadania — eventos
 # Scheduler stub: crawls the eventos listing + enriches a rotating slice (detalhe + AJAX comentários)
 # of ~600 events/run via cursor. All logic lives in the reusable ingest-ecidadania-entity.yml.
 on:
-  schedule:
-    - cron: "0 8 * * *" # daily 08:00 UTC (05:00 America/Sao_Paulo)
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
     inputs:
       force:

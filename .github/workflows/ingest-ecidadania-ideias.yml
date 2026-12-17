@@ -3,8 +3,8 @@ name: Ingest e-Cidadania — ideias
 # Scheduler stub: crawls the full ideias listing (pesquisaideia?situacao=N&p=M).
 # All logic lives in the reusable ingest-ecidadania-entity.yml.
 on:
-  schedule:
-    - cron: "0 11 * * *" # daily 11:00 UTC (08:00 America/Sao_Paulo)
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
     inputs:
       force:

@@ -17,8 +17,8 @@ name: Observações e-Cidadania (fase C)
 # Segurança (repo PÚBLICO): só schedule e workflow_dispatch — nunca pull_request.
 
 on:
-  schedule:
-    - cron: "30 14 * * *" # diário 14:30 UTC (11:30 America/Sao_Paulo)
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
     inputs:
       completo:

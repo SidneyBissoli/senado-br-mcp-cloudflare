@@ -30,16 +30,18 @@ name: mcpscore (contrato de qualidade)
 # diferente nos dois transportes. Medido aqui: stdio 121/144 = 84,0%; remoto 93,4%.
 # Um piso único reprovaria o stdio no primeiro PR.
 #
-# O gate do PR mede o CÓDIGO DO PR (stdio, servidor local). O pós-deploy mede
-# o que FOI AO AR. São perguntas diferentes e por isso são dois jobs.
+# O gate do PR mede o CÓDIGO DO PR (stdio, servidor local). No projeto
+# original, um segundo job media depois do deploy o que FOI AO AR
+# (https://senado.sidneybissoli.com/mcp). No DataSenado ele saiu: media o
+# servidor original, não este, e o endereço do Senado ainda não é alcançável
+# pelos runners do GitHub. Para voltar, quando for: um job com
+# `uvx mcpscore --fail-under 100 <endereço público>/mcp`, disparado depois
+# do deploy, nunca no PR (no PR o endereço ainda serve o código anterior).
 
 on:
   pull_request:
   push:
     branches: [main, master]
-  workflow_run:
-    workflows: ["Deploy to Cloudflare Workers"]
-    types: [completed]
   # Semanal, porque o gatilho do deploy sozinho deixa um buraco: o
   # `deploy-worker.yml` é filtrado por caminho, então semana inteira sem tocar
   # em `src/` não audita nada. E o auditor não é estático — REGRA NOVA dele
@@ -79,21 +81,3 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - name: Auditar o servidor local
         run: uvx mcpscore --fail-under 98 --stdio node dist/cli.js
-
-  remoto:
-    name: contrato no que está no ar (streamable http)
-    # Depois do deploy, nunca no PR: num PR o endpoint ainda serve o código
-    # anterior, e reprovar o PR por isso mediria a coisa errada. E é o deploy
-    # que dá o sinal, não o push: até 11/09/2026 os dois corriam em paralelo e
-    # este job media a versão ANTERIOR, dando falha fantasma. O deploy só
-    # conclui depois de conferir que /status já serve a versão do package.json.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - name: Auditar o endpoint em produção
-        run: uvx mcpscore --fail-under 100 https://senado.sidneybissoli.com/mcp

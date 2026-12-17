@@ -42,8 +42,8 @@ name: Ingest — Estrutura Organizacional
 # o workflow com `force_deploy=true` (redeploya o código atual, idempotente).
 
 on:
-  schedule:
-    - cron: "0 6 1 * *" # dia 1 de cada mês, 06:00 UTC (03:00 America/Sao_Paulo)
+  # Agenda desligada no DataSenado: depende de runner próprio ou de credencial da
+  # Cloudflare do projeto original. Rode à mão (workflow_dispatch) ou leve ao Jenkins.
   workflow_dispatch:
     inputs:
       deploy:
