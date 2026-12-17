@@ -57,6 +57,8 @@ HTTP endpoint — **no install, no account, no API key, no configuration**:
 https://senado.sidneybissoli.com/mcp
 ```
 
+The Worker also accepts Streamable HTTP at the site root. Opening that URL in a browser still shows the public page.
+
 ### OpenAI / ChatGPT app surface
 
 For OpenAI Apps SDK submission and review, the Worker also exposes a curated MCP surface:

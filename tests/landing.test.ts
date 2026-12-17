@@ -23,8 +23,13 @@ import { buildLandingBody, HTML_TITLE, landingResponseForPath } from "../src/lan
 import { CONTACT_EMAIL, legalResponseForPath } from "../src/legal.js";
 import { USER_AGENT, VERSION } from "../src/version.js";
 
+function landing(path: string, method = "GET", accept = "*/*") {
+  const request = new Request("https://example.com/", { method, headers: { Accept: accept } });
+  return landingResponseForPath(path, request);
+}
+
 async function corpo(pathname: string): Promise<string> {
-  const resposta = landingResponseForPath(pathname) ?? legalResponseForPath(pathname);
+  const resposta = landing(pathname) ?? legalResponseForPath(pathname);
   expect(resposta, `nada servido em ${pathname}`).not.toBeNull();
   return await resposta!.text();
 }
@@ -35,7 +40,7 @@ describe("landing page — identificação do cliente", () => {
   // das chamadas upstream, e um sysadmin do Senado que a encontre nos logs tem
   // de identificar o serviço e achar o contato sem sair daqui.
   it("serve a raiz como HTML em pt-BR, cacheável", async () => {
-    const resposta = landingResponseForPath("/");
+    const resposta = landing("/");
     expect(resposta).toBeInstanceOf(Response);
     expect(resposta!.status).toBe(200);
     expect(resposta!.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
@@ -43,6 +48,17 @@ describe("landing page — identificação do cliente", () => {
     const html = await resposta!.text();
     expect(html).toContain('lang="pt-BR"');
     expect(html).toContain("Dados Abertos Senado BR MCP");
+  });
+
+  it("preserva a navegação e separa o GET de eventos no cache", () => {
+    expect(landing("/", "GET", "text/html, */*")?.headers.get("Vary")).toBe("Accept");
+    expect(landing("/", "HEAD")?.status).toBe(200);
+    expect(landing("/", "GET", "text/html, text/event-stream;q=0")?.status).toBe(200);
+    expect(landing("/", "GET", "application/json, Text/Event-Stream; q=0.9")).toBeNull();
+  });
+
+  it.each(["POST", "OPTIONS", "DELETE"])("deixa %s na raiz para o handler MCP", (method) => {
+    expect(landing("/", method)).toBeNull();
   });
 
   it("mostra o User-Agent exato, a versão e o e-mail de contato", () => {
@@ -59,9 +75,9 @@ describe("landing page — identificação do cliente", () => {
   });
 
   it("ignora caminhos que não são a raiz", () => {
-    expect(landingResponseForPath("/mcp")).toBeNull();
-    expect(landingResponseForPath("/health")).toBeNull();
-    expect(landingResponseForPath("")).toBeNull();
+    expect(landing("/mcp")).toBeNull();
+    expect(landing("/health")).toBeNull();
+    expect(landing("")).toBeNull();
   });
 });
 

@@ -58,7 +58,7 @@ export default {
     const descoberta = discoveryResponseForPath(url.pathname);
     if (descoberta) return descoberta;
 
-    const landingResponse = landingResponseForPath(url.pathname);
+    const landingResponse = landingResponseForPath(url.pathname, request);
     if (landingResponse) {
       return landingResponse;
     }
