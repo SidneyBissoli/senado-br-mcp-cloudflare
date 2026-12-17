@@ -54,6 +54,7 @@ export function buildLandingBody(context?: string): string {
       const button = document.getElementById('copy');
       const endpoint = document.getElementById('endpoint');
       const address = location.origin + location.pathname.replace(/[/]$/, '');
+      endpoint.textContent = address;
       const label = button.querySelector('span');
       button.hidden = false;
       button.onclick = async () => {
@@ -61,7 +62,6 @@ export function buildLandingBody(context?: string): string {
           await navigator.clipboard.writeText(address);
           label.textContent = 'Copiado!';
         } catch {
-          endpoint.textContent = address;
           const range = document.createRange();
           range.selectNodeContents(endpoint);
           const selection = window.getSelection();

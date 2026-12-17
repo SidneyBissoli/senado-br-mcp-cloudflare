@@ -34,6 +34,8 @@ aside p{margin:26px 0 0}
 .endpoint{background:#eef6fb;padding:18px 20px;border-left:4px solid #007db8;margin:26px 0}
 .endpoint h2{font-size:1rem;margin:0 0 10px}
 .address{gap:12px}
+#endpoint{min-width:0;user-select:all;color:#00305c}
+.address button{flex-shrink:0}
 button{background:#005b9e;font:inherit;font-size:.94rem;font-weight:600;color:white;padding:10px 15px;border:none;border-radius:4px;cursor:pointer;max-width:100%}
 button:hover{background:#003f73}
 button svg{vertical-align:middle;margin-right:7px}
