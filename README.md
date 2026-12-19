@@ -10,6 +10,8 @@ Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço 
 
 [Histórico do DataSenado](https://github.com/DataSenado/senado-br-mcp/commits/master/) · [Status](https://mcp.senado.leg.br/transparencia/status) · [Privacidade](https://mcp.senado.leg.br/transparencia/privacy) · [Termos de uso](https://mcp.senado.leg.br/transparencia/terms)
 
+[Plano de ampliação da cobertura das APIs do Senado](docs/plano-cobertura-openapi.md)
+
 ![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-1f6feb)
 ![Tools](https://img.shields.io/badge/tools-69-2ea44f)
 [![CI](https://github.com/DataSenado/senado-br-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/DataSenado/senado-br-mcp/actions/workflows/ci.yml)
