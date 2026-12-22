@@ -603,6 +603,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
           secao,
           ementa: resumo.ementa || null,
           relator,
+          ...(relatoriasRes === null && { aviso: "Resposta parcial. Não foi possível consultar a relatoria." }),
         }, prov);
       } catch (e) {
         return errorFrom(e, "Matéria não encontrada");

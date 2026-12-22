@@ -1,5 +1,7 @@
 export interface Env {
   CONTEXT_PATH?: string;
+  /** Transporte privado opcional do container. */
+  FILA_SENADO?: { fetch(request: Request): Promise<Response> };
   CACHE_KV: KVNamespace;
   ALLOWED_ORIGIN?: string;
   OPENAI_APPS_CHALLENGE_TOKEN?: string;

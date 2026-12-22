@@ -17,6 +17,7 @@ import type { Env } from "./types.js";
 import { logger } from "./utils/logger.js";
 import { incr, getMetrics } from "./metrics.js";
 import { recordProtocolMethods, sessionFromRequest, tagRequest, withSessionHeader } from "./instrument.js";
+import { transporteSenado } from "./throttle/upstream.js";
 import { desfechosDoCorpo, teeResposta, type Desfecho } from "./envelope.js";
 import { ICON_JPEG_BASE64 } from "./icon.js";
 import { refreshEcidadania } from "./scraper/pipeline.js";
@@ -206,7 +207,9 @@ export default {
     // DEPOIS do handler: quem valida Host e Origin é o `createMcpHandler`, e um
     // guarda antes dele responderia -32602 a uma requisição que a checagem de
     // segurança ia recusar com 403.
-    const doHandler = await handler(request, env, ctx);
+    const doHandler = await (env.FILA_SENADO
+      ? transporteSenado.run({ fila: env.FILA_SENADO, signal: request.signal }, () => handler(request, env, ctx))
+      : handler(request, env, ctx));
     const recusaDeCursor =
       doHandler.status === 200 && corpoMcp !== undefined ? unknownCursorError(corpoMcp) : undefined;
 

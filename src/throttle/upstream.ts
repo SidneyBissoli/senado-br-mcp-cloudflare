@@ -65,12 +65,20 @@ import {
 } from "@sbissoli/mcp-upstream";
 import { currentCall, withCall } from "@sbissoli/mcp-upstream/als";
 import type { RetrievalInput } from "@sbissoli/mcp-provenance";
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { Env } from "../types.js";
 import { globalBucket } from "./token-bucket.js";
 import { UPSTREAM_TIMEOUT_MS, MAX_RESPONSE_SIZE, SENADO_BASE_URL_DEFAULT } from "../types.js";
 import { log, logger } from "../utils/logger.js";
 import { incr } from "../metrics.js";
 import { USER_AGENT } from "../version.js";
 import type { ErrorClass } from "../call-shape.js";
+
+// O binding e o cancelamento pertencem à requisição MCP que iniciou a consulta.
+export const transporteSenado = new AsyncLocalStorage<{
+  fila: NonNullable<Env["FILA_SENADO"]>;
+  signal: AbortSignal;
+}>();
 
 const MAX_RETRIES = 2;
 const MAX_CONCURRENT = 6;
@@ -240,7 +248,11 @@ export const upstreamSenado: Upstream = createUpstream({
   retryOn: retryUpstream,
   sleep: (ms) => upstreamIo.sleep(ms),
   random: () => upstreamIo.random(),
-  fetchImpl: (input, init) => globalThis.fetch(input, init),
+  fetchImpl: (input, init) => {
+    const transporte = transporteSenado.getStore();
+    if (!transporte) return globalThis.fetch(input, init);
+    return transporte.fila.fetch(new Request(input, { ...init, redirect: "manual" }));
+  },
 });
 
 /**
@@ -395,7 +407,8 @@ export async function upstreamFetch(
   // Check global rate limit — uma vez por IDA (as repetições de uma ida já
   // estão limitadas em número e em orçamento; o balde protege a fonte da rajada
   // de chamadas, não de uma tentativa a mais).
-  if (!globalBucket.tryConsume()) {
+  const transporte = transporteSenado.getStore();
+  if (!transporte && !globalBucket.tryConsume()) {
     incr("upstreamErrors");
     logger.warn("upstream_rate_limited", { path });
     throw new LimiteLocalError(
@@ -405,7 +418,7 @@ export async function upstreamFetch(
   }
 
   // Check concurrency limit
-  if (inFlight >= MAX_CONCURRENT) {
+  if (!transporte && inFlight >= MAX_CONCURRENT) {
     incr("upstreamErrors");
     logger.warn("upstream_concurrency_limited", { path });
     throw new LimiteLocalError(
@@ -445,20 +458,30 @@ export async function upstreamFetch(
   };
 
   let response: Response;
-  inFlight++;
+  if (!transporte) inFlight++;
   try {
     response = await call.response(url.toString(), {
       method: "GET",
       headers: {
         Accept: options.accept ?? "application/json",
         "User-Agent": USER_AGENT,
+        ...(transporte && {
+          "X-MCP-Prazo": String(startTime + UPSTREAM_TIMEOUT_MS),
+          "X-MCP-Bytes": String(maxSize),
+        }),
       },
-      signal: prazo.signal,
+      signal: transporte ? AbortSignal.any([prazo.signal, transporte.signal]) : prazo.signal,
       retryOn: retryOnDaIda,
     });
   } catch (err) {
     if (!(err instanceof PkgUpstreamError)) throw err;
     retriesFeitos(err.attempts);
+    // O binding usa 409 para impedir que o pacote repita uma recusa local.
+    // A fila já esperou pela vaga. Não recomeçar a espera em janela.ts.
+    if (transporte && err.status === 409 && err.response?.headers.has("X-MCP-Fila")) {
+      incr("upstreamErrors");
+      throw new UpstreamError(`[${path}] Fila de consultas ocupada. Tente novamente em alguns segundos.`, 503, true);
+    }
 
     if (err.kind === "not_found" && options.on404 && err.response) {
       incr("upstreamCalls");
@@ -486,7 +509,7 @@ export async function upstreamFetch(
     }
     throw traduzido;
   } finally {
-    inFlight--;
+    if (!transporte) inFlight--;
   }
   const tentativasDaIda = falhasDaIda + 1;
   retriesFeitos(tentativasDaIda);
