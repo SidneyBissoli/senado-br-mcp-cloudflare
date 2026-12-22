@@ -2,6 +2,24 @@ import { errorFrom } from "../../src/utils/validation.js";
 import { expect, it, vi } from "vitest";
 import { transporteSenado, upstreamFetch, upstreamIo } from "../../src/throttle/upstream.js";
 
+it("preserva o erro para o cliente sem registrar o caminho ou os parâmetros", () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const message = "[/senador/3009/cargos?filtro=privado] Timeout";
+    const erro = Object.assign(new Error(message), { retryable: true, retryAfterSeconds: 5 });
+    const resposta = errorFrom(erro, "Erro", " Tente depois.");
+    expect(resposta.structuredContent).toMatchObject({
+      error: message + " Tente depois.", retryable: true, retryAfterSeconds: 5,
+    });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(log.mock.calls[0]![0])).toEqual({
+      level: "error", msg: "tool_error", retryable: true, ts: expect.any(String),
+    });
+  } finally {
+    log.mockRestore();
+  }
+});
+
 function consultar(fetch: (request: Request) => Promise<Response>) {
   return transporteSenado.run({ fila: { fetch }, signal: new AbortController().signal },
     () => upstreamFetch("/processo"));

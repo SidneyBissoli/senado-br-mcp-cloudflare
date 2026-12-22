@@ -57,7 +57,7 @@ export function toolError(message: string, classe: ErrorClass, isRetryable = fal
 /**
  * Build an error result from any caught value, preserving UpstreamError's retryable flag.
  * Avoids the repetitive `e instanceof Error ? e.message : "..."` pattern.
- * `sufixo` is appended to the user-facing message only (the log keeps the raw message).
+ * Keep exception text and `sufixo` in the response only. They can include query data.
  */
 export function errorFrom(e: unknown, fallbackMessage: string, sufixo = "") {
   const message = e instanceof Error ? e.message : fallbackMessage;
@@ -71,7 +71,7 @@ export function errorFrom(e: unknown, fallbackMessage: string, sufixo = "") {
   const hint = e instanceof Error && "hint" in e && typeof (e as any).hint === "string"
     ? (e as any).hint as string
     : undefined;
-  logger.error("tool_error", { message, retryable });
+  logger.error("tool_error", { retryable });
   // A classe de telemetria vai pelo TIPO do erro, fora do fio (ver
   // CLASSE_DO_ERRO em src/call-shape.ts); sem ela, vale a frase — último
   // recurso, só para exceção que não declara classe.
