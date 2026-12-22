@@ -21,9 +21,12 @@ function defaultHint(isRetryable: boolean): string {
  * Sem classe: é o miolo comum de `toolError` (classe declarada) e `errorFrom` (classe
  * pelo tipo da exceção). Não exportado de propósito — ver `toolError`.
  */
-function envelopeDeErro(message: string, isRetryable: boolean, hint?: string) {
+function envelopeDeErro(message: string, isRetryable: boolean, hint?: string, retryAfterSeconds?: number) {
   incr("toolErrors");
-  const payload = { error: message, retryable: isRetryable, hint: hint ?? defaultHint(isRetryable) };
+  const payload = {
+    error: message, retryable: isRetryable, hint: hint ?? defaultHint(isRetryable),
+    ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
+  };
   return {
     content: [{ type: "text" as const, text: JSON.stringify(payload) }],
     structuredContent: payload,
@@ -72,7 +75,10 @@ export function errorFrom(e: unknown, fallbackMessage: string, sufixo = "") {
   // A classe de telemetria vai pelo TIPO do erro, fora do fio (ver
   // CLASSE_DO_ERRO em src/call-shape.ts); sem ela, vale a frase — último
   // recurso, só para exceção que não declara classe.
-  return anexarClasse(envelopeDeErro(message + sufixo, retryable, hint), e);
+  const espera = retryable && e instanceof Error && "retryAfterSeconds" in e &&
+    typeof e.retryAfterSeconds === "number" && Number.isSafeInteger(e.retryAfterSeconds) && e.retryAfterSeconds > 0
+    ? e.retryAfterSeconds : undefined;
+  return anexarClasse(envelopeDeErro(message + sufixo, retryable, hint, espera), e);
 }
 
 export function toolResult(data: unknown) {

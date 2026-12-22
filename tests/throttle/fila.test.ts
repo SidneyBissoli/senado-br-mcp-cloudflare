@@ -1,3 +1,4 @@
+import { errorFrom } from "../../src/utils/validation.js";
 import { expect, it, vi } from "vitest";
 import { transporteSenado, upstreamFetch, upstreamIo } from "../../src/throttle/upstream.js";
 
@@ -30,4 +31,24 @@ it("não repete a recusa da fila e preserva a repetição da fonte", async () =>
   } finally {
     espera.mockRestore();
   }
+});
+
+it("orienta a recuperação da fila em texto e dados, sem atribuir a recusa à fonte", async () => {
+  const erro = await consultar(async () => new Response(null, {
+    status: 409, headers: { "X-MCP-Fila": "ocupada" },
+  })).catch(e => errorFrom(e, "Erro"));
+  expect(erro).toMatchObject({ isError: true, structuredContent: {
+    retryable: true, retryAfterSeconds: 3,
+    hint: expect.stringContaining("repita apenas esta consulta"),
+  } });
+  const r = erro as ReturnType<typeof errorFrom>;
+  expect(JSON.parse(r.content[0].text)).toEqual(r.structuredContent);
+  expect(r.content[0].text).not.toMatch(/fonte|processo|https:/);
+});
+
+it("não cria um prazo local para 409 da fonte ou erro definitivo", async () => {
+  const origem = await consultar(async () => new Response(null, { status: 409 }))
+    .catch(e => errorFrom(e, "Erro"));
+  expect(origem).not.toHaveProperty("structuredContent.retryAfterSeconds");
+  expect(errorFrom(new Error("Inválido"), "Erro").structuredContent).not.toHaveProperty("retryAfterSeconds");
 });

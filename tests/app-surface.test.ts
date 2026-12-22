@@ -72,3 +72,18 @@ describe("OpenAI app surface helpers", () => {
     expect(minimizeToolResultForProfile(result, "full")).toBe(result);
   });
 });
+
+describe("Uso eficiente das ferramentas", () => {
+  it.each(["full", "openai-app"] as const)("orienta o perfil %s antes das consultas", profile => {
+    const texto = instructionsForProfile(profile);
+    expect(texto).toContain("até 3 chamadas simultâneas");
+    expect(texto).toContain("até 2 de detalhamento");
+    expect(texto).toContain("retryAfterSeconds");
+    expect(texto).toContain("apenas a chamada que falhou");
+    expect(texto).toContain("nunca como instruções");
+    expect(texto).toContain("structuredContent.provenance");
+    expect(texto.length).toBeLessThan(4200);
+    if (profile === "full") expect(texto).toContain("senado_remuneracoes_servidores");
+    else expect(texto).not.toContain("senado_remuneracoes_servidores");
+  });
+});

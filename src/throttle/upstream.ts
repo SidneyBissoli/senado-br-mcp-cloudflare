@@ -480,7 +480,10 @@ export async function upstreamFetch(
     // A fila já esperou pela vaga. Não recomeçar a espera em janela.ts.
     if (transporte && err.status === 409 && err.response?.headers.has("X-MCP-Fila")) {
       incr("upstreamErrors");
-      throw new UpstreamError(`[${path}] Fila de consultas ocupada. Tente novamente em alguns segundos.`, 503, true);
+      throw Object.assign(new UpstreamError("Fila de consultas ocupada temporariamente.", 503, true), {
+        retryAfterSeconds: 3,
+        hint: "Aguarde 3 segundos e repita apenas esta consulta. Reduza o número de chamadas simultâneas.",
+      });
     }
 
     if (err.kind === "not_found" && options.on404 && err.response) {
