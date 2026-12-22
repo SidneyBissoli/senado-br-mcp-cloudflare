@@ -95,7 +95,7 @@ async function runCachedFetch<T>(
   if (l1 !== undefined) {
     try {
       const parsed = JSON.parse(l1) as unknown;
-      l0Set(cacheKey, parsed, category.l0Ttl);
+      l0Set(cacheKey, parsed, category.l0Ttl, l1);
       incr("cacheL1Hits");
       logger.info("cache_hit", { tool: toolName, layer: "L1" });
       if (isEnvelope<T>(parsed)) {
@@ -117,7 +117,7 @@ async function runCachedFetch<T>(
   // Populate caches — failures here are non-fatal
   try {
     const serialized = JSON.stringify(envelope);
-    l0Set(cacheKey, envelope, category.l0Ttl);
+    l0Set(cacheKey, envelope, category.l0Ttl, serialized);
     await l1Set(toolName, paramsHash, serialized, category.l1Ttl);
   } catch {
     // Serialization or L1 put failure — result is still valid

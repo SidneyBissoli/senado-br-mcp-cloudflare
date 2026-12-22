@@ -52,3 +52,24 @@ it("não cria um prazo local para 409 da fonte ou erro definitivo", async () => 
   expect(origem).not.toHaveProperty("structuredContent.retryAfterSeconds");
   expect(errorFrom(new Error("Inválido"), "Erro").structuredContent).not.toHaveProperty("retryAfterSeconds");
 });
+
+it("omite caminho e parâmetros dos logs durante repetição, erro e sucesso", async () => {
+  const saida = vi.spyOn(console, "error").mockImplementation(() => {});
+  const espera = vi.spyOn(upstreamIo, "sleep").mockResolvedValue();
+  try {
+    for (const status of [503, 200]) {
+      const chamada = transporteSenado.run({
+        fila: { fetch: async () => Response.json({ok:true}, {status}) }, signal: new AbortController().signal,
+      }, () => upstreamFetch("/processo/marcadorprivado", {termo:"marcadorbusca"}, "https://legis.senado.leg.br/dadosabertos"));
+      if (status === 503) await expect(chamada).rejects.toMatchObject({status:503});
+      else await expect(chamada).resolves.toEqual({ok:true});
+    }
+    const texto = JSON.stringify(saida.mock.calls);
+    expect(texto).toContain("upstream_retry");
+    expect(texto).toContain("legislativa");
+    expect(texto).not.toMatch(/marcadorprivado|marcadorbusca|legis\.senado|termo=/);
+  } finally {
+    saida.mockRestore();
+    espera.mockRestore();
+  }
+});

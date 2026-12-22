@@ -156,3 +156,20 @@ describe("cachedFetchWithMeta", () => {
     expect(meta.fetchedAt).toMatch(ISO_RE); // unknown original time → best-effort now
   });
 });
+
+it("mantém respostas grandes no L1 sem reter no L0 nem repetir a ida", async () => {
+  l0._resetStore();
+  const valor = { nome: "á".repeat(140000) };
+  vi.mocked(l1.l1Get).mockResolvedValue(undefined);
+  vi.mocked(l1.l1Set).mockResolvedValue(undefined);
+  const fetcher = vi.fn().mockResolvedValue(valor);
+  const buscar = () => cachedFetchWithMeta("grande", {}, CACHE_DYNAMIC, fetcher);
+  const original = await buscar();
+  const key = "grande:" + await hashParams({});
+  expect(l0.l0Get(key)).toBeUndefined();
+  const texto = vi.mocked(l1.l1Set).mock.calls.at(-1)![2];
+  vi.mocked(l1.l1Get).mockResolvedValue(texto);
+  expect(await buscar()).toEqual({ ...original, fromCache: true });
+  expect(l0.l0Get(key)).toBeUndefined();
+  expect(fetcher).toHaveBeenCalledOnce();
+});

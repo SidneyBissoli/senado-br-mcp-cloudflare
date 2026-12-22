@@ -66,3 +66,31 @@ describe("L0 in-memory cache", () => {
     expect(l0Get("obj")).toEqual({ a: 1 });
   });
 });
+
+describe("orçamento do cache local", () => {
+  beforeEach(() => _resetStore());
+  afterEach(() => _resetStore());
+
+  it("conta bytes UTF-8, inclusive na substituição de entradas", () => {
+    const exato = "á".repeat(131071);
+    l0Set("k", exato, 60);
+    expect(l0Get("k")).toBe(exato);
+    l0Set("k", exato + "a", 60);
+    expect(l0Get("k")).toBeUndefined();
+    l0Set("k", "漢".repeat(100000), 60);
+    expect(l0Get("k")).toBeUndefined();
+  });
+
+  it("limita o total a 32 MiB e devolve o espaço das entradas removidas", () => {
+    const grande = "x".repeat(262142);
+    for (let i=0; i<128; i++) l0Set(String(i), grande, 60);
+    expect(l0Get("0")).toBe(grande);
+    l0Set("1", "curta", 60);
+    l0Set("mais", "curta", 60);
+    expect(l0Get("0")).toBe(grande);
+    l0Set("outra", grande, 60);
+    expect(l0Get("0")).toBeUndefined();
+    expect(l0Get("2")).toBe(grande);
+    expect(l0Get("1")).toBe("curta");
+  });
+});

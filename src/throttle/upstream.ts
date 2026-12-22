@@ -218,13 +218,20 @@ export const upstreamIo = {
   random: (): number => Math.random(),
 };
 
+// Rótulos fechados para que caminhos, identificadores e parâmetros não cheguem aos logs.
+function apiParaLog(url: string): string {
+  if (url.startsWith("https://legis.senado.leg.br/")) return "legislativa";
+  if (url.startsWith("https://adm.senado.gov.br/")) return "administrativa";
+  return "outra";
+}
+
 /** A decisão de repetir uma tentativa que falhou (o pacote diz a classe). */
 export function retryUpstream(ctx: RetryContext): boolean {
   switch (ctx.kind) {
     case "rate_limited":
     case "http_5xx":
     case "network": {
-      logger.warn("upstream_retry", { url: ctx.url, attempt: ctx.attempt, kind: ctx.kind, status: ctx.status });
+      logger.warn("upstream_retry", { api: apiParaLog(String(ctx.url)), attempt: ctx.attempt, kind: ctx.kind, status: ctx.status });
       return true;
     }
     // A tentativa que pendurou já gastou o orçamento inteiro; 4xx é resposta da
@@ -397,6 +404,7 @@ export async function upstreamFetch(
 
   // Build URL with sorted query params
   const url = new URL(`${base}${path}${options.noJsonSuffix ? "" : ".json"}`);
+  const api = apiParaLog(url.href);
   const sortedKeys = Object.keys(params).sort();
   for (const key of sortedKeys) {
     if (params[key] !== undefined && params[key] !== "") {
@@ -410,7 +418,7 @@ export async function upstreamFetch(
   const transporte = transporteSenado.getStore();
   if (!transporte && !globalBucket.tryConsume()) {
     incr("upstreamErrors");
-    logger.warn("upstream_rate_limited", { path });
+    logger.warn("upstream_rate_limited", { api });
     throw new LimiteLocalError(
       `[${path}] Taxa de requisições excedida. Tente novamente em alguns segundos.`,
       429,
@@ -420,7 +428,7 @@ export async function upstreamFetch(
   // Check concurrency limit
   if (!transporte && inFlight >= MAX_CONCURRENT) {
     incr("upstreamErrors");
-    logger.warn("upstream_concurrency_limited", { path });
+    logger.warn("upstream_concurrency_limited", { api });
     throw new LimiteLocalError(
       `[${path}] Muitas requisições simultâneas ao upstream. Tente novamente em breve.`,
       503,
@@ -450,7 +458,7 @@ export async function upstreamFetch(
     } catch (e) {
       if (e instanceof CorpoForaDoPrazoError) {
         incr("upstreamErrors");
-        logger.error("upstream_error", { path, status: 504, message: "corpo fora do prazo" });
+        logger.error("upstream_error", { api, status: 504, kind: "timeout" });
         throw new UpstreamError(`[${path}] Timeout na requisição upstream (${UPSTREAM_TIMEOUT_MS / 1000}s)`, 504, true, true);
       }
       throw e;
@@ -488,7 +496,7 @@ export async function upstreamFetch(
 
     if (err.kind === "not_found" && options.on404 && err.response) {
       incr("upstreamCalls");
-      log("upstream", path, 404, Date.now() - startTime, err.attempts - 1);
+      log("upstream", api, 404, Date.now() - startTime, err.attempts - 1);
       const corpo404 = await lerCorpo(err.response);
       if (rotaInexistente(corpo404)) {
         throw new UpstreamError(
@@ -508,7 +516,7 @@ export async function upstreamFetch(
       // O que hoje termina a ida por esgotamento (429/503/5xx/rede/timeout) é o
       // que sempre contou como erro de upstream; 4xx e 404 são resposta da fonte.
       incr("upstreamErrors");
-      logger.error("upstream_error", { path, status: traduzido.status, message: traduzido.message });
+      logger.error("upstream_error", { api, status: traduzido.status, kind: err.kind });
     }
     throw traduzido;
   } finally {
@@ -539,7 +547,7 @@ export async function upstreamFetch(
 
   const latency = Date.now() - startTime;
   incr("upstreamCalls");
-  log("upstream", path, response.status, latency, tentativasDaIda - 1);
+  log("upstream", api, response.status, latency, tentativasDaIda - 1);
 
   if (!text.trim()) {
     // `nao_encontrado`, como a frase já dava ("vazi"): um corpo vazio é como o

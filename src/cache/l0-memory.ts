@@ -1,39 +1,55 @@
-/** L0 — In-memory isolate cache with TTL. Zero external operations. */
-
-interface CacheEntry<T> {
-  value: T;
+/** Cache local do isolate. O orçamento usa o tamanho do JSON UTF-8, não o heap do V8. */
+interface CacheEntry {
+  value: unknown;
   expiresAt: number;
+  bytes: number;
 }
 
-const store = new Map<string, CacheEntry<unknown>>();
+const store = new Map<string, CacheEntry>();
+export const MAX_L0_ENTRIES = 500;
+export const MAX_L0_ITEM_BYTES = 256 * 1024;
+export const MAX_L0_BYTES = 32 * 1024 * 1024;
+const encoder = new TextEncoder();
+let used = 0;
 
-const MAX_ENTRIES = 500;
+function remove(key: string): void {
+  const entry = store.get(key);
+  if (entry) {
+    used -= entry.bytes;
+    store.delete(key);
+  }
+}
 
 export function l0Get<T>(key: string): T | undefined {
   const entry = store.get(key);
   if (!entry) return undefined;
   if (Date.now() > entry.expiresAt) {
-    store.delete(key);
+    remove(key);
     return undefined;
   }
   return entry.value as T;
 }
 
-export const MAX_L0_ENTRIES = MAX_ENTRIES;
-
 /** Reset the in-memory store. For testing only. */
 export function _resetStore(): void {
   store.clear();
+  used = 0;
 }
 
-export function l0Set<T>(key: string, value: T, ttlSeconds: number): void {
-  // Evict oldest entries if at capacity
-  if (store.size >= MAX_ENTRIES) {
-    const firstKey = store.keys().next().value;
-    if (firstKey !== undefined) store.delete(firstKey);
+export function l0Set<T>(key: string, value: T, ttlSeconds: number, json = JSON.stringify(value)): void {
+  remove(key);
+  // Reutilizar o texto do L1. Mesmo ASCII já excederia o limite neste caso.
+  if (json === undefined || json.length > MAX_L0_ITEM_BYTES) return;
+  const bytes = encoder.encode(json).byteLength;
+  if (bytes > MAX_L0_ITEM_BYTES) return;
+  const now = Date.now();
+  if (store.size >= MAX_L0_ENTRIES || used + bytes > MAX_L0_BYTES) {
+    for (const [k, entry] of store) if (entry.expiresAt < now) remove(k);
+    for (const k of store.keys()) {
+      if (store.size < MAX_L0_ENTRIES && used + bytes <= MAX_L0_BYTES) break;
+      remove(k);
+    }
   }
-  store.set(key, {
-    value,
-    expiresAt: Date.now() + ttlSeconds * 1000,
-  });
+  store.set(key, { value, bytes, expiresAt: now + ttlSeconds * 1000 });
+  used += bytes;
 }

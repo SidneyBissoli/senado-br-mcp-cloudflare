@@ -348,13 +348,13 @@ describe("upstreamFetch — coletor de rede e retrieval", () => {
     const { log } = await import("../../src/utils/logger.js");
     const { incr } = await import("../../src/metrics.js");
     await withUpstreamCall(async () => {
-      await Promise.all([upstreamFetch("/lenta"), upstreamFetch("/rapida")]);
+      await Promise.all([upstreamFetch("/lenta"), upstreamFetch("/rapida", {}, "https://adm.senado.gov.br/adm-dadosabertos")]);
       expect(currentRetrieval()).toMatchObject({ requests: 2, attempts: 4 });
     });
-    const retriesDoLog = (path: string) =>
-      vi.mocked(log).mock.calls.filter((c) => c[1] === path).map((c) => c[4]);
-    expect(retriesDoLog("/lenta")).toEqual([2]);
-    expect(retriesDoLog("/rapida")).toEqual([0]);
+    const retriesDoLog = (api: string) =>
+      vi.mocked(log).mock.calls.filter((c) => c[1] === api).map((c) => c[4]);
+    expect(retriesDoLog("legislativa")).toEqual([2]);
+    expect(retriesDoLog("administrativa")).toEqual([0]);
     expect(vi.mocked(incr).mock.calls.filter((c) => c[0] === "upstreamRetries")).toHaveLength(2);
   });
 
