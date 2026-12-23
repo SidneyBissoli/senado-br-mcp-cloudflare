@@ -127,7 +127,7 @@ async function runCachedFetch<T>(
 
   signal?.throwIfAborted();
   const cacheKey = `${toolName}:${paramsHash}`;
-  incr("toolCalls");
+  // instrumentTool conta a chamada. Uma única ferramenta pode consultar o cache várias vezes.
 
   // L0: in-memory
   const l0 = l0Get<unknown>(cacheKey);

@@ -173,3 +173,14 @@ describe("instrumentTool", () => {
     expect(getMetrics().perTool.senado_search_votacoes).toEqual({ calls: 3, errors: 0 });
   });
 });
+
+it("mede chamadas de ferramentas separadamente das leituras do cache", async () => {
+  const { cachedFetch } = await import("../src/cache/manager.js");
+  const { CACHE_DYNAMIC } = await import("../src/types.js");
+  _resetMetrics();
+  const ler = () => cachedFetch("duas_leituras", {}, CACHE_DYNAMIC, async () => "item");
+  const executar = instrumentTool("uma_chamada", async () => ({ itens: [await ler(), await ler()] }));
+  await executar({});
+  expect(getMetrics().toolCalls).toBe(1);
+  expect(getMetrics().perTool.uma_chamada.calls).toBe(1);
+});

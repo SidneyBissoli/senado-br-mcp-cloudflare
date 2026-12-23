@@ -3,7 +3,7 @@
  * senado_orcamento_parlamentar (enum `tipo`: emendas | oficios)
  */
 
-import { paginarPorTamanho } from "../utils/paginar-tamanho.js";
+import { paginarComProjecao } from "../utils/paginar-tamanho.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -179,8 +179,8 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
             todos = todos.filter((o: any) => ensureArray(o.emendas).some((e: any) => String(e.ano) === String(params.ano)));
           }
           const limite = params.incluirEmendas ? Math.min(params.limite ?? 50, LIMITE_OFICIOS_COM_EMENDAS) : params.limite ?? 50;
-          const { itens: oficios, ...pagina } = paginarPorTamanho(
-            todos.map(o => parseOficio(o, params.ano, params.incluirEmendas)), limite, params.pagina ?? 1, "ofícios", "emendas",
+          const { itens: oficios, ...pagina } = paginarComProjecao(
+            todos, o => parseOficio(o, params.ano, params.incluirEmendas), limite, params.pagina ?? 1, "ofícios", "emendas",
           );
           const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/orcamento/oficios", {
             dataset_id: `tipo=oficios${params.ano ? `; ano=${params.ano}` : ""}`,

@@ -8,7 +8,7 @@
  * size guard and are filtered in-Worker.
  */
 
-import { paginarPorTamanho } from "../utils/paginar-tamanho.js";
+import { paginarComProjecao } from "../utils/paginar-tamanho.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { paginar, type Pagina } from "../utils/paginar.js";
 import { z } from "zod";
@@ -692,7 +692,9 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
   // P1. senado_servidores
   server.tool(
     "senado_servidores",
-    "Lista servidores do Senado por `situacao` (ativos, efetivos, comissionados ou inativos), com filtros opcionais por `nome`, `lotacao` e `cargo`. Retorna `{ situacao, total, count, pagina, aviso?, servidores[] }`, cada item com `nome`, `vinculo`, `situacao`, `cargo`, `funcao`, `lotacao`, `anoAdmissao` etc. Pagina por `limite` (padrão 50, máx. 100) e `pagina`, com `aviso` quando há mais — ou refine os filtros. Também conta e lista TODOS os servidores de TODA a estrutura subordinada a uma diretoria/secretaria (não só a lotação direta), cruzando a lotação de cada servidor com o organograma até o nível de serviço: informe a unidade (sigla ou nome, ex.: 'DGER') em `subordinadasA` — use isso para 'quantas pessoas estão sob a Diretoria-Geral', pois filtrar `lotacao` pela sigla-mãe retorna 0 (os servidores ficam em serviços/núcleos subordinados). Nesse modo o retorno traz a unidade resolvida, o total (um piso), os servidores, as unidades não reconhecidas no organograma (`naoClassificados`, com nota explicativa) e os afastados/em trânsito (`afastadosOuEmTransito`); ao responder, verbalize esses conceitos em português corrente — não cite nomes de parâmetros ou campos. Para o organograma em si use `senado_estrutura_organizacional`; para remuneração use `senado_remuneracoes_servidores`.",
+    "Lista servidores do Senado por `situacao` (ativos, efetivos, comissionados ou inativos), com filtros opcionais por `nome`, `lotacao` e `cargo`. Retorna `{ situacao, total, count, pagina, aviso?, servidores[] }`, cada item com `nome`, `vinculo`, `situacao`, `cargo`, `funcao`, `lotacao`, `anoAdmissao` etc. Pagina por `limite` (padrão 50, máx. 100) e `pagina`, com `aviso` quando há mais — ou refine os filtros. Também conta e lista TODOS os servidores de TODA a estrutura subordinada a uma diretoria/secretaria (não só a lotação direta), cruzando a lotação de cada servidor com o organograma até o nível de serviço: informe a unidade (sigla ou nome, ex.: 'DGER') em `subordinadasA` — use isso para 'quantas pessoas estão sob a Diretoria-Geral', pois filtrar `lotacao` pela sigla-mãe retorna 0 (os servidores ficam em serviços/núcleos subordinados). Nesse modo o retorno traz a unidade resolvida, o total (um piso), os servidores, as unidades não reconhecidas no organograma (`naoClassificados`, com nota explicativa) e os afastados/em trânsito (`afastadosOuEmTransito`); ao responder, verbalize esses conceitos em português corrente — não cite nomes de parâmetros ou campos. Para o organograma em si use `senado_estrutura_organizacional`." +
+      (server.toolProfile === "openai-app" ? " Remuneração exige o perfil completo."
+        : " Para remuneração use `senado_remuneracoes_servidores`."),
     {
       situacao: z.enum(["ativos", "efetivos", "comissionados", "inativos"]).optional().default("ativos").describe("Qual lista consultar (padrão: ativos)"),
       nome: z.string().optional().describe("Nome do servidor (busca parcial)"),
@@ -900,13 +902,12 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
             ...estatisticasHorasExtras(itens, { agruparPor: params.agruparPor, topN: params.topN ?? 10 }),
           }, derivadoDeEstatisticas(prov));
         }
-        const linhas = itens.map(item => {
-          if (params.nome) return item;
-          const { horasExtras, ...resumo } = item;
-          return { ...resumo, ...resumirDiasDeHoraExtra(horasExtras) };
-        });
-        const { itens: horasExtras, ...pagina } = paginarPorTamanho(
-          linhas, limite, params.pagina ?? 1, "pagamentos", "horasExtras",
+        const { itens: horasExtras, ...pagina } = paginarComProjecao(
+          itens, item => {
+            if (params.nome) return item;
+            const { horasExtras, ...resumo } = item;
+            return { ...resumo, ...resumirDiasDeHoraExtra(horasExtras) };
+          }, limite, params.pagina ?? 1, "pagamentos", "horasExtras",
         );
         return resultWithProvenance({
           ano: params.ano,

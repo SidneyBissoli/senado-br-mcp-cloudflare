@@ -159,6 +159,7 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
   // `McpServer` e chamavam `.tool()` — método que a v1 expunha e a v2 não —, uma
   // imprecisão que o tipo antigo tolerava. Ver src/tool-host.ts.
   const host = server as unknown as SenadoToolHost;
+  host.toolProfile = toolProfile;
   (host as { tool: unknown }).tool = (
     name: string,
     description: string,
@@ -270,8 +271,8 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
 
   // MCP prompts (4 reusable pt-BR workflow templates) and resources (5 static
   // context docs/tables) — advertised as the `prompts` and `resources` capabilities.
-  registerPrompts(server);
-  registerResources(server);
+  registerPrompts(server, toolProfile);
+  registerResources(server, toolProfile);
   if (toolProfile === "openai-app") {
     registerOpenAiAppWidget(server);
   }

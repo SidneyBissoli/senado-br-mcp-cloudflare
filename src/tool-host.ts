@@ -29,6 +29,7 @@ export type ToolResultLike = Promise<unknown> | unknown;
  * chamada passa pelo shim.
  */
 export interface SenadoToolHost extends McpServer {
+  toolProfile?: import("./app-surface.js").SenadoToolProfile;
   tool<S extends ZodRawShape>(
     name: string,
     description: string,

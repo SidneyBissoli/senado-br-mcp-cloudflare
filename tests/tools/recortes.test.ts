@@ -36,8 +36,7 @@ describe.each(["full", "openai-app"] as const)("Recortes no perfil %s", toolProf
       expect(provenance).toBeTruthy();
       expect(attribution).toBeTruthy();
       const corpo = JSON.parse(texto.slice(0, texto.lastIndexOf("}") + 1));
-      // O app omite meta do conteúdo estruturado. Os dados e avisos têm de chegar nos dois canais.
-      if (toolProfile === "openai-app") delete corpo.meta;
+      // Os campos públicos, inclusive os avisos de atualização, devem coincidir.
       expect(corpo).toEqual(dados);
       return s;
     } finally { replay.parar(); }

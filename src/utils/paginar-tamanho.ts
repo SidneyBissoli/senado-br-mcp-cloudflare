@@ -33,22 +33,37 @@ function* repartir<T>(item: T, primeiroRegistro: number, campo: string, teto: nu
   const vetor = (item as Record<string, unknown>)[campo];
   if (Array.isArray(vetor) && vetor.length) {
     const parte = (i: number, fim: number) => ({ ...item, [campo]: vetor.slice(i, fim) });
-    const trechos: Bloco<T>[] = [];
+    // No envelope { itens: [{ campo: [...] }] }, cada elemento ocupa oito
+    // espaços de recuo por linha. O fechamento acrescenta seis espaços.
+    // Medir o vetor uma vez evita serializar o restante a cada trecho.
+    const fixo = tamanho(parte(0, 0)) + 6;
+    const fins: number[] = [];
+    let usado = fixo;
     let i = 0;
-    while (i < vetor.length) {
-      let fim = i;
-      let max = vetor.length;
-      while (fim < max) {
-        const meio = Math.ceil((fim + max) / 2);
-        if (tamanho(parte(i, meio)) <= teto) fim = meio;
-        else max = meio - 1;
+    for (; i < vetor.length; i++) {
+      const json = JSON.stringify(vetor[i] ?? null, null, 2);
+      // Vírgula e quebra de linha. No último item a quebra antes do
+      // fechamento substitui a vírgula.
+      let custo = json.length + 10;
+      for (let j = json.indexOf("\n"); j >= 0; j = json.indexOf("\n", j + 1)) custo += 8;
+      if (fixo + custo > teto) break;
+      if (usado + custo > teto) {
+        fins.push(i);
+        usado = fixo;
       }
-      if (fim === i) break;
-      trechos.push({ primeiroRegistro, itens: [parte(i, fim)], trecho: { campo, inicio: i + 1, fim, total: vetor.length } });
-      i = fim;
+      usado += custo;
     }
-    // Só entregar a divisão quando TODOS os elementos forem recuperáveis.
-    if (i === vetor.length) { yield* trechos; return; }
+    // Um único elemento excessivo exige fragmentos do registro inteiro.
+    // Até confirmar isso, guardar só as posições e não os subvetores.
+    if (i === vetor.length) {
+      fins.push(i);
+      let inicio = 0;
+      for (const fim of fins) {
+        yield { primeiroRegistro, itens: [parte(inicio, fim)], trecho: { campo, inicio: inicio + 1, fim, total: vetor.length } };
+        inicio = fim;
+      }
+      return;
+    }
   }
 
   // Até uma linha sem vetor, ou um único elemento dele, pode exceder o teto.
@@ -58,12 +73,18 @@ function* repartir<T>(item: T, primeiroRegistro: number, campo: string, teto: nu
   }
 }
 
-function* blocos<T>(lista: readonly T[], limite: number, campo: string, teto: number): Generator<Bloco<T>> {
+function* blocos<F, T>(lista: readonly F[], projetar: (item: F) => T, limite: number, campo: string, teto: number): Generator<Bloco<T>> {
   let itens: T[] = [];
   let usado = 0;
-  for (const [i, item] of lista.entries()) {
+  for (const [i, bruto] of lista.entries()) {
+    if (itens.length === limite) {
+      yield { primeiroRegistro: i + 1 - itens.length, itens };
+      itens = [];
+      usado = 0;
+    }
+    const item = projetar(bruto);
     const custo = tamanho(item);
-    if (itens.length && (itens.length === limite || usado + custo > teto)) {
+    if (itens.length && usado + custo > teto) {
       yield { primeiroRegistro: i + 1 - itens.length, itens };
       itens = [];
       usado = 0;
@@ -79,12 +100,22 @@ function* blocos<T>(lista: readonly T[], limite: number, campo: string, teto: nu
 export function paginarPorTamanho<T>(
   lista: readonly T[], limite: number, pagina: number, unidade: string, campo = "", teto = ORCAMENTO,
 ) {
-  const paginas = blocos(lista, limite, campo, teto);
+  return paginarComProjecao(lista, item => item, limite, pagina, unidade, campo, teto);
+}
+
+/** Transforma só os registros percorridos até a página pedida. */
+export function paginarComProjecao<F, T>(
+  lista: readonly F[], projetar: (item: F) => T, limite: number, pagina: number,
+  unidade: string, campo = "", teto = ORCAMENTO,
+) {
+  const paginas = blocos(lista, projetar, limite, campo, teto);
   let bloco = paginas.next();
   for (let n = 1; n < pagina && !bloco.done; n++) bloco = paginas.next();
   const parte: Bloco<T> = bloco.value ?? { primeiroRegistro: 0, itens: [] };
-  const prox = continuacao(pagina, !bloco.done && !paginas.next().done);
   const { trecho, fragmento } = parte;
+  const recorte = trecho ?? fragmento;
+  const ultimo = parte.primeiroRegistro + Math.max(1, parte.itens.length) - 1;
+  const prox = continuacao(pagina, !bloco.done && (ultimo < lista.length || !!recorte && recorte.fim < recorte.total));
   const aviso = [
     trecho && `Registro ${parte.primeiroRegistro} em partes. ${trecho.campo} de ${trecho.inicio} a ${trecho.fim} de ${trecho.total}. Conte o registro uma vez.`,
     fragmento && `Registro ${parte.primeiroRegistro} em JSON. Concatene fragmento.texto em ordem até fim=total e leia o JSON para obter a íntegra.`,
