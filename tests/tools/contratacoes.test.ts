@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseContrato, parseTerceirizado, matchesFiltro, matchesFiltroCampo, podarLicitacao, ordenarEPaginar, contemId } from "../../src/tools/contratacoes.js";
+import { existenciaNaLista, parseContrato, parseTerceirizado, matchesFiltro, matchesFiltroCampo, podarLicitacao, ordenarEPaginar, contemId } from "../../src/tools/contratacoes.js";
 
 describe("podarLicitacao (OBS-20)", () => {
   it("drops the circular parent licitacao from each detalhamento", () => {
@@ -189,4 +189,11 @@ describe("contemId", () => {
     expect(contemId([], 632)).toBe(false);
     expect(contemId(null, 632)).toBe(false);
   });
+});
+
+it("A01 — só conclui ausência em uma lista válida e comprovadamente completa", () => {
+  expect(existenciaNaLista([], 1, true)).toBe("ausente");
+  expect(existenciaNaLista([], 1, false)).toBe("cobertura");
+  expect(existenciaNaLista(null, 1, true)).toBe("falha");
+  expect(existenciaNaLista([{ id: 1 }], 1, false)).toBe("confirmada");
 });
