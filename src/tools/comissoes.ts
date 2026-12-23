@@ -19,7 +19,7 @@ import { upstreamFetch, UpstreamError } from "../throttle/upstream.js";
 import { toolError, errorFrom, ensureArray, safeInt, toBool, normalizeText } from "../utils/validation.js";
 import { digArrayRoot } from "../utils/upstream-parse.js";
 import { escolherReuniao, ehReuniaoInexistente, mensagemCodigoInexistente } from "./resolver-reuniao.js";
-import { NOTA_DERIVACAO_SOMAS, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
+import { NOTA_DERIVACAO_SOMAS, derivado, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND, MAX_RESPONSE_SIZE_LARGE } from "../types.js";
 import {
   avisoDeFatiasNaoLidas, carimboDaJanela, carimboDoDia, dataBR, diasEntre, fatiar, hojeEmBrasilia, lerFatias,
@@ -91,6 +91,7 @@ export function parseComissaoResumo(colegiado: any, sigla: string, secao: string
     vicePresidente: vicePresidente
       ? { nome: vicePresidente.NomeParlamentar || "", codigo: parseInt(vicePresidente.CodigoParlamentar || "0"), bancada: vicePresidente.Bancada || null }
       : null,
+    criterioMembros: "O total inclui titulares e suplentes. Para a quantidade de vagas titulares, use titulares.",
     totalMembros: parseInt(colegiado.QuantidadesMembros?.Distribuicao?.Senadores || "0") || null,
     titulares: parseInt(colegiado.QuantidadesMembros?.Distribuicao?.SenadoresTitulares || "0") || null,
     suplentes: parseInt(colegiado.QuantidadesMembros?.Distribuicao?.SenadoresSuplentes || "0") || null,
@@ -116,15 +117,16 @@ export function parseComissaoItem(c: any) {
 }
 
 /** Resolve a committee sigla to its numeric code via the list endpoint. */
-export async function resolveComissaoCodigo(sigla: string, baseUrl: string): Promise<number | null> {
+export async function resolveComissaoCodigo(sigla: string, baseUrl: string, casa?: string): Promise<number | "ambigua" | null> {
   const response = await cachedFetch("senado_listar_comissoes", {}, CACHE_SEMI_STATIC, () =>
     upstreamFetch("/comissao/lista/colegiados", {}, baseUrl),
   );
-  const r = response as any;
-  const comissoes = ensureArray(r?.ListaColegiados?.Colegiados?.Colegiado);
+  const comissoes = digArrayRoot(response, [["ListaColegiados", "Colegiados", "Colegiado"]], "cadastro de comissões");
   const upper = sigla.toUpperCase();
-  const match = comissoes.find((c: any) => (c.Sigla || "").toUpperCase() === upper);
-  return match ? parseInt(match.Codigo || "0") : null;
+  const candidatas = comissoes.map(parseComissaoItem).filter(c =>
+    c.sigla.toUpperCase() === upper && (!casa || c.casa === casa));
+  if (candidatas.length > 1) return "ambigua";
+  return candidatas[0]?.codigo || null;
 }
 
 /**
@@ -278,12 +280,15 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E1. senado_listar_comissoes
   server.tool(
     "senado_listar_comissoes",
-    "Lista comissões (colegiados) ativas do Senado, com filtros por `tipo` (permanente, temporaria, cpi, mista) e `ativa`. Retorna `{ count, comissoes }`, cada item com `codigo`, `sigla`, `nome`, `tipo`, `casa` e `ativa`. O endpoint só traz comissões ativas, logo `ativa=false` resulta em lista vazia. Use para descobrir a `sigla` exigida por `senado_obter_comissao` e `senado_reunioes_comissao`.",
+    "Lista colegiados ativos do Senado (SF) e do Congresso (CN). `count` soma todos os colegiados filtrados e `porCasaETipo` separa as espécies. `tipo` é amplo e inclui subcomissões. Para contar só as comissões permanentes do Senado use casa=SF e especie='Comissão Permanente'. Cada item traz codigo, sigla, nome, tipo, casa e ativa. Use a sigla e a Casa em senado_obter_comissao.",
     {
       tipo: z.enum(["permanente", "temporaria", "cpi", "mista"]).optional().describe("Tipo: permanente, temporaria, cpi, mista"),
-      ativa: z.boolean().optional().describe("Apenas comissões ativas"),
+      casa: z.enum(["SF", "CN"]).optional().describe("SF para Senado, CN para Congresso"),
+      especie: z.string().trim().min(1).optional().describe("Descrição exata de tipo, ignorando caixa e acentos. Exemplo: Comissão Temporária Interna"),
+      ativa: z.boolean().optional().describe("O cadastro só cobre ativos. Não aceita false."),
     },
     async (params) => {
+      if (params.ativa === false) return toolError("A ferramenta não aceita ativa=false. O cadastro só cobre colegiados ativos e não traz histórico.", "contrato");
       try {
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_listar_comissoes", {}, CACHE_SEMI_STATIC,
@@ -306,13 +311,23 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
           const valid = tipoMap[params.tipo] || [];
           comissoes = comissoes.filter((c) => c.tipo && valid.some((t) => c.tipo!.toLowerCase().includes(t)));
         }
-        if (params.ativa === false) {
-          comissoes = []; // this endpoint only returns active ones
+        if (params.casa) comissoes = comissoes.filter(c => c.casa === params.casa);
+        if (params.especie) comissoes = comissoes.filter(c => normalizeText(c.tipo) === normalizeText(params.especie));
+        const grupos = new Map<string, { casa: string | null; tipo: string | null; count: number }>();
+        for (const { casa, tipo } of comissoes) {
+          const chave = JSON.stringify([casa, tipo]);
+          const grupo = grupos.get(chave) ?? { casa, tipo, count: 0 };
+          grupo.count++;
+          grupos.set(chave, grupo);
         }
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/comissao/lista/colegiados", {
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({ count: comissoes.length, comissoes }, prov);
+        return resultWithProvenance({
+          cobertura: "Cadastro de colegiados ativos. count inclui todas as espécies e Casas selecionadas." +
+            (params.tipo === "mista" ? " O filtro mista procura a palavra no nome do colegiado." : ""),
+          count: comissoes.length, porCasaETipo: [...grupos.values()], comissoes,
+        }, derivado(prov, "Contagem de colegiados ativos por Casa e tipo após os filtros."));
       } catch (e) {
         return errorFrom(e, "Erro ao listar comissões");
       }
@@ -329,13 +344,15 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
       "A sigla é resolvida internamente para código numérico; descubra-a via `senado_listar_comissoes`.",
     {
       sigla: z.string().min(2).describe("Sigla da comissão (ex: CCJ, CAE)"),
+      casa: z.enum(["SF", "CN"]).optional().describe("Casa do colegiado, necessária para siglas ambíguas como PLEN"),
       secao: z.enum(["resumo", "membros"]).optional().default("resumo").describe("resumo (mesa/totais) ou membros (composição completa)"),
     },
     async (params) => {
       try {
         const sigla = params.sigla.toUpperCase();
         const secao = params.secao ?? "resumo";
-        const codigo = await resolveComissaoCodigo(sigla, baseUrl);
+        const codigo = await resolveComissaoCodigo(sigla, baseUrl, params.casa);
+        if (codigo === "ambigua") return toolError("Sigla ambígua. Informe casa=SF ou casa=CN conforme senado_listar_comissoes.", "contrato");
         if (!codigo) return toolError(`Comissão com sigla "${sigla}" não encontrada.`, "nao_encontrado");
 
         if (secao === "membros") {

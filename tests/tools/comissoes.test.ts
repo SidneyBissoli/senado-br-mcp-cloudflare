@@ -211,6 +211,16 @@ describe("resolveComissaoCodigo", () => {
     vi.clearAllMocks();
   });
 
+  it("C02 — PLEN se resolve pela Casa em qualquer ordem", async () => {
+    const lista = [{ Sigla: "PLEN", Codigo: "1998", SiglaCasa: "SF" }, { Sigla: "PLEN", Codigo: "1999", SiglaCasa: "CN" }];
+    for (const Colegiado of [lista, [...lista].reverse()]) {
+      vi.mocked(cachedFetch).mockResolvedValue({ ListaColegiados: { Colegiados: { Colegiado } } });
+      expect(await resolveComissaoCodigo("PLEN", "https://base")).toBe("ambigua");
+      expect(await resolveComissaoCodigo("PLEN", "https://base", "SF")).toBe(1998);
+      expect(await resolveComissaoCodigo("PLEN", "https://base", "CN")).toBe(1999);
+    }
+  });
+
   it("resolves sigla to numeric code", async () => {
     vi.mocked(cachedFetch).mockResolvedValue({
       ListaColegiados: {
