@@ -11,6 +11,7 @@
 import type { SenadoToolHost } from "../tool-host.js";
 import { colecaoOficial } from "../utils/upstream-parse.js";
 import { paginar } from "../utils/paginar.js";
+import { continuacao, paginarPorTamanho } from "../utils/paginar-tamanho.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -424,6 +425,7 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
     if (!r) return [];
     return [{
       codigo: v.codigo,
+      urlResultado: `${baseUrl.replace(/\/$/, "")}/plenario/resultado/veto/${v.codigo}.json`,
       identificacao: v.identificacao,
       materiaVetada: v.materiaVetada?.identificacao ?? null,
       tipo: v.tipo,
@@ -449,7 +451,7 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
       : "",
     avisoDaPagina ?? "",
   ].filter(Boolean).join(" ");
-  const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/plenario/resultado/veto/{codigo}", {
+  const prov = provenanceFor("SENADO_LEGIS", baseUrl, pathLista + ".json", {
     dataset_id: `vetos de ${ano} (${pathLista}) e o resultado de cada um`,
     reference_period: String(ano),
     retrieved_at: maisAntigo([listaEm as string, ...lidas.flatMap((l) => (l.valor.fetchedAt ? [l.valor.fetchedAt] : []))]),
@@ -459,12 +461,42 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
     modo: "apuracao",
     totalVetos: lista.length,
     vetosApurados: apurados.length,
+    totaisCompletos: naoLidos.length === 0,
+    ...continuacao(pagina, pagina * limite < apurados.length),
     ...totais,
     ...(naoLidos.length ? { naoLidos } : {}),
     ...(avisos ? { aviso: avisos } : {}),
     ...cabecalho,
     vetos,
   }, derivado(prov, NOTA_DERIVACAO_APURACAO_VETOS));
+}
+
+/** Mantém a identificação, os links e os demais campos originais em cada página. */
+export function paginaDoVeto(response: any, pagina: number, limite: number) {
+  const resultado = stripWrapper(response);
+  const veto = response?.ResultadoVetoItemCN?.Veto ?? response?.Veto;
+  const lista = ensureArray(veto?.Dispositivos?.Dispositivo);
+  // A validação do invólucro já ocorreu em enxugarResultadoVeto. Preserve o
+  // formato original (inclusive dispositivo único como objeto) se couber.
+  const comLista = (itens: unknown[]) => {
+    if (!veto) return resultado;
+    const parcial = { ...veto, Dispositivos: { ...veto.Dispositivos, Dispositivo: itens } };
+    if (resultado.Veto) return { ...resultado, Veto: parcial };
+    if (resultado.Dispositivo) return { ...resultado, Dispositivo: itens };
+    return parcial;
+  };
+  const cabecalho = JSON.stringify(comLista([]), null, 2).length;
+  if (cabecalho > 32_000) {
+    // O próprio cabeçalho é grande demais. A unidade passa a ser o resultado
+    // inteiro, transmitido como JSON reconstituível.
+    const { itens, ...campos } = paginarPorTamanho([resultado], 1, pagina, "resultados", "", 32_000);
+    return { ...campos, resultado: itens[0] ?? null };
+  }
+  // Cada linha indentada do dispositivo ganha no máximo mais quatro espaços
+  // nos níveis de resultado.Veto.Dispositivos. Reserve também o cabeçalho.
+  const teto = Math.floor((64_000 - cabecalho) / 2);
+  const { itens, ...campos } = paginarPorTamanho(lista, limite, pagina, "dispositivos", "", teto);
+  return { ...campos, resultado: pagina === 1 && !campos.temMais && !campos.fragmento ? resultado : comLista(itens) };
 }
 
 export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
@@ -612,7 +644,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F4. senado_vetos
   server.tool(
     "senado_vetos",
-    "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Paginado por `limite` (padrão 50, máx. 80) e `pagina` (`aviso` indica que há mais). Informe `ano` OU `status` (tramitando/antes-rcn/encerrados). Para contar quantos vetos de um ano foram derrubados ou mantidos, use `ano` com `apuracao: true`: o servidor lê o resultado de cada veto e devolve `{ modo: \"apuracao\", totalVetos, desfechos: { derrubado, derrubadoEmParte, mantido, prejudicado, naoApreciado, indeterminado }, comDispositivosNaoApreciados, dispositivos, vetos }`, cada veto com `desfecho`, contagem de dispositivos por situação e `ultimaSessao`. O desfecho vem dos dispositivos já votados (derrubar um dispositivo é derrubar o veto naquele ponto; veto parcial com parte derrubada e parte mantida é `derrubadoEmParte`). O `ano` é o do veto (VET nº/ano), não o da sessão que o votou. A apuração leva alguns segundos (uma leitura por veto); `naoLidos` + `aviso` dizem se algum resultado ficou de fora. Para o resultado detalhado de UM veto (texto de cada dispositivo, PDF nominal) use `senado_resultado_veto`.",
+    "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Paginado por `limite` (padrão 50, máx. 80) e `pagina` (`aviso` indica que há mais). Informe `ano` OU `status` (tramitando/antes-rcn/encerrados). Para contar quantos vetos de um ano foram derrubados ou mantidos, use `ano` com `apuracao: true`: o servidor lê o resultado de cada veto e devolve `{ modo: \"apuracao\", totalVetos, desfechos: { derrubado, derrubadoEmParte, mantido, prejudicado, naoApreciado, indeterminado }, comDispositivosNaoApreciados, dispositivos, vetos }`, cada veto com `urlResultado`, `desfecho`, contagem de dispositivos por situação e `ultimaSessao`. O desfecho vem dos dispositivos já votados (derrubar um dispositivo é derrubar o veto naquele ponto; veto parcial com parte derrubada e parte mantida é `derrubadoEmParte`). O `ano` é o do veto (VET nº/ano), não o da sessão que o votou. A apuração leva alguns segundos (uma leitura por veto); `naoLidos` + `aviso` dizem se algum resultado ficou de fora. Para o resultado detalhado de UM veto (texto de cada dispositivo, PDF nominal) use `senado_resultado_veto`.",
     {
       ano: z.number().int().min(1990).max(2100).optional().describe("Vetos do ano informado"),
       status: z.enum(["tramitando", "antes-rcn", "encerrados"]).optional().describe("tramitando = pós-RCN 1/2013 em tramitação (padrão); antes-rcn = anteriores à RCN; encerrados = tramitação encerrada"),
@@ -661,8 +693,10 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F5. senado_resultado_veto
   server.tool(
     "senado_resultado_veto",
-    "Obtém o resultado da apreciação de um veto presidencial. Retorna `{ codigo, tipo, resultado }`, onde `resultado` é o objeto bruto da API (sem wrappers), com campos variáveis — tipicamente identificação do veto, situação por dispositivo (ex.: \"Rejeitado\"/\"Mantido\") e link do PDF do resultado nominal (`PdfsResultadoVotacao`). A API **não** fornece placar numérico (sim/não) aqui — o detalhamento nominal está no PDF; vem **objeto vazio** quando o veto ainda não foi votado e **retorna erro** se o `codigo` não existir. `tipo` define o que `codigo` representa: `veto` (código do veto, padrão), `materia` (código do projeto vetado) ou `dispositivo` (dispositivo de veto parcial) — as três chaves apontam para o mesmo veto. Obtenha o código via `senado_vetos`. Para **listar** vetos (não o resultado de um) use `senado_vetos`.",
+    "Obtém o resultado da apreciação de um veto presidencial. Para um só veto, use esta consulta sem apurar o ano. Total conta dispositivos. Siga proximaPagina com o mesmo limite até null. Retorna `{ codigo, tipo, resultado }`, onde `resultado` é o objeto bruto da API (sem wrappers), com campos variáveis — tipicamente identificação do veto, situação por dispositivo (ex.: \"Rejeitado\"/\"Mantido\") e link do PDF do resultado nominal (`PdfsResultadoVotacao`). A API **não** fornece placar numérico (sim/não) aqui — o detalhamento nominal está no PDF; vem **objeto vazio** quando o veto ainda não foi votado e **retorna erro** se o `codigo` não existir. `tipo` define o que `codigo` representa: `veto` (código do veto, padrão), `materia` (código do projeto vetado) ou `dispositivo` (dispositivo de veto parcial) — as três chaves apontam para o mesmo veto. Obtenha o código via `senado_vetos`. Para **listar** vetos (não o resultado de um) use `senado_vetos`.",
     {
+      pagina: z.number().int().positive().default(1).describe("Página de dispositivos, a partir de 1"),
+      limite: z.number().int().min(1).max(100).default(100).describe("Máximo de dispositivos por página. O tamanho pode reduzir a página."),
       codigo: z.number().int().positive().describe("Código do veto, da matéria vetada ou do dispositivo — qual deles depende de `tipo`"),
       tipo: z.enum(["veto", "materia", "dispositivo"]).optional().default("veto").describe("Define a chave em codigo: veto = código do veto (padrão); materia = código do projeto vetado; dispositivo = dispositivo de veto parcial"),
     },
@@ -678,12 +712,12 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           "senado_resultado_veto", { path }, CACHE_ON_DEMAND,
           () => upstreamFetch(path, {}, baseUrl),
         );
-        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
+        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json", {
           dataset_id: `${tipo}=${params.codigo}`, retrieved_at: fetchedAt,
         });
         // Valida o mesmo invólucro usado na contagem anual, inclusive o objeto vazio conhecido.
         enxugarResultadoVeto(response);
-        return resultWithProvenance({ codigo: params.codigo, tipo, resultado: stripWrapper(response) }, prov);
+        return resultWithProvenance({ codigo: params.codigo, tipo, ...paginaDoVeto(response, params.pagina, params.limite) }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter resultado do veto");
       }
