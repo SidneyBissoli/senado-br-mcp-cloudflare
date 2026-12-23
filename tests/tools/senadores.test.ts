@@ -323,8 +323,8 @@ describe("extractParlamentares (senadores module)", () => {
     expect(extractParlamentares(response)).toHaveLength(1);
   });
 
-  it("returns empty for missing data", () => {
-    expect(extractParlamentares({})).toEqual([]);
+  it("rejects missing roots", () => {
+    expect(() => extractParlamentares({})).toThrow(/Estrutura inesperada/);
   });
 });
 
@@ -390,6 +390,15 @@ describe("parseVotoSenador", () => {
     expect(result.materia).toBe("PL 123/2024");
     expect(result.voto).toBe("Sim");
     expect(result.resultado).toBe("Aprovado");
+  });
+
+  it("P01 — não usa o resultado coletivo para classificar a manifestação individual", () => {
+    for (const [siglaVotoParlamentar, classe] of [["Abstenção", "divulgado"], ["Votou", "participação"], ["XYZ", "outro"]]) {
+      const votos = [{ codigoParlamentar: 1, siglaVotoParlamentar }];
+      expect(parseVotoSenador({ ...votacao, votos }, 1)).toMatchObject({ classe, siglaVotoParlamentar });
+    }
+    expect(parseVotoSenador({ ...votacao, votacaoSecreta: "S" }, 5672).classe).not.toBe("divulgado");
+    expect(parseVotoSenador(votacao, 1234).classe).toBe("outro");
   });
 
   it("returns empty voto when the senator is not in the roll call", () => {

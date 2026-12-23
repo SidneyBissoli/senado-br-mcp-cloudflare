@@ -14,16 +14,17 @@
 
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
-import { cachedFetch, cachedFetchWithMeta } from "../cache/manager.js";
+import { AGENDA_RESUMO, cachedFetch, cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch, UpstreamError } from "../throttle/upstream.js";
 import { toolError, errorFrom, ensureArray, safeInt, toBool, normalizeText } from "../utils/validation.js";
-import { digArrayRoot } from "../utils/upstream-parse.js";
-import { escolherReuniao, ehReuniaoInexistente, mensagemCodigoInexistente } from "./resolver-reuniao.js";
-import { NOTA_DERIVACAO_SOMAS, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
+import { colecaoOficial, digObjectRoot, RootNotFoundError } from "../utils/upstream-parse.js";
+import { anexarClasse } from "../call-shape.js";
+import { avisoSemReuniao, ultimaRealizada, resumoDaReuniao, escolherReuniao, ehReuniaoInexistente, mensagemCodigoInexistente } from "./resolver-reuniao.js";
+import { NOTA_DERIVACAO_SOMAS, derivado, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND, MAX_RESPONSE_SIZE_LARGE } from "../types.js";
 import {
-  avisoDeFatiasNaoLidas, carimboDaJanela, carimboDoDia, dataBR, diasEntre, fatiar, hojeEmBrasilia, lerFatias,
-  paraCompacta, paraISO, recusarJanelaInvertida, relogioJanela, type Fatia,
+  avisoDeFatiasNaoLidas, carimboDaJanela, carimboDoDia, dataBR, diasEntre, fatiar, hojeEmBrasilia, lerFatias, maisAntigo,
+  paraCompacta, paraISO, recusarDataInvalida, recusarJanelaInvertida, somarDias, type Fatia,
 } from "../utils/janela.js";
 
 export function formatDateYMD(d: Date): string {
@@ -91,6 +92,7 @@ export function parseComissaoResumo(colegiado: any, sigla: string, secao: string
     vicePresidente: vicePresidente
       ? { nome: vicePresidente.NomeParlamentar || "", codigo: parseInt(vicePresidente.CodigoParlamentar || "0"), bancada: vicePresidente.Bancada || null }
       : null,
+    criterioMembros: "O total inclui titulares e suplentes. Para a quantidade de vagas titulares, use titulares.",
     totalMembros: parseInt(colegiado.QuantidadesMembros?.Distribuicao?.Senadores || "0") || null,
     titulares: parseInt(colegiado.QuantidadesMembros?.Distribuicao?.SenadoresTitulares || "0") || null,
     suplentes: parseInt(colegiado.QuantidadesMembros?.Distribuicao?.SenadoresSuplentes || "0") || null,
@@ -115,16 +117,32 @@ export function parseComissaoItem(c: any) {
   };
 }
 
+export function cadastroColegiados(resposta: unknown) {
+  return colecaoOficial(resposta, ["ListaColegiados.Colegiados.Colegiado"], "cadastro de comissões",
+    c => Number(c.Codigo) > 0 && Boolean(c.Sigla));
+}
+
+export async function lerColegiados(baseUrl: string) {
+  const resposta = await upstreamFetch("/comissao/lista/colegiados", {}, baseUrl);
+  cadastroColegiados(resposta);
+  return resposta;
+}
+
+export function reunioesDaAgenda(resposta: unknown) {
+  return colecaoOficial(resposta, ["AgendaReuniao.reunioes.reuniao"], "agenda de comissões",
+    r => Number(r.codigo) > 0 && Boolean(r.colegiadoCriador?.sigla));
+}
+
 /** Resolve a committee sigla to its numeric code via the list endpoint. */
-export async function resolveComissaoCodigo(sigla: string, baseUrl: string): Promise<number | null> {
-  const response = await cachedFetch("senado_listar_comissoes", {}, CACHE_SEMI_STATIC, () =>
-    upstreamFetch("/comissao/lista/colegiados", {}, baseUrl),
+export async function resolveComissaoCodigo(sigla: string, baseUrl: string, casa?: string): Promise<number | "ambigua" | null> {
+  const response = await cachedFetch("senado_listar_comissoes", {}, CACHE_SEMI_STATIC, () => lerColegiados(baseUrl),
   );
-  const r = response as any;
-  const comissoes = ensureArray(r?.ListaColegiados?.Colegiados?.Colegiado);
+  const comissoes = cadastroColegiados(response);
   const upper = sigla.toUpperCase();
-  const match = comissoes.find((c: any) => (c.Sigla || "").toUpperCase() === upper);
-  return match ? parseInt(match.Codigo || "0") : null;
+  const candidatas = comissoes.map(parseComissaoItem).filter(c =>
+    c.sigla.toUpperCase() === upper && (!casa || c.casa === casa));
+  if (candidatas.length > 1) return "ambigua";
+  return candidatas[0]?.codigo || null;
 }
 
 /**
@@ -140,34 +158,26 @@ export async function fetchComissaoColegiado(codigo: number, baseUrl: string) {
     "senado_obter_comissao", { codigo }, CACHE_SEMI_STATIC,
     () => upstreamFetch(path, {}, baseUrl),
   );
-  const r = response as any;
-  const colegiado = ensureArray(r?.ComissoesCongressoNacional?.Colegiados?.Colegiado)[0];
+  const [colegiado] = colecaoOficial(response, ["ComissoesCongressoNacional.Colegiados.Colegiado"],
+    "detalhe da comissão", c => Number(c.CodigoColegiado) === codigo);
   return { path, fetchedAt, colegiado };
-}
-
-/** Um dia de `/comissao/agenda/{data}` lido por `senado_reunioes_comissao`. */
-export interface ParteAgenda {
-  /** `AAAA-MM-DD`. */
-  data: string;
-  fetchedAt: string;
-  fromCache: boolean;
 }
 
 /**
  * Janela máxima de `senado_reunioes_comissao`, em dias corridos (fim − início). A fonte documenta
  * "Máximo de 30 dias" para `/comissao/agenda/{di}/{df}` e, acima disso, CORTA CALADA: entrega só
  * ~30 dias a partir do início, com HTTP 200 (medido em 30/10/2026: 01/08→até 01/09, 02/08→até
- * 02/09; início em 01/01 = vazio até abril, porque janeiro é recesso). A tool lê dia a dia.
+ * 02/09; início em 01/01 = vazio até abril, porque janeiro é recesso). A ferramenta lê intervalos bem menores.
  */
 export const REUNIOES_JANELA_MAX_DIAS = 30;
 
 /**
- * Teto de tamanho da leitura de UM dia da agenda (`/comissao/agenda/{data}`). A agenda traz
+ * Teto de tamanho de uma leitura da agenda. A agenda traz
  * todas as comissões com a pauta inteira embutida: a maioria dos dias pesa 0,1–1,4 MB, mas dia
  * cheio passa de 5 MB (medido em 30/10/2026: 05/02/2026 = 7,7 MB, 26/02/2026 = 6,8 MB) e, com o
  * teto padrão, saía em `diasNaoLidos`. Um dia não se divide mais; usa o teto dos datasets grandes.
  */
-export const AGENDA_DIA_MAX_BYTES = MAX_RESPONSE_SIZE_LARGE;
+export const AGENDA_MAX_BYTES = MAX_RESPONSE_SIZE_LARGE;
 
 export const AVISO_AGENDA_PREVISTA =
   "Reuniões marcadas para depois de hoje: são previsão e podem mudar (ser canceladas, suspensas ou " +
@@ -187,27 +197,78 @@ export function parseReuniaoDaAgenda(re: any) {
   };
 }
 
-/**
- * Payload de `senado_reunioes_comissao` a partir das agendas diárias já lidas. Filtra pela
- * comissão CRIADORA (uma reunião de outra comissão pode citar esta no conteúdo — medido em
- * 30/10/2026: a 14880 é da CAS e cita a CCJ), separa o que é depois de hoje em `agendaPrevista`
- * (previsão, não fato) e diz os dias que a fonte não entregou.
- */
+/** Quatro fatias na janela máxima (31 datas), deixando uma ida para conferir a sigla. */
+export function fatiasDaAgenda(di: string, df: string): Fatia[] {
+  const dias = fatiar(di, df, "dia");
+  const fatias: Fatia[] = [];
+  for (let i = 0; i < dias.length; i += 8) {
+    fatias.push({ inicio: dias[i].inicio, fim: dias[Math.min(i + 7, dias.length - 1)].fim });
+  }
+  return fatias;
+}
+
+export function caminhoAgenda({ inicio, fim }: Fatia) {
+  return `/comissao/agenda/${paraCompacta(inicio)}` + (inicio === fim ? "" : `/${paraCompacta(fim)}`);
+}
+
+/** Descarta pautas e documentos ANTES de guardar no L0 e no L1. */
+export function projetarAgenda(resposta: unknown) {
+  return reunioesDaAgenda(resposta).map((re: any) => ({
+    ...parseReuniaoDaAgenda(re),
+    comissao: { sigla: String(re.colegiadoCriador?.sigla || ""), nome: re.colegiadoCriador?.nome || "" },
+  }));
+}
+
+export function lerAgenda(fatia: Fatia, baseUrl: string) {
+  const path = caminhoAgenda(fatia);
+  return cachedFetchWithMeta(AGENDA_RESUMO, { path, baseUrl }, CACHE_DYNAMIC, async () =>
+    projetarAgenda(await upstreamFetch(path, {}, baseUrl, { maxSize: AGENDA_MAX_BYTES })),
+  );
+}
+
+/** Limita também o número de pautas grandes em memória. Só 413 justifica abrir a fatia
+ * em dias. Uma recusa da fila (503) já esperou a vez e vira lacuna explícita. */
+export async function lerPeriodoAgenda(di: string, df: string, baseUrl: string) {
+  const ler = (f: Fatia) => lerAgenda(f, baseUrl);
+  const { lidas, falhas } = await lerFatias(fatiasDaAgenda(di, df), ler, 2);
+  const faltas: Array<{ fatia: Fatia; erro: unknown }> = [];
+  for (const { fatia, erro } of falhas) {
+    const dias = fatiar(fatia.inicio, fatia.fim, "dia");
+    if (dias.length > 1 && erro instanceof UpstreamError && erro.status === 413) {
+      const diarios = await lerFatias(dias, ler, 2);
+      lidas.push(...diarios.lidas);
+      faltas.push(...diarios.falhas);
+    } else {
+      faltas.push(...dias.map(fatia => ({ fatia, erro })));
+    }
+  }
+  if (!lidas.length && faltas.length) throw faltas[0].erro;
+  lidas.sort((a, b) => a.fatia.inicio.localeCompare(b.fatia.inicio));
+  return {
+    reunioes: lidas.flatMap(l => l.valor.value),
+    fetchedAt: maisAntigo(lidas.map(l => l.valor.fetchedAt)),
+    falhas: faltas,
+  };
+}
+
+/** Só a comissão criadora. Uma continuação em outro dia conserva o código. */
+export function reunioesDaSigla(agenda: ReturnType<typeof projetarAgenda>, sigla: string) {
+  const vistas = new Set<number>();
+  return agenda
+    .filter(r => r.comissao.sigla.toUpperCase() === sigla)
+    .filter(r => (vistas.has(r.codigo) ? false : (vistas.add(r.codigo), true)))
+    .map(({ comissao, ...reuniao }) => reuniao)
+    .sort((a, b) => `${a.data} ${a.hora ?? ""}`.localeCompare(`${b.data} ${b.hora ?? ""}`));
+}
+
 export function montarReunioesComissao(
   sigla: string,
   periodo: { dataInicio: string; dataFim: string },
-  agendas: ReadonlyArray<{ data: string; reunioes: any[] }>,
-  falhas: ReadonlyArray<{ fatia: Fatia }>,
+  agenda: Awaited<ReturnType<typeof lerPeriodoAgenda>>,
   hoje: string,
 ) {
-  const vistas = new Set<number>();
-  const todas = agendas
-    .flatMap((a) => a.reunioes)
-    .filter((re: any) => (re.colegiadoCriador?.sigla || "").toUpperCase() === sigla)
-    .map(parseReuniaoDaAgenda)
-    // A mesma reunião pode aparecer na agenda de dois dias (continuação); conta uma vez.
-    .filter((r) => (vistas.has(r.codigo) ? false : (vistas.add(r.codigo), true)))
-    .sort((a, b) => `${a.data} ${a.hora ?? ""}`.localeCompare(`${b.data} ${b.hora ?? ""}`));
+  const { falhas } = agenda;
+  const todas = reunioesDaSigla(agenda.reunioes, sigla);
   const reunioes = todas.filter((r) => !r.data || r.data <= hoje);
   const previstas = todas.filter((r) => r.data && r.data > hoje);
   const temFuturo = paraISO(periodo.dataFim) > hoje;
@@ -223,31 +284,54 @@ export function montarReunioesComissao(
   };
 }
 
-/**
- * Proveniência de `senado_reunioes_comissao`. A agenda é lida um dia por vez, cada dia numa
- * entrada de cache própria (a mesma de `senado_agenda_comissoes`); o topo leva o instante da
- * leitura MAIS ANTIGA (adaptador, contrato §3) e o `dataset_id` diz que a leitura foi dia a dia.
- * Até a 3.24.0 a janela inteira ia num pedido só e a fonte cortava calada em ~30 dias.
- */
+/** O link cobre a janela solicitada. O instante é o da fatia mais antiga. */
 export function provenanceReunioesComissao(
-  baseUrl: string,
-  sigla: string,
-  di: string,
-  df: string,
-  dias: ParteAgenda[],
-  hoje: string,
+  baseUrl: string, sigla: string, di: string, df: string, fetchedAt: string | undefined, hoje: string,
 ) {
-  const inicio = paraISO(di);
-  const fim = paraISO(df);
-  const maisAntiga = dias.reduce<ParteAgenda | undefined>(
-    (velha, d) => (!velha || Date.parse(d.fetchedAt) < Date.parse(velha.fetchedAt) ? d : velha),
-    undefined,
-  );
-  return provenanceFor("SENADO_LEGIS", baseUrl, `/comissao/agenda/${paraCompacta(inicio)}`, {
-    dataset_id: `comissao=${sigla}; agenda lida dia a dia (${dias.length} ${dias.length === 1 ? "dia" : "dias"}, ${inicio} a ${fim})`,
-    reference_period: carimboDaJanela(inicio, fim, hoje),
-    retrieved_at: maisAntiga?.fetchedAt,
+  const janela = { inicio: paraISO(di), fim: paraISO(df) };
+  return provenanceFor("SENADO_LEGIS", baseUrl, caminhoAgenda(janela), {
+    dataset_id: `comissao=${sigla}; agenda de ${janela.inicio} a ${janela.fim}`,
+    reference_period: carimboDaJanela(di, df, hoje),
+    retrieved_at: fetchedAt,
   });
+}
+
+async function conferirSiglaSemAgenda(sigla: string, baseUrl: string) {
+  const codigo = await resolveComissaoCodigo(sigla, baseUrl);
+  if (codigo === "ambigua") {
+    return toolError("Sigla ambígua. Confira a Casa em senado_listar_comissoes e use o código da reunião.", "contrato");
+  }
+  return codigo === null ? siglaAusente(sigla) : undefined;
+}
+
+function siglaAusente(sigla: string) {
+  return toolError(
+    `Sigla "${sigla}" não encontrada no cadastro de comissões ativas. Confira em senado_listar_comissoes.`,
+    "nao_encontrado",
+  );
+}
+
+/** Falha na busca complementar não invalida a resposta do dia, mas impede
+ * afirmar qual foi a última reunião. O selo cobre o período efetivamente lido. */
+export async function ausenciaNoDia(sigla: string, dia: string, baseUrl: string, fetchedAt?: string) {
+  const inicio = somarDias(dia, -14);
+  const fim = somarDias(dia, -1);
+  const anterior = await lerPeriodoAgenda(inicio, fim, baseUrl).catch((erro: unknown) => {
+    if (!(erro instanceof UpstreamError)) throw erro;
+    return undefined;
+  });
+  const completa = anterior && !anterior.falhas.length;
+  const ultima = completa ? ultimaRealizada(reunioesDaSigla(anterior.reunioes, sigla)) : undefined;
+  const aviso = avisoSemReuniao(sigla, `em ${dataBR(dia)}`) + (!completa
+    ? " Não foi possível consultar todos os 14 dias anteriores para localizar a última reunião."
+    : ultima ? " Para detalhar a última realizada, use codigoReuniao com o código indicado."
+      : " Também não há reunião realizada registrada nos 14 dias anteriores.");
+  const prov = provenanceReunioesComissao(baseUrl, sigla, completa ? inicio : dia, dia,
+    maisAntigo([fetchedAt, completa && anterior.fetchedAt].filter((t): t is string => !!t)), hojeEmBrasilia());
+  return anexarClasse(resultWithProvenance({
+    encontrada: false, sigla, data: dia, aviso,
+    ...(ultima ? { ultimaReuniao: resumoDaReuniao(ultima) } : {}),
+  }, prov), { classe: "nao_encontrado" });
 }
 
 /**
@@ -258,25 +342,41 @@ export function provenanceReunioesComissao(
 export const provenanceDaDistribuicao = (prov: Provenance, tipo: string): Provenance =>
   derivadoSe(prov, tipo === "relatoria", NOTA_DERIVACAO_SOMAS);
 
+/** A decisão e o parecer são campos distintos. As duas chaves também são independentes. */
+export function parseItemPauta(i: any, incluirTextoResultado = false) {
+  const texto = i.resultado?.texto;
+  return {
+    identificacao: i.nome || i.nomeFormatadoComOrdem || i.descricao || null,
+    ementa: i.doma?.ementa || i.ementa || null,
+    autoria: i.doma?.autoria || null,
+    relatoria: i.siglaRelatorio || i.relatorio || null,
+    resultado: (typeof i.resultado === "object" ? i.resultado?.descricao : i.resultado) ||
+      i.descricaoResultado || i.siglaResultado || null,
+    ...(texto && (incluirTextoResultado ? { textoResultado: texto } : { resultadoResumido: true })),
+    codigoMateria: safeInt(i.doma?.codigoMateria) || null,
+    idProcesso: safeInt(i.doma?.idProcesso) || null,
+  };
+}
+
 export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) {
   // E1. senado_listar_comissoes
   server.tool(
     "senado_listar_comissoes",
-    "Lista comissões (colegiados) ativas do Senado, com filtros por `tipo` (permanente, temporaria, cpi, mista) e `ativa`. Retorna `{ count, comissoes }`, cada item com `codigo`, `sigla`, `nome`, `tipo`, `casa` e `ativa`. O endpoint só traz comissões ativas, logo `ativa=false` resulta em lista vazia. Use para descobrir a `sigla` exigida por `senado_obter_comissao` e `senado_reunioes_comissao`.",
+    "Lista colegiados ativos do Senado (SF) e do Congresso (CN). `count` soma todos os colegiados filtrados e `porCasaETipo` separa as espécies. `tipo` é amplo e inclui subcomissões. Para contar só as comissões permanentes do Senado use casa=SF e especie='Comissão Permanente'. Cada item traz codigo, sigla, nome, tipo, casa e ativa. Use a sigla e a Casa em senado_obter_comissao.",
     {
       tipo: z.enum(["permanente", "temporaria", "cpi", "mista"]).optional().describe("Tipo: permanente, temporaria, cpi, mista"),
-      ativa: z.boolean().optional().describe("Apenas comissões ativas"),
+      casa: z.enum(["SF", "CN"]).optional().describe("SF para Senado, CN para Congresso"),
+      especie: z.string().trim().min(1).optional().describe("Descrição exata de tipo, ignorando caixa e acentos. Exemplo: Comissão Temporária Interna"),
+      ativa: z.boolean().optional().describe("O cadastro só cobre ativos. Não aceita false."),
     },
     async (params) => {
+      if (params.ativa === false) return toolError("A ferramenta não aceita ativa=false. O cadastro só cobre colegiados ativos e não traz histórico.", "contrato");
       try {
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_listar_comissoes", {}, CACHE_SEMI_STATIC,
-          () => upstreamFetch("/comissao/lista/colegiados", {}, baseUrl),
+          () => lerColegiados(baseUrl),
         );
-        const r = response as any;
-        let comissoes = ensureArray(
-          r?.ListaColegiados?.Colegiados?.Colegiado,
-        ).map(parseComissaoItem);
+        let comissoes = cadastroColegiados(response).map(parseComissaoItem);
         if (params.tipo === "mista") {
           // No DescricaoTipoColegiado equals "mista"; the mistas (CMO, CCAI, CMMC, CMCVM,
           // CMMIR and the CMMPVs) are identifiable by "Mista" in the name.
@@ -290,13 +390,23 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
           const valid = tipoMap[params.tipo] || [];
           comissoes = comissoes.filter((c) => c.tipo && valid.some((t) => c.tipo!.toLowerCase().includes(t)));
         }
-        if (params.ativa === false) {
-          comissoes = []; // this endpoint only returns active ones
+        if (params.casa) comissoes = comissoes.filter(c => c.casa === params.casa);
+        if (params.especie) comissoes = comissoes.filter(c => normalizeText(c.tipo) === normalizeText(params.especie));
+        const grupos = new Map<string, { casa: string | null; tipo: string | null; count: number }>();
+        for (const { casa, tipo } of comissoes) {
+          const chave = JSON.stringify([casa, tipo]);
+          const grupo = grupos.get(chave) ?? { casa, tipo, count: 0 };
+          grupo.count++;
+          grupos.set(chave, grupo);
         }
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/comissao/lista/colegiados", {
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({ count: comissoes.length, comissoes }, prov);
+        return resultWithProvenance({
+          cobertura: "Cadastro de colegiados ativos. count inclui todas as espécies e Casas selecionadas." +
+            (params.tipo === "mista" ? " O filtro mista procura a palavra no nome do colegiado." : ""),
+          count: comissoes.length, porCasaETipo: [...grupos.values()], comissoes,
+        }, derivado(prov, "Contagem de colegiados ativos por Casa e tipo após os filtros."));
       } catch (e) {
         return errorFrom(e, "Erro ao listar comissões");
       }
@@ -313,13 +423,15 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
       "A sigla é resolvida internamente para código numérico; descubra-a via `senado_listar_comissoes`.",
     {
       sigla: z.string().min(2).describe("Sigla da comissão (ex: CCJ, CAE)"),
+      casa: z.enum(["SF", "CN"]).optional().describe("Casa do colegiado, necessária para siglas ambíguas como PLEN"),
       secao: z.enum(["resumo", "membros"]).optional().default("resumo").describe("resumo (mesa/totais) ou membros (composição completa)"),
     },
     async (params) => {
       try {
         const sigla = params.sigla.toUpperCase();
         const secao = params.secao ?? "resumo";
-        const codigo = await resolveComissaoCodigo(sigla, baseUrl);
+        const codigo = await resolveComissaoCodigo(sigla, baseUrl, params.casa);
+        if (codigo === "ambigua") return toolError("Sigla ambígua. Informe casa=SF ou casa=CN conforme senado_listar_comissoes.", "contrato");
         if (!codigo) return toolError(`Comissão com sigla "${sigla}" não encontrada.`, "nao_encontrado");
 
         if (secao === "membros") {
@@ -330,12 +442,10 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
             // under ComposicaoAtivaComissaoSf.
             () => upstreamFetch(membrosPath, { ativas: "S" }, baseUrl),
           );
-          const membros = digArrayRoot(
+          const membros = colecaoOficial(
             response,
-            [
-              ["ComposicaoAtivaComissaoSf", "ComposicaoComissao", "Membros", "Membro"],
-              ["UltimaComposicaoComissaoSf", "ComposicaoComissao", "Membros", "Membro"],
-            ],
+            ["ComposicaoAtivaComissaoSf.ComposicaoComissao.Membros.Membro",
+              "UltimaComposicaoComissaoSf.ComposicaoComissao.Membros.Membro"],
             "senado_obter_comissao:membros",
           ).map((m: any) => ({
             codigo: safeInt(m.CodigoMembro || m.CodigoParlamentar) || null,
@@ -366,7 +476,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E3. senado_reunioes_comissao
   server.tool(
     "senado_reunioes_comissao",
-    "Lista reuniões de uma comissão (pela `sigla`) num intervalo `dataInicio`/`dataFim` (YYYYMMDD) de até 30 dias; sem datas, usa os últimos 14 dias. A fonte só entrega 30 dias por pedido (e cortava o resto calada), então janelas maiores são recusadas: divida períodos longos em chamadas de até 30 dias. A agenda é lida um dia por vez; um dia que a fonte não entregar aparece em `diasNaoLidos`, com `aviso`. Retorna `{ sigla, periodo, count, reunioes, agendaPrevista?, diasNaoLidos?, aviso? }`, cada reunião com `codigo`, `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. `reunioes` traz só as de até hoje; quando o período chega ao futuro, as marcadas para depois de hoje vêm à parte em `agendaPrevista` (`count`, `reunioes`, `aviso`) — são previsão e podem mudar. Descubra a `sigla` via `senado_listar_comissoes`; use o `codigo` retornado em `senado_reuniao_comissao` para os detalhes da pauta.",
+    "Lista reuniões de uma comissão (pela `sigla`) num intervalo `dataInicio`/`dataFim` (YYYYMMDD) de até 31 datas inclusivas. Sem datas, usa 14 dias até hoje em Brasília. Com uma só ponta, inclui 14 datas a partir do início ou até o fim. Sem reuniões, confira o aviso sobre a cobertura da agenda. Cada dia que a fonte não entregar aparece em `diasNaoLidos`, com `aviso`. Retorna `{ sigla, periodo, count, reunioes, agendaPrevista?, diasNaoLidos?, aviso? }`, cada reunião com `codigo`, `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. `reunioes` traz só as de até hoje; quando o período chega ao futuro, as marcadas para depois de hoje vêm à parte em `agendaPrevista` (`count`, `reunioes`, `aviso`) — são previsão e podem mudar. Descubra a `sigla` via `senado_listar_comissoes`; use o `codigo` retornado em `senado_reuniao_comissao` para os detalhes da pauta.",
     {
       sigla: z.string().min(2).describe("Sigla da comissão"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Data início (YYYYMMDD)"),
@@ -375,50 +485,29 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
     async (params) => {
       try {
         const sigla = params.sigla.toUpperCase();
-        const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
-        if (invertida) return invertida;
-        // Default to the last 14 days when no dates are given.
-        const agora = relogioJanela.agora();
-        const inicio14 = new Date(agora);
-        inicio14.setDate(inicio14.getDate() - 14);
-        const di = paraISO(params.dataInicio || formatDateYMD(inicio14));
-        const df = paraISO(params.dataFim || formatDateYMD(agora));
+        const invalida = recusarDataInvalida(params.dataInicio, params.dataFim);
+        if (invalida) return invalida;
+        const hoje = hojeEmBrasilia();
+        const df = params.dataFim ? paraISO(params.dataFim)
+          : params.dataInicio ? somarDias(paraISO(params.dataInicio), 13) : hoje;
+        const di = params.dataInicio ? paraISO(params.dataInicio) : somarDias(df, -13);
+        const erro = recusarDataInvalida(di, df) ?? recusarJanelaInvertida(di, df);
+        if (erro) return erro;
         if (diasEntre(di, df) > REUNIOES_JANELA_MAX_DIAS) {
           return toolError(
             `A agenda de comissões aceita até ${REUNIOES_JANELA_MAX_DIAS} dias por consulta (limite da fonte), e o período pedido vai de ${dataBR(di)} a ${dataBR(df)} (${diasEntre(di, df)} dias). Divida em consultas de até ${REUNIOES_JANELA_MAX_DIAS} dias.`,
             "contrato",
           );
         }
-        const hoje = hojeEmBrasilia();
 
-        // One day per read: a day of the agenda for ALL committees is the smallest unit the source
-        // serves (most days 0.1–1.4 MB, a full day up to ~8 MB — see AGENDA_DIA_MAX_BYTES). The
-        // cache entry is the one `senado_agenda_comissoes` uses for that day.
-        const { lidas, falhas } = await lerFatias(fatiar(di, df, "dia"), async (f) => {
-          const data = paraCompacta(f.inicio);
-          const res = await cachedFetchWithMeta(
-            "senado_agenda_comissoes",
-            { data },
-            CACHE_DYNAMIC,
-            () => upstreamFetch(`/comissao/agenda/${data}`, {}, baseUrl, { maxSize: AGENDA_DIA_MAX_BYTES }),
-          );
-          return { ...res, data: f.inicio };
-        });
-        if (lidas.length === 0 && falhas.length > 0) throw falhas[0].erro;
-        const agendas = lidas.map(({ valor }) => ({
-          data: valor.data,
-          reunioes: ensureArray((valor.value as any)?.AgendaReuniao?.reunioes?.reuniao),
-        }));
-        const dias: ParteAgenda[] = lidas.map(({ valor }) => ({
-          data: valor.data,
-          fetchedAt: valor.fetchedAt,
-          fromCache: valor.fromCache,
-        }));
-        const prov = provenanceReunioesComissao(baseUrl, sigla, di, df, dias, hoje);
-        return resultWithProvenance(
-          montarReunioesComissao(sigla, { dataInicio: paraCompacta(di), dataFim: paraCompacta(df) }, agendas, falhas, hoje),
-          prov,
-        );
+        const agenda = await lerPeriodoAgenda(di, df, baseUrl);
+        const lista = montarReunioesComissao(sigla, { dataInicio: paraCompacta(di), dataFim: paraCompacta(df) }, agenda, hoje);
+        if (!lista.count && !lista.agendaPrevista?.count && !agenda.falhas.length) {
+          const erroSigla = await conferirSiglaSemAgenda(sigla, baseUrl);
+          if (erroSigla) return erroSigla;
+          lista.aviso = avisoSemReuniao(sigla, "no período consultado");
+        }
+        return resultWithProvenance(lista, provenanceReunioesComissao(baseUrl, sigla, di, df, agenda.fetchedAt, hoje));
       } catch (e) {
         return errorFrom(e, "Erro ao obter reuniões da comissão");
       }
@@ -435,29 +524,12 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
     },
     async (params) => {
       try {
-        const data = params.data || formatDateYMD(new Date());
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_agenda_comissoes", { data }, CACHE_DYNAMIC,
-          () => upstreamFetch(`/comissao/agenda/${data}`, {}, baseUrl, { maxSize: AGENDA_DIA_MAX_BYTES }),
-        );
-        const r = response as any;
-        let reunioes = ensureArray(r?.AgendaReuniao?.reunioes?.reuniao).map((re: any) => {
-          const com = re.colegiadoCriador || {};
-          return {
-            codigo: parseInt(re.codigo || "0"),
-            comissao: { sigla: com.sigla || "", nome: com.nome || "" },
-            descricao: re.descricao || re.titulo || "",
-            data: re.dataInicio ? re.dataInicio.split("T")[0] : "",
-            hora: re.dataInicio ? re.dataInicio.split("T")[1]?.slice(0, 5) || null : null,
-            local: re.local || null,
-            tipo: re.tipo?.descricao || null,
-            situacao: re.situacao || null,
-          };
-        });
-        if (params.siglaComissao) {
-          const s = params.siglaComissao.toUpperCase();
-          reunioes = reunioes.filter((r: any) => r.comissao.sigla.toUpperCase() === s);
-        }
+        const invalida = recusarDataInvalida(params.data);
+        if (invalida) return invalida;
+        const data = params.data ?? paraCompacta(hojeEmBrasilia());
+        const { value, fetchedAt } = await lerAgenda({ inicio: data, fim: data }, baseUrl);
+        const sigla = params.siglaComissao?.toUpperCase();
+        const reunioes = sigla ? value.filter(r => r.comissao.sigla.toUpperCase() === sigla) : value;
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, `/comissao/agenda/${data}`, {
           reference_period: carimboDoDia(data), retrieved_at: fetchedAt,
         });
@@ -474,28 +546,36 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E6. senado_reuniao_comissao
   server.tool(
     "senado_reuniao_comissao",
-    "Detalha uma reunião de comissão. Aceita DOIS caminhos: o `codigoReuniao` direto, ou `sigla` da comissão mais `data` (YYYYMMDD) — neste segundo caso a ferramenta resolve o código sozinha, e devolve as candidatas quando o dia tem mais de uma reunião. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria`, `resultado`, `codigoMateria`). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): reconstrua a presença pelos votos nominais (`senado_votacao_comissao`), por quem falou na transcrição (`senado_notas_taquigraficas` com `tipo=reuniao`) ou pela ata oficial (`urlAta`, quando publicada). Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_agenda_comissoes` ou `senado_reunioes_comissao`.",
+    "Detalha uma reunião de comissão. Informe `codigoReuniao` ou `sigla`. Só com a sigla, detalha a última reunião realizada nos últimos 14 dias e lista as demais em `outrasReunioes`. Com `sigla` e `data` (YYYYMMDD), pede o código se houver várias no dia. Sem registro no dia, retorna `encontrada: false` e, se disponível, `ultimaReuniao` nos 14 dias anteriores. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria` (proposta), `resultado` (decisão da comissão), `codigoMateria` e `idProcesso`. Use `incluirTextoResultado=true` para ler a deliberação integral disponível). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): consulte a ata oficial (`urlAta`, quando publicada). Votos nominais (`senado_votacao_comissao` no perfil completo) e falas (`senado_notas_taquigraficas` com `tipo=reuniao`) dão indícios de participação. Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_reunioes_comissao` ou, no perfil completo, de `senado_agenda_comissoes`.",
     {
       codigoReuniao: z
         .number()
         .int()
         .positive()
         .optional()
-        .describe("Código da reunião (campo 'codigo' na agenda). Sem ele, informe sigla e data."),
+        .describe("Código da reunião (campo 'codigo' na agenda). Sem ele, informe sigla e, opcionalmente, data."),
       sigla: z.string().min(2).optional().describe("Sigla da comissão (ex.: CAE) — alternativa ao código"),
       data: z
         .string()
         .regex(/^\d{8}$/)
         .optional()
         .describe("Data da reunião (YYYYMMDD) — usada com `sigla`; sem ela, os últimos 14 dias"),
+      incluirTextoResultado: z.boolean().optional().describe("Inclui a deliberação integral disponível em cada item. Use codigoMateria para a matéria e idProcesso para o processo."),
     },
     async (params) => {
+      let codigo = params.codigoReuniao;
       try {
         // Caminho por sigla: resolve o código internamente. Existe porque a
         // ferramenta falhou em 74 de 74 chamadas com o código como única
         // entrada — quem pergunta tem uma sigla e uma data, não um inteiro
         // interno. Ver src/tools/resolver-reuniao.ts.
-        let codigo = params.codigoReuniao;
+        if (params.codigoReuniao !== undefined && (params.sigla || params.data)) {
+          return toolError("Informe codigoReuniao sozinho ou use sigla com data opcional.", "contrato");
+        }
+        const invalida = recusarDataInvalida(params.data);
+        if (invalida) return invalida;
+        let outrasReunioes: ReturnType<typeof resumoDaReuniao>[] | undefined;
+        let fonteAgenda: { inicio: string; fim: string; fetchedAt: string } | undefined;
         if (codigo === undefined) {
           const sigla = (params.sigla || "").toUpperCase();
           if (!sigla) {
@@ -505,28 +585,33 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
               "contrato",
             );
           }
-          const hoje = new Date();
-          const inicio = new Date(hoje);
-          inicio.setDate(inicio.getDate() - 14);
-          const di = params.data || formatDateYMD(inicio);
-          const df = params.data || formatDateYMD(hoje);
-          const agenda = await cachedFetchWithMeta(
-            "senado_reuniao_comissao_resolve",
-            { sigla, di, df },
-            CACHE_DYNAMIC,
-            () => upstreamFetch(`/comissao/agenda/${di}/${df}`, {}, baseUrl),
-          );
-          const candidatas = ensureArray((agenda.value as any)?.AgendaReuniao?.reunioes?.reuniao)
-            .filter((re: any) => (re.colegiadoCriador?.sigla || "").toUpperCase() === sigla)
-            .map((re: any) => ({
-              codigo: parseInt(re.codigo || "0"),
-              descricao: re.descricao || re.titulo || "",
-              data: re.dataInicio ? String(re.dataInicio).split("T")[0] : "",
-              hora: re.dataInicio ? String(re.dataInicio).split("T")[1]?.slice(0, 5) || null : null,
-            }));
-          const escolha = escolherReuniao(candidatas, sigla, params.data ? di : `${di}–${df}`);
-          if (escolha.tipo !== "codigo") return toolError(escolha.mensagem, escolha.classe);
-          codigo = escolha.codigo;
+          const df = params.data ? paraISO(params.data) : hojeEmBrasilia();
+          const di = params.data ? df : somarDias(df, -13);
+          const agenda = await lerPeriodoAgenda(di, df, baseUrl);
+          if (agenda.falhas.length) throw agenda.falhas[0].erro;
+          const candidatas = reunioesDaSigla(agenda.reunioes, sigla);
+          if (!candidatas.length) {
+            const erroSigla = await conferirSiglaSemAgenda(sigla, baseUrl);
+            if (erroSigla) return erroSigla;
+          }
+          if (params.data) {
+            const escolha = escolherReuniao(candidatas, sigla, dataBR(df));
+            if (escolha.tipo === "ambigua") return toolError(escolha.mensagem, escolha.classe);
+            if (escolha.tipo === "nenhuma") return await ausenciaNoDia(sigla, df, baseUrl, agenda.fetchedAt);
+            codigo = escolha.codigo;
+          } else {
+            const ultima = ultimaRealizada(candidatas);
+            outrasReunioes = candidatas.filter(r => r.codigo !== ultima?.codigo).map(resumoDaReuniao);
+            if (!ultima) {
+              const aviso = candidatas.length ? "Nenhuma reunião consta como realizada nos últimos 14 dias."
+                : avisoSemReuniao(sigla, "nos últimos 14 dias");
+              const prov = provenanceReunioesComissao(baseUrl, sigla, di, df, agenda.fetchedAt, df);
+              return anexarClasse(resultWithProvenance({ encontrada: false, sigla, aviso, outrasReunioes }, prov),
+                { classe: "nao_encontrado" });
+            }
+            codigo = ultima.codigo;
+            if (agenda.fetchedAt) fonteAgenda = { inicio: di, fim: df, fetchedAt: agenda.fetchedAt };
+          }
         }
         const reuniaoPath = `/comissao/reuniao/${codigo}`;
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
@@ -535,14 +620,26 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
           CACHE_ON_DEMAND,
           () => upstreamFetch(reuniaoPath, {}, baseUrl),
         );
-        const re = (response as any)?.DetalheReuniao?.reuniao ?? (response as any)?.reuniao ?? response;
+        const re: any = digObjectRoot(response, [["DetalheReuniao", "reuniao"], ["reuniao"]], "detalhe da reunião");
+        if (!/^\d+$/.test(String(re.codigo)) || Number(re.codigo) !== codigo) {
+          throw new RootNotFoundError("detalhe da reunião",
+            `Estrutura inesperada da fonte. Código ausente ou divergente na reunião ${codigo}.`);
+        }
+        if (!re.dataInicio && !re.descricao && !re.colegiadoCriador?.sigla) {
+          throw new RootNotFoundError("detalhe da reunião");
+        }
         const com = re.colegiadoCriador || {};
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, reuniaoPath, {
           dataset_id: `codigoReuniao=${codigo}`,
           reference_period: re.dataInicio ? String(re.dataInicio).split("T")[0] : undefined,
-          retrieved_at: fetchedAt,
+          retrieved_at: fonteAgenda ? maisAntigo([fetchedAt, fonteAgenda.fetchedAt]) : fetchedAt,
+          ...(fonteAgenda && { field_sources: [{
+            fields: ["outrasReunioes"], source_url: baseUrl.replace(/\/$/, "") + caminhoAgenda(fonteAgenda),
+            retrieved_at: fonteAgenda.fetchedAt, dataset_id: "agenda de comissões",
+          }] }),
         });
         return resultWithProvenance({
+          ...(outrasReunioes && { outrasReunioes }),
           codigo: parseInt(re.codigo || "0"),
           titulo: re.titulo || re.descricao || null,
           comissao: { sigla: com.sigla || null, nome: com.nome || null, casa: com.siglaCasa || null },
@@ -558,6 +655,8 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
           urlPauta: re.urlUltimaPautaCheiaPublicada || re.urlUltimaPautaSimplesPublicada || null,
           urlResultado: re.urlUltimoResultadoPublicado || null,
           urlAta: re.urlUltimaAtaPublicada || null,
+          avisoResultado: "Relatoria indica a proposta de parecer. Resultado registra a decisão da comissão e não comprova promulgação." +
+            (params.incluirTextoResultado ? "" : " Para itens com resultadoResumido, use incluirTextoResultado=true."),
           partes: ensureArray(re.partes?.parte ?? re.partes).map((p: any) => ({
             parte: p.sequencialFormatado || null,
             titulo: p.nome || p.descricaoTipo || null,
@@ -567,18 +666,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
               resultado: p.evento.resultadoTexto || null,
               convidados: ensureArray(p.evento.convidados).map((c: any) => c.nome).filter(Boolean),
             } : undefined,
-            // Item identification/ementa live under item.doma; relatoria under
-            // item.siglaRelatorio/relatorio; resultado is an object {descricao, texto}.
-            itens: ensureArray(p.itens?.item ?? p.itens).map((i: any) => ({
-              identificacao: i.nome || i.nomeFormatadoComOrdem || i.descricao || null,
-              ementa: i.doma?.ementa || i.ementa || null,
-              autoria: i.doma?.autoria || null,
-              relatoria: i.siglaRelatorio || i.relatorio || null,
-              resultado:
-                (i.resultado && typeof i.resultado === "object" ? i.resultado.descricao : i.resultado) ||
-                i.descricaoResultado || i.siglaResultado || null,
-              codigoMateria: safeInt(i.doma?.idProcesso) || null,
-            })),
+            itens: ensureArray(p.itens?.item ?? p.itens).map(i => parseItemPauta(i, params.incluirTextoResultado)),
           })),
         }, prov);
       } catch (e) {
@@ -586,10 +674,10 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         // upstreamFetch marca vazio como 502 retryable, o que vale para a
         // maioria dos endpoints e mandava o agente repetir uma chamada que
         // nunca ia funcionar.
-        if (ehReuniaoInexistente(e)) {
-          return toolError(mensagemCodigoInexistente(params.codigoReuniao ?? 0), "nao_encontrado");
+        if (codigo !== undefined && ehReuniaoInexistente(e)) {
+          return toolError(mensagemCodigoInexistente(codigo), "nao_encontrado");
         }
-        return errorFrom(e, "Reunião de comissão não encontrada");
+        return errorFrom(e, "Falha na leitura da reunião de comissão");
       }
     },
   );
@@ -657,7 +745,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
     {
       siglaComissao: z.string().min(2).describe("Sigla da comissão (ex: CCJ, CAE)"),
       tipo: z.enum(["autoria", "relatoria"]).optional().default("autoria").describe("autoria = matérias de autoria por parlamentar (padrão); relatoria = matérias relatadas"),
-      codigoParlamentar: z.number().int().optional().describe("Restringe a um parlamentar — efetivo apenas em tipo=autoria (ignorado em relatoria)"),
+      codigoParlamentar: z.number().int().positive().optional().describe("Restringe a um parlamentar — efetivo apenas em tipo=autoria (ignorado em relatoria)"),
     },
     async (params) => {
       try {
@@ -677,9 +765,10 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
             () => upstreamFetch(path, qp, baseUrl),
           );
           fetchedAt = fa;
-          const r = response as any;
-          const comissao = ensureArray(r?.ParlamentarcomMaterianaComissao?.Comissoes?.Comissao)[0];
-          parlamentares = ensureArray((comissao as any)?.Parlamentares?.Parlamentar).map((p: any) => ({
+          const comissoes = colecaoOficial(response,
+            ["ParlamentarcomMaterianaComissao.Comissoes.Comissao"], "distribuição por autoria");
+          parlamentares = comissoes.flatMap(c => colecaoOficial(c, ["Parlamentares.Parlamentar"],
+            "parlamentares na distribuição por autoria")).map((p: any) => ({
             codigo: parseInt(p.Codigo || "0") || null,
             nome: p.Nome || "",
             partido: p.SiglaPartido || null,
@@ -695,12 +784,11 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
             () => upstreamFetch(path, {}, baseUrl),
           );
           fetchedAt = fa;
-          const r = response as any;
           // Upstream emits one row per (parlamentar, UnidadeTramitacaoAtual), so a relator
           // can appear more than once. Aggregate by CodigoParlamentar (sum Quantidade) and
           // strip the honorific so names match the autoria axis.
           const acc = new Map<string, { codigo: number | null; nome: string; partido: string | null; uf: string | null; quantidade: number }>();
-          for (const p of ensureArray(r?.DistribuicaodeRelatoria?.Totais?.Parlamentares)) {
+          for (const p of colecaoOficial(response, ["DistribuicaodeRelatoria.Totais.Parlamentares"], "distribuição de relatorias")) {
             const pp = p as any;
             const codigo = parseInt(pp.CodigoParlamentar || "0") || null;
             const key = String(codigo ?? pp.Parlamentar ?? "");

@@ -89,7 +89,7 @@ describe("decisão 3 — janela invertida é recusada antes da fonte, nas dez to
   });
 });
 
-describe("decisões 1 e 4 — senado_reunioes_comissao lê dia a dia, até 30 dias", () => {
+describe("decisões 1 e 4 — senado_reunioes_comissao lê por intervalos, até 30 dias", () => {
   const reuniao = (codigo: number, sigla: string, dataInicio: string, extra: Record<string, unknown> = {}) => ({
     codigo: String(codigo), descricao: `${codigo}ª`, colegiadoCriador: { sigla }, dataInicio, situacao: "Realizada", ...extra,
   });
@@ -105,8 +105,9 @@ describe("decisões 1 e 4 — senado_reunioes_comissao lê dia a dia, até 30 di
     expect(pedidas).toEqual([]);
   });
 
-  it("one read per day; the creating committee only; a failed day is NAMED; the future goes to agendaPrevista", async () => {
+  it("413 abre a fatia em dias; the creating committee only; a failed day is NAMED; the future goes to agendaPrevista", async () => {
     fonte((url) => {
+      if (url.pathname.includes("20261028/20261031")) return new Response("", { status: 413 });
       const dia = url.pathname.match(/agenda\/(\d{8})\.json$/)![1];
       if (dia === "20261029") return erro500();
       if (dia === "20261028") {
@@ -119,7 +120,7 @@ describe("decisões 1 e 4 — senado_reunioes_comissao lê dia a dia, até 30 di
     const r = await chamar("senado_reunioes_comissao", { sigla: "ccj", dataInicio: "20261028", dataFim: "20261031" });
     expect(r.isError).toBeFalsy();
     expect(pedidas.filter((p) => !p.includes("20261029")).sort()).toEqual([
-      "/comissao/agenda/20261028.json", "/comissao/agenda/20261030.json", "/comissao/agenda/20261031.json",
+      "/comissao/agenda/20261028.json", "/comissao/agenda/20261028/20261031.json", "/comissao/agenda/20261030.json", "/comissao/agenda/20261031.json",
     ]);
     const s = r.structuredContent;
     expect(s.reunioes.map((x: any) => x.codigo)).toEqual([1, 3]);
@@ -134,28 +135,50 @@ describe("decisões 1 e 4 — senado_reunioes_comissao lê dia a dia, até 30 di
 
   it("a meeting listed on two days (continuation) counts once; no future, no agendaPrevista", async () => {
     fonte(() => agenda(reuniao(7, "CAE", "2026-08-11T10:00:00")));
-    const r = await chamar("senado_reunioes_comissao", { sigla: "CAE", dataInicio: "20260811", dataFim: "20260812" });
+    const r = await chamar("senado_reunioes_comissao", { sigla: "CAE", dataInicio: "20260811", dataFim: "20260820" });
     expect(r.structuredContent.count).toBe(1);
     expect(r.structuredContent).not.toHaveProperty("agendaPrevista");
-    expect(vintage(r)).toBe("2026-08-11/2026-08-12");
+    expect(vintage(r)).toBe("2026-08-11/2026-08-20");
   });
 
   it("our own rate limiter refusing a burst does NOT lose days (measured live: 12 of 30 lost)", async () => {
-    // The bucket's burst (12) passes, then it is empty until the waits let it refill: every
-    // refused day waits its turn and is read.
     let n = 0;
     const recusadas = new Set<number>();
     vi.spyOn(tokenBucket.globalBucket, "tryConsume").mockImplementation(() => {
       n++;
-      if (n > 12 && n <= 24) return (recusadas.add(n), false);
+      if (n > 1 && n <= 4) return (recusadas.add(n), false);
       return true;
     });
     fonte(() => agenda(reuniao(9, "CCJ", "2026-08-12T09:00:00")));
     const r = await chamar("senado_reunioes_comissao", { sigla: "CCJ", dataInicio: "20260801", dataFim: "20260830" });
-    expect(recusadas.size).toBe(12);
+    expect(recusadas.size).toBe(3);
     expect(r.structuredContent).not.toHaveProperty("diasNaoLidos");
-    expect(new Set(pedidas).size).toBe(30);
+    expect(new Set(pedidas).size).toBe(4);
     expect(r.structuredContent.count).toBe(1);
+  });
+
+  it("CCJ, CAE e CMO simultâneas partilham quatro idas nas 31 datas e filtram a criadora", async () => {
+    const siglas = ["CCJ", "CAE", "CMO"];
+    fonte(() => agenda(...siglas.map((s, i) => reuniao(i + 1, s, "2026-08-12T10:00:00"))));
+    const respostas = await Promise.all(siglas.map(sigla =>
+      chamar("senado_reunioes_comissao", { sigla, dataInicio: "20260801", dataFim: "20260831" })));
+    expect(pedidas.sort()).toEqual([
+      "/comissao/agenda/20260801/20260808.json", "/comissao/agenda/20260809/20260816.json",
+      "/comissao/agenda/20260817/20260824.json", "/comissao/agenda/20260825/20260831.json",
+    ]);
+    respostas.forEach((r, i) => {
+      expect(r.structuredContent.reunioes).toMatchObject([{ codigo: i + 1 }]);
+      expect(r.structuredContent.reunioes[0]).not.toHaveProperty("comissao");
+    });
+  });
+
+  it("503 não multiplica a recusa em consultas diárias e informa todos os dias não lidos", async () => {
+    fonte(url => url.pathname.includes("20260809") ? new Response("", { status: 503 }) :
+      agenda(reuniao(7, "CAE", "2026-08-01T10:00:00")));
+    const r = await chamar("senado_reunioes_comissao", { sigla: "CAE", dataInicio: "20260801", dataFim: "20260810" });
+    expect(r.structuredContent.diasNaoLidos).toEqual(["2026-08-09", "2026-08-10"]);
+    expect(r.structuredContent.aviso).toContain("09/08/2026");
+    expect(new Set(pedidas).size).toBe(2);
   });
 
   it("a full day over 5 MB is read, not lost (measured live: 05/02/2026 = 7.7 MB)", async () => {
@@ -165,6 +188,43 @@ describe("decisões 1 e 4 — senado_reunioes_comissao lê dia a dia, até 30 di
     expect(r.isError).toBeFalsy();
     expect(r.structuredContent).not.toHaveProperty("diasNaoLidos");
     expect(r.structuredContent.reunioes.map((x: any) => x.codigo)).toEqual([11]);
+    const dia = await chamar("senado_agenda_comissoes", { data: "20260205" });
+    expect(dia.structuredContent.reunioes[0].comissao.sigla).toBe("CCJ");
+    expect(pedidas).toHaveLength(1); // só a projeção cabe no L0
+
+  });
+
+  it("sem data detalha a última realizada e lista as demais, até uma cancelada posterior", async () => {
+    fonte(url => {
+      if (url.pathname.includes("/reuniao/22.")) return { reuniao: reuniao(22, "CAE", "2026-10-28T11:00:00") };
+      return agenda(reuniao(23, "CAE", "2026-10-29T11:00:00", { situacao: "Não Realizada" }),
+        reuniao(22, "CAE", "2026-10-28T11:00:00"), reuniao(21, "CAE", "2026-10-28T09:00:00"));
+    });
+    const r = await chamar("senado_reuniao_comissao", { sigla: "CAE" });
+    expect(r.structuredContent).toMatchObject({ codigo: 22, outrasReunioes: [{ codigo: 21 }, { codigo: 23 }] });
+    expect(r.structuredContent.provenance.field_sources[0].fields).toContain("outrasReunioes");
+    expect(pedidas).toHaveLength(3);
+  });
+
+  it.each(["senado_reuniao_comissao", "senado_reunioes_comissao"])("%s diferencia sigla desconhecida", async nome => {
+    fonte(url => url.pathname.includes("lista/colegiados")
+      ? { ListaColegiados: { Colegiados: { Colegiado: [{ Sigla: "CAE", Codigo: "2" }] } } } : agenda());
+    const r = await chamar(nome, { sigla: "XXX", data: "20260901", dataInicio: "20260901", dataFim: "20260901" });
+    expect(r.isError).toBe(true);
+    expect(erroDoTexto(r)).toContain("senado_listar_comissoes");
+  });
+
+  it("uma leitura anterior parcial não certifica a última reunião", async () => {
+    fonte(url => {
+      if (url.pathname.includes("lista/colegiados")) return { ListaColegiados: { Colegiados: { Colegiado: { Sigla: "CAE", Codigo: "2" } } } };
+      if (url.pathname.includes("20260901.")) return agenda();
+      if (url.pathname.includes("20260831.")) return erro500();
+      return agenda(reuniao(4, "CAE", "2026-08-20T10:00:00"));
+    });
+    const r = await chamar("senado_reuniao_comissao", { sigla: "CAE", data: "20260901" });
+    expect(r.structuredContent.encontrada).toBe(false);
+    expect(r.structuredContent.ultimaReuniao).toBeUndefined();
+    expect(r.structuredContent.aviso).toContain("Não foi possível");
   });
 
   it("every day failing is an error, not an empty list", async () => {
@@ -293,8 +353,74 @@ describe("decisões 4, 5 e 7 — selo cortado em hoje, em ISO; aviso de corte co
   });
 
   it("resultado do plenário com escopo=mes stamps the month, not the given day", async () => {
-    fonte(() => ({}));
+    fonte(() => ({ ResultadoPlenario: { Sessoes: { Sessao: [] } } }));
     const r = await chamar("senado_resultado_plenario", { data: "20261015", escopo: "mes" });
     expect(vintage(r)).toBe("2026-10");
+  });
+});
+
+describe("data de deliberação nas duas buscas", () => {
+  it.each([
+    ["senado_buscar_materias", "materias"],
+    ["senado_search_processos", "processos"],
+  ])("%s envia uma janela anual em uma ida, com datas ISO e tipo", async (nome, chave) => {
+    fonte(() => [{ id: 8503515, codigoMateria: 158930, dataApresentacao: "2023-08-03",
+      dataDeliberacao: "2023-11-08", siglaTipoDeliberacao: "APROVADA_NO_PLENARIO" }]);
+    const r = await chamar(nome, { dataInicioDeliberacao: "20231101", dataFimDeliberacao: "2024-10-31",
+      siglaTipoDeliberacao: "aprovada_no_plenario", ...(chave === "materias" && { palavraChave: "tributária" }) });
+    expect(pedidas).toEqual(["/processo.json?dataFimDeliberacao=2024-10-31&dataInicioDeliberacao=2023-11-01" +
+      "&siglaTipoDeliberacao=APROVADA_NO_PLENARIO" + (chave === "materias" ? "&termo=tribut%C3%A1ria" : "")]);
+    expect(r.structuredContent[chave]).toMatchObject([{ dataDeliberacao: "2023-11-08",
+      siglaTipoDeliberacao: "APROVADA_NO_PLENARIO", dataApresentacao: "2023-08-03" }]);
+    expect(vintage(r)).toBe("2023-11-01/2024-10-31");
+  });
+
+  it.each(["senado_buscar_materias", "senado_search_processos"])("%s valida o ano e a ordem antes da ida", async nome => {
+    fonte(() => []);
+    const longo = await chamar(nome, { dataInicioDeliberacao: "20240101", dataFimDeliberacao: "20250102", sigla: "PL" });
+    expect(erroDoTexto(longo)).toMatch(/até um ano/);
+    const invertido = await chamar(nome, { dataInicioDeliberacao: "20260301", dataFimDeliberacao: "20260228" });
+    expect(erroDoTexto(invertido)).toMatch(/anterior/);
+    expect(pedidas).toEqual([]);
+  });
+
+  it("não aplica filtro de decisão silenciosamente à soma por partido", async () => {
+    const r = await chamar("senado_buscar_materias", { agruparPor: "partido", ano: 2026, dataInicioDeliberacao: "20260101" });
+    expect(erroDoTexto(r)).toMatch(/remova agruparPor/);
+  });
+});
+
+describe("integração de filtros, páginas e agenda", () => {
+  const datas = { dataInicioDeliberacao: "20261201", dataFimDeliberacao: "20261210", limite: 1 };
+  const linhas = [
+    { id: 3, dataApresentacao: "2025-01-01", dataDeliberacao: "2026-12-01" },
+    { id: 2, dataApresentacao: "2019-01-01", dataDeliberacao: "2026-12-04" },
+    { id: 1, dataApresentacao: "2018-01-01", dataDeliberacao: "2026-12-04" },
+  ];
+  it.each([["senado_buscar_materias", "materias", "idProcesso"], ["senado_search_processos", "processos", "id"]])(
+    "%s pagina por decisão e desempata por ID", async (nome, chave, id) => {
+      fonte(() => linhas);
+      for (const pagina of [1, 2, 3]) {
+        const { structuredContent: r } = await chamar(nome, { ...datas, pagina });
+        expect(r[chave][0][id]).toBe(pagina);
+        if (pagina < 3) {
+          expect(r.aviso).toContain("04/12/2026");
+          expect(r.aviso).not.toMatch(/201[89]|2025/);
+        }
+      }
+      expect(pedidas).toHaveLength(1);
+    });
+  it("mantém ordenação explícita por apresentação", async () => {
+    fonte(() => linhas);
+    const r = await chamar("senado_buscar_materias", { ...datas, ordenarPor: "dataApresentacao" });
+    expect(r.structuredContent.materias[0].idProcesso).toBe(3);
+    expect(r.structuredContent.aviso).toContain("01/01/2025");
+  });
+  it("não declara ausência quando a coleção de reuniões mudou de formato", async () => {
+    fonte(() => ({ AgendaReuniao: { reunioes: { formatoNovo: [] } } }));
+    const r = await chamar("senado_reuniao_comissao", { sigla: "CAE", data: "20231115" });
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toMatch(/estrutura inesperada/i);
+    expect(pedidas).toHaveLength(1);
   });
 });

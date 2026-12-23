@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   formatDateYMD,
+  parseItemPauta,
   resolveComissaoCodigo,
   buildRequerimentosCpiResult,
   REQUERIMENTOS_CPI_AVISO_VAZIO,
@@ -64,22 +65,16 @@ describe("reuniao_comissao (BUG-014/BUG-015)", () => {
       resultado: { descricao: "Aprovado com emendas", texto: "Aprovado o Projeto..." },
       doma: { ementa: "Regulamenta o regime de relev\u00e2ncia...", autoria: "Senador Davi Alcolumbre (UNI\u00c3O/AP)", idProcesso: "9064334" },
     };
-    const mapped = {
-      identificacao: i.nome || (i as any).nomeFormatadoComOrdem || (i as any).descricao || null,
-      ementa: i.doma?.ementa || (i as any).ementa || null,
-      autoria: i.doma?.autoria || null,
-      relatoria: i.siglaRelatorio || (i as any).relatorio || null,
-      resultado:
-        (i.resultado && typeof i.resultado === "object" ? i.resultado.descricao : i.resultado) ||
-        (i as any).descricaoResultado || null,
-      codigoMateria: safeInt(i.doma?.idProcesso) || null,
-    };
+    const mapped = parseItemPauta(i);
     expect(mapped.identificacao).toBe("PL 3085/2026");
     expect(mapped.ementa).toContain("Regulamenta");
     expect(mapped.autoria).toContain("Davi Alcolumbre");
     expect(mapped.relatoria).toBe("Pela aprova\u00e7\u00e3o com emendas");
     expect(mapped.resultado).toBe("Aprovado com emendas"); // object -> descricao string
-    expect(mapped.codigoMateria).toBe(9064334);
+    expect(mapped.codigoMateria).toBeNull();
+    expect(mapped.idProcesso).toBe(9064334);
+    expect(parseItemPauta({ doma: { codigoMateria: "123" } })).toMatchObject({ codigoMateria: 123, idProcesso: null });
+    expect(parseItemPauta({})).toMatchObject({ codigoMateria: null, idProcesso: null });
   });
 });
 
@@ -214,6 +209,16 @@ describe("formatDateYMD", () => {
 describe("resolveComissaoCodigo", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("C02 — PLEN se resolve pela Casa em qualquer ordem", async () => {
+    const lista = [{ Sigla: "PLEN", Codigo: "1998", SiglaCasa: "SF" }, { Sigla: "PLEN", Codigo: "1999", SiglaCasa: "CN" }];
+    for (const Colegiado of [lista, [...lista].reverse()]) {
+      vi.mocked(cachedFetch).mockResolvedValue({ ListaColegiados: { Colegiados: { Colegiado } } });
+      expect(await resolveComissaoCodigo("PLEN", "https://base")).toBe("ambigua");
+      expect(await resolveComissaoCodigo("PLEN", "https://base", "SF")).toBe(1998);
+      expect(await resolveComissaoCodigo("PLEN", "https://base", "CN")).toBe(1999);
+    }
   });
 
   it("resolves sigla to numeric code", async () => {

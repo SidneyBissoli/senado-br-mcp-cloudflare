@@ -73,6 +73,7 @@ export function classifyError(message: string): ErrorClass {
     /\b(desconhecid|unknown)/.test(m) && !/\b(erro desconhecid|unknown error)/.test(m);
   if (
     valorDesconhecido ||
+    /\bsigla amb[íi]gua\b/.test(m) ||
     /\b(obrigatóri|obrigatori|exige|requer|required|inválid|invalid|validation error|não aceita|nao aceita|no máximo|no maximo|só existe|so existe|recusad)/.test(
       m,
     ) ||

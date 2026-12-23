@@ -20,6 +20,8 @@ import * as tokenBucket from "../src/throttle/token-bucket.js";
 import { fetchPage } from "../src/scraper/ecidadania.js";
 import { errorFrom } from "../src/utils/validation.js";
 import { instrumentTool } from "../src/instrument.js";
+import { minimizeToolResultForProfile } from "../src/app-surface.js";
+import { _resetStore } from "../src/cache/l0-memory.js";
 import { classeAnexada } from "../src/call-shape.js";
 import { capturarDeepResearchTools } from "../src/tools/deep-research.js";
 import { registerComissoesTools } from "../src/tools/comissoes.js";
@@ -50,6 +52,7 @@ function responder(fn: () => Promise<Response>) {
 }
 
 beforeEach(() => {
+  _resetStore();
   vi.spyOn(upstreamIo, "sleep").mockResolvedValue(undefined);
   vi.spyOn(upstreamIo, "random").mockReturnValue(0);
   vi.spyOn(tokenBucket.globalBucket, "tryConsume").mockReturnValue(true);
@@ -210,11 +213,19 @@ function agendaCom(reunioes: unknown[]) {
 }
 
 describe("senado_reuniao_comissao por sigla: a classe é declarada, não lida da frase", () => {
-  it("nenhuma reunião no período é `nao_encontrado` (caía em `outro`)", async () => {
-    agendaCom([]);
-    expect(await classeDaTool("senado_reuniao_comissao", { sigla: "ZZA", data: "20260901" })).toBe(
-      "nao_encontrado",
-    );
+  it.each(["full", "openai-app"] as const)("ausência em %s é ok com classe nao_encontrado", async perfil => {
+    vi.stubGlobal("fetch", vi.fn(async input => Response.json(String(input).includes("lista/colegiados")
+      ? { ListaColegiados: { Colegiados: { Colegiado: [{ Sigla: "CMA", Codigo: "123" }] } } }
+      : { AgendaReuniao: { reunioes: { reuniao: [] } } })));
+    const pontos: AnalyticsEngineDataPoint[] = [];
+    const ae = { writeDataPoint: (p: AnalyticsEngineDataPoint) => void pontos.push(p) } as AnalyticsEngineDataset;
+    const nome = "senado_reuniao_comissao";
+    const cb = toolsDeComissoes().get(nome)!;
+    const executar = async () => minimizeToolResultForProfile(await cb({ sigla: "CMA", data: "20260901" }), perfil);
+    const resultado = await instrumentTool(nome, executar as Parameters<typeof instrumentTool>[1], ae)({});
+    expect(resultado).toMatchObject({ structuredContent: { encontrada: false } });
+    expect(pontos[0].blobs?.[1]).toBe("ok");
+    expect(pontos[0].blobs?.[6]).toBe("nao_encontrado");
   });
 
   it("várias reuniões (pedido ambíguo) é `contrato` (caía em `outro`)", async () => {

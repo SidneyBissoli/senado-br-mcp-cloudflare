@@ -399,6 +399,60 @@ export interface ListaC3<T> {
   total?: number;
 }
 
+/** O D1 classifica apenas chaves e números. Os textos vêm depois de LIMIT.
+ * A projeção tem precedência sobre o corpus, inclusive em páginas vazias. */
+export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxMin: number, opts: {
+  modo: "volume" | "consenso" | "polarizada"; status: string; minimo: number;
+  margem: number; percentual: number; limite: number; pagina: number;
+}) {
+  const meta = await metaDaC3(db, [T.consultas], staleMaxMin);
+  if (!db || !meta) return null;
+  const { modo, status, minimo, margem, percentual, limite, pagina } = opts;
+  const nota = modo === "volume" ? "votos" : modo === "consenso" ? "max(sim, nao)" : "abs(sim - nao)";
+  const corte = modo === "volume" ? "1" : modo === "consenso" ? "nota >= ?" : "votos > 0 AND nota <= ?";
+  const ordem = modo === "volume" ? "nota DESC, chave ASC"
+    : (modo === "consenso" ? "nota DESC" : "nota ASC") + ", extra DESC, chave DESC";
+  const args = [status, status, minimo];
+  if (modo !== "volume") args.push(modo === "consenso" ? percentual : margem);
+  const sql = `WITH universo AS (
+      SELECT id AS chave, 0 AS extra, coalesce(status, 'aberta') AS situacao,
+        coalesce(totalVotos,0) AS votos, coalesce(percentualSim,0) AS sim, coalesce(percentualNao,0) AS nao
+      FROM ${T.consultas}
+      UNION ALL
+      SELECT entity_id, 1, coalesce(json_extract(payload_json,'$.status'),'aberta'),
+        coalesce(json_extract(payload_json,'$.totalVotos'),0),
+        coalesce(json_extract(payload_json,'$.percentualSim'),0),
+        coalesce(json_extract(payload_json,'$.percentualNao'),0)
+      FROM ecidadania_current WHERE entidade='consultas'
+        AND entity_id NOT IN (SELECT id FROM ${T.consultas})
+    ), classificadas AS (
+      SELECT chave, extra, votos, ${nota} AS nota FROM universo
+      WHERE (?='todas' OR situacao=?) AND votos>=?
+    ), elegiveis AS (
+      SELECT chave, extra, nota FROM classificadas WHERE ${corte}
+    ), pagina AS (
+      SELECT * FROM elegiveis ORDER BY ${ordem} LIMIT ? OFFSET ?
+    ), totais AS (
+      SELECT count(*) AS universoTotal, coalesce(sum(extra),0) AS complementos,
+        (SELECT count(*) FROM elegiveis) AS quantidade FROM universo
+    )
+    SELECT totais.*, pagina.*, ${COLS_CONSULTA.split(", ").map(k => "c." + k).join(", ")},
+      e.payload_json, e.scraped_at
+    FROM totais LEFT JOIN pagina ON 1=1
+    LEFT JOIN ${T.consultas} c ON pagina.extra=0 AND c.id=pagina.chave
+    LEFT JOIN ecidadania_current e ON pagina.extra=1 AND e.entidade='consultas' AND e.entity_id=pagina.chave
+    ORDER BY ${ordem.replace(/(chave|nota|extra)/g, "pagina.$1")}`;
+  type Linha = LinhaConsultaC3 & { chave: number | null; extra: number; universoTotal: number;
+    complementos: number; quantidade: number; payload_json: string; scraped_at: string };
+  const { results } = await lerD1ComRetentativa("rankingConsultasDaC3", () =>
+    db.prepare(sql).bind(...args, limite, (pagina - 1) * limite).all<Linha>());
+  const { universoTotal, quantidade, complementos } = results[0];
+  const items = results.filter(r => r.chave !== null).map(r => r.extra
+    ? { ...JSON.parse(r.payload_json) as ConsultaResumo, ...origensDoCorpus(r.scraped_at, ["Resumo", "Detalhe"]) }
+    : consultaDaC3(r));
+  return { items, total: quantidade, universo: universoTotal, meta: { ...meta, itensDoCorpus: complementos } };
+}
+
 /** Todas as consultas: camada 3 + as do corpus que ainda não entraram (origem marcada). */
 export async function consultasDaC3(db: D1Database | undefined, staleMaxMin: number,
   pagina?: { status: string; offset: number; limite: number }): Promise<ListaC3<ConsultaResumo & OrigensDoBloco> | null> {

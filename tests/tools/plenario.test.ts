@@ -2,9 +2,10 @@ import { describe, it, expect } from "vitest";
 import {
   stripWrapper,
   firstArrayDeep,
-  extractSessoesResultado,
+  extractSessoesResultado, sessoesDaAgenda,
   parseSessaoAgenda,
   parseSessaoResultado,
+  paginarResultado, ORCAMENTO_RESULTADO,
   parseOrientacaoVotacao,
   parseVeto,
   contarDispositivos,
@@ -215,9 +216,9 @@ describe("apuração dos vetos de um ano (F08)", () => {
       .toEqual({ rejeitados: 1, mantidos: 2, prejudicados: 1, naoApreciados: 2 });
   });
 
-  it("dispositivo sem situação conta como não apreciado; rótulo novo vai para outras", () => {
+  it("situação ausente e rótulo novo deixam o desfecho indeterminado", () => {
     expect(contarDispositivos([{}, { Situacao: "Retirado" }]))
-      .toEqual({ rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 1, outras: { Retirado: 1 } });
+      .toEqual({ rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 0, outras: { "(sem situação)": 1, Retirado: 1 } });
   });
 
   it("classifica o desfecho pelos dispositivos já votados", () => {
@@ -274,7 +275,7 @@ describe("apuração dos vetos de um ano (F08)", () => {
       v("derrubadoEmParte", { rejeitados: 1, mantidos: 1, prejudicados: 0, naoApreciados: 3 }),
       v("naoApreciado", { rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 5, outras: { Retirado: 1 } }),
     ]);
-    expect(t.desfechos).toEqual({ derrubado: 1, derrubadoEmParte: 1, mantido: 0, prejudicado: 0, naoApreciado: 1 });
+    expect(t.desfechos).toEqual({ derrubado: 1, derrubadoEmParte: 1, mantido: 0, prejudicado: 0, naoApreciado: 1, indeterminado: 0 });
     expect(t.comDispositivosNaoApreciados).toBe(1);
     expect(t.dispositivos).toEqual({ total: 13, rejeitados: 3, mantidos: 1, prejudicados: 0, naoApreciados: 8 });
   });
@@ -304,4 +305,54 @@ describe("parseSessaoResultado items (BUG-028)", () => {
     expect(r.itens[0].resultado).toContain("Aprovado o projeto");
     expect(r.itens[1].resultado).toBeNull(); // empty string -> null, not ""
   });
+});
+
+describe("resultado por tamanho", () => {
+  const sessao = (codigoSessao: number, n: number, tamanho = 1000) => parseSessaoResultado({
+    codigoSessao, itens: Array.from({ length: n }, (_, i) => ({ codigoMateria: i + 1, ementa: "a".repeat(tamanho) })),
+  });
+
+  it("omite e conta as vazias só no mês, mantém total e a ordem em todas as páginas", () => {
+    const todas = [sessao(1, 0), sessao(2, 25), sessao(3, 24), sessao(4, 1)];
+    const primeira = paginarResultado(todas, "mes", 15, 1);
+    expect(primeira).toMatchObject({ total: 3, count: 1, sessoesSemItensOmitidas: 1, sessoes: [todas[1]] });
+    expect(primeira.aviso).toContain("pagina=2");
+    expect(paginarResultado(todas, "mes", 15, 2)).toMatchObject({ total: 3, count: 2, sessoes: todas.slice(2) });
+    expect(paginarResultado(todas, "mes", 15, 3)).toMatchObject({ total: 3, count: 0, sessoes: [] });
+    expect(paginarResultado(todas, "sf", 1, 1)).toMatchObject({ total: 4, count: 1, sessoes: [todas[0]] });
+    expect(paginarResultado([todas[0]], "mes", 10, 1)).toMatchObject({ total: 0, count: 0, sessoesSemItensOmitidas: 1 });
+  });
+
+  it("uma sessão continua em outra página sem perder nem repetir itens", () => {
+    const s = sessao(3, 100);
+    const itens = [];
+    for (let pagina = 1; ; pagina++) {
+      const p = paginarResultado([s], "cn", 15, pagina);
+      expect(p).toMatchObject({ total: 1, count: 1 });
+      expect(p.sessoes[0]).toMatchObject({ primeiroItem: itens.length + 1, totalItens: 100, codigoSessao: 3 });
+      expect(JSON.stringify({ sessoes: p.sessoes }, null, 2).length).toBeLessThanOrEqual(ORCAMENTO_RESULTADO);
+      itens.push(...p.sessoes[0].itens);
+      if (!p.aviso) break;
+    }
+    expect(itens).toEqual(s.itens);
+  });
+
+  it("assinala um texto que sozinho estouraria o orçamento sem alterar a sessão original", () => {
+    const s = sessao(1, 1, 90000);
+    const p = paginarResultado([s], "sf", 10, 1);
+    expect(p.sessoes[0].itens[0].ementa).toContain("[texto abreviado]");
+    expect(s.itens[0].ementa).toHaveLength(90000);
+  });
+});
+
+describe("envelopes do plenário sem sessões", () => {
+  const Metadados = { Versao: "23/12/2026", VersaoServico: "2", DescricaoDataSet: "Sessões" };
+  it.each(["AgendaPlenario", "AgendaPlenarioCN", "ResultadoPlenario", "ResultadoPlenarioCN", "ResultadoPlenarioMes"])(
+    "distingue %s vazio de resposta alterada", raiz => {
+      const ler = raiz.startsWith("Agenda") ? sessoesDaAgenda : extractSessoesResultado;
+      const corpo = { Metadados, ...(raiz.endsWith("CN") && { noNamespaceSchemaLocation: "schema.xsd" }) };
+      expect(ler({ [raiz]: corpo })).toEqual([]);
+      expect(() => ler({ [raiz]: { Metadados: {} } })).toThrow();
+      expect(() => ler({ [raiz]: { ...corpo, SessoesNovas: [] } })).toThrow();
+    });
 });

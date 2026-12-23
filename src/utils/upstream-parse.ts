@@ -38,6 +38,24 @@ function walk(obj: unknown, path: string[]): unknown {
   return cur;
 }
 
+/** Para rotas com coleção explícita. Somente a folha vazia prova que não há registros.
+ * Não substitui digArrayRoot nas rotas que omitem a coleção quando vazia. */
+export function colecaoOficial(
+  resposta: unknown, caminhos: readonly string[], contexto: string,
+  reconhecer?: (item: Record<string, any>) => boolean,
+): any[] {
+  for (const caminho of caminhos) {
+    const no = caminho ? walk(resposta, caminho.split(".")) : resposta;
+    if (no === undefined) continue;
+    if (!caminho && !Array.isArray(no)) break;
+    const itens = Array.isArray(no) ? no : [no];
+    if (itens.every(item => item && typeof item === "object" && !Array.isArray(item) &&
+        Object.keys(item).length > 0 && (!reconhecer || reconhecer(item)))) return itens;
+    break;
+  }
+  throw new RootNotFoundError(contexto);
+}
+
 /** True when a candidate path's ROOT key (first segment) exists on obj. */
 function rootPresent(obj: unknown, path: string[]): boolean {
   // An empty path means "obj itself" (flat array/object at the response root).

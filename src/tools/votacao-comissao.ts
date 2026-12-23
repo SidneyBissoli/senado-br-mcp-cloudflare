@@ -12,7 +12,7 @@ import { toolError, errorFrom, buildParams, ensureArray, normalizeText } from ".
 import { digArrayRoot } from "../utils/upstream-parse.js";
 import { NOTA_DERIVACAO_PLACAR_COMISSAO, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_DYNAMIC } from "../types.js";
-import { carimboDaJanela, recusarJanelaInvertida } from "../utils/janela.js";
+import { carimboDaJanela, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
 
 const VOTACAO_COMISSAO_ROOT = [["VotacoesComissao", "Votacoes", "Votacao"]];
 
@@ -123,9 +123,20 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
           const { itens, ...pagina } = paginar(v, params.limite ?? 20, params.pagina ?? 1, "votações", "ou reduza o período");
           return { ...pagina, votacoes: itens };
         };
-        const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
+        const invertida = recusarDataInvalida(params.dataInicio, params.dataFim) ?? recusarJanelaInvertida(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
         const por = params.por ?? "comissao";
+
+        const eixo = { siglaComissao: "comissao", codigoSenador: "senador", sigla: "materia", numero: "materia", ano: "materia" };
+        for (const chave of Object.keys(eixo) as Array<keyof typeof eixo>) {
+          if (params[chave] !== undefined && eixo[chave] !== por) {
+            const dica = chave === "siglaComissao" ? " Para filtrar por comissão neste modo, use comissao." : "";
+            return toolError(`Informe ${chave} somente em por=${eixo[chave]}.${dica}`, "contrato");
+          }
+        }
+        if (por === "comissao" && params.comissao !== undefined) {
+          return toolError("Para por=comissao, informe siglaComissao em vez de comissao.", "contrato");
+        }
 
         if (por === "senador") {
           if (!params.codigoSenador) return toolError("Para por=senador, informe 'codigoSenador'.", "contrato");

@@ -45,7 +45,7 @@ import {
   acervoDaC3,
   consultaDaC3,
   consultaInteiraDaC3,
-  consultasDaC3,
+  consultasDaC3, rankingConsultasDaC3,
   cortar,
   eventoInteiroDaC3,
   eventosDaC3,
@@ -424,6 +424,11 @@ export function cabecalhoDaLista(
   return cabecalhoDePagina(total, count, limite, pagina, rotulo, dica);
 }
 
+/** O ID torna o desempate independente da ordem da projeção e dos destaques. */
+export function porVolume<T extends Pick<ConsultaResumo, "id" | "totalVotos">>(itens: T[], minimo: number): T[] {
+  return itens.filter(c => c.totalVotos >= minimo).sort((a, b) => b.totalVotos - a.totalVotos || a.id - b.id);
+}
+
 /** Páginas de evento lidas por chamada da lista (as que a listagem não resolve: 2 em 15/12/2026). */
 const TETO_PAGINAS_DE_EVENTO = 10;
 const CAMPOS_DA_PAGINA_DO_EVENTO = ["descricao", "data", "hora", "comissaoNomeCompleto", "local", "pauta", "convidados", "videoUrl"];
@@ -447,7 +452,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   async function consultasOuCorpus(pagina?: { status: string; offset: number; limite: number }): Promise<{ items: ConsultaResumo[]; total?: number; meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"] }> {
     const c3 = await consultasDaC3(db, corpusStaleMaxMin(), pagina);
     if (c3) return c3;
-    const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: 100 }), undefined, CORPUS_RESOLVE);
+    const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: Number.MAX_SAFE_INTEGER }), undefined, CORPUS_RESOLVE);
     // Corpus e leitura ao vivo gravam o percentual inteiro; a resposta sai com uma casa, como a camada 3.
     return { ...r, items: r.items.map(comPercentuaisDeUmaCasa) };
   }
@@ -481,7 +486,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G1. senado_ecidadania_listar_consultas
   server.tool(
     "senado_ecidadania_listar_consultas",
-    "Comece por esta lista do acervo antes de consultar detalhes individuais. Lista consultas públicas do e-Cidadania (conjunto completo das **abertas** — toda matéria em tramitação, ~7,7 mil), em que cidadãos votam sim/não. Retorna `{ total, count, pagina, aviso?, consultas }` (`total` = consultas no status pedido), cada consulta com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status` e `url`. Toda consulta entra como `aberta`; quando a matéria sai de tramitação ela passa a `encerrada` (o conjunto `encerrada`/`todas` cresce com o tempo). Consultas encerradas antes da 1ª ingestão não são capturadas. Aceita `limite` (padrão 20). Para o detalhe de uma consulta chame `senado_ecidadania_obter_consulta` com o `id`; para recortes analíticos (consenso/polarização) use `senado_ecidadania_consultas_analise`. Percentuais com uma casa decimal. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
+    "Comece por esta lista do acervo antes de consultar detalhes individuais. Lista consultas públicas do e-Cidadania (conjunto completo das **abertas** — toda matéria em tramitação, ~7,7 mil), em que cidadãos votam sim/não. Retorna `{ total, count, pagina, aviso?, consultas }` (`total` = consultas no status pedido), cada consulta com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status` e `url`. Toda consulta entra como `aberta`; quando a matéria sai de tramitação ela passa a `encerrada` (o conjunto `encerrada`/`todas` cresce com o tempo). Consultas encerradas antes da 1ª ingestão não são capturadas. Aceita `limite` (padrão 20). Para o detalhe de uma consulta chame `senado_ecidadania_obter_consulta` com o `id`; para recortes analíticos (volume de votos, consenso ou polarização) use `senado_ecidadania_consultas_analise`. Percentuais com uma casa decimal. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
     {
       status: z.enum(["aberta", "encerrada", "todas"]).optional().default("aberta").describe("Filtrar por status (padrão: aberta). encerrada lista consultas cuja matéria saiu de tramitação desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas."),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
@@ -538,22 +543,22 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     },
   );
 
-  // G3. senado_ecidadania_consultas_analise (modo: consenso | polarizada)
+  // G3. senado_ecidadania_consultas_analise (modo: consenso | polarizada | volume)
   server.tool(
     "senado_ecidadania_consultas_analise",
-    "Analisa o conjunto completo de consultas públicas **abertas** (matérias em tramitação) do e-Cidadania por grau de concordância cidadã, conforme `modo`: " +
+    "Analisa as consultas públicas disponíveis no e-Cidadania. Sem acervo, cobre apenas os destaques indicados na resposta. Para as mais votadas use `modo=volume` (total de votos decrescente, desempate por id crescente). " +
       "`consenso` → consultas com alta concentração de votos numa direção, ordenadas da maior para a menor concentração; usa `percentualMinimo` (padrão 85%). " +
       "`polarizada` → consultas com votação equilibrada (~50/50), ordenadas da menor para a maior diferença sim/não; usa `margemPolarizacao` (padrão 15 pontos). " +
       "Analisa por padrão consultas `aberta` (opinião pública atual). Quando a matéria sai de tramitação a consulta passa a `encerrada`, então `status: \"encerrada\"`/`\"todas\"` cobrem o conjunto que foi encerrado desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas. " +
-      "Todos os modos aceitam `minimoVotos` (padrão 1000), `limite` (padrão 10) e `pagina`. Retorna `{ modo, criterio, total, count, pagina, aviso?, consultas }` — `total` é quantas consultas atendem ao critério. " +
-      "É esta a ferramenta para 'consultas mais votadas', ranking ou panorama ATUAL da votação das consultas em tramitação — não confundir com `senado_ecidadania_consultas_votos`, que é o acervo HISTÓRICO (matérias já arquivadas) com quebra por UF. " +
+      "Todos os modos aceitam `minimoVotos` (padrão 0 em volume e 1000 nos demais), `limite` (padrão 10) e `pagina`. Retorna `{ modo, criterio, total, count, pagina, aviso?, consultas }` — `total` é quantas consultas atendem ao critério. " +
+      "O ranking atual não oferece recorte histórico por UF. " +
       "Para o detalhe de uma consulta use `senado_ecidadania_obter_consulta`.",
     {
-      modo: z.enum(["consenso", "polarizada"]).optional().default("consenso").describe("consenso (alta concordância) ou polarizada (~50/50)"),
+      modo: z.enum(["consenso", "polarizada", "volume"]).optional().default("consenso").describe("volume (mais votadas), consenso (alta concordância) ou polarizada (~50/50)"),
       status: z.enum(["aberta", "encerrada", "todas"]).optional().default("aberta").describe("Recorte do conjunto (padrão: aberta = opinião atual). encerrada cobre consultas que saíram de tramitação desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas."),
       percentualMinimo: z.number().int().min(50).max(100).optional().default(85).describe("Modo consenso: percentual mínimo numa direção"),
       margemPolarizacao: z.number().int().min(0).max(50).optional().default(15).describe("Modo polarizada: considera polarizado se diferença ≤ este percentual"),
-      minimoVotos: z.number().int().min(0).optional().default(1000).describe("Mínimo de votos para considerar"),
+      minimoVotos: z.number().int().min(0).optional().describe("Mínimo de votos. Padrão 0 em volume e 1000 nos demais modos"),
       limite: z.number().int().min(1).max(50).optional().default(10).describe("Número máximo de resultados"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de resultados"),
     },
@@ -561,36 +566,44 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
       try {
         const modo = params.modo ?? "consenso";
         const statusFiltro = params.status ?? "aberta";
-        const minimoVotos = params.minimoVotos ?? 1000;
+        const minimoVotos = params.minimoVotos ?? (modo === "volume" ? 0 : 1000);
         const limite = params.limite ?? 10;
-        const { items, meta } = await consultasOuCorpus();
-        const all = (items as ConsultaResumo[]).filter(
-          (c) => statusFiltro === "todas" || c.status === statusFiltro,
-        );
-        let filtered: ConsultaResumo[];
-        let criterio: string;
-        if (modo === "polarizada") {
-          const margem = params.margemPolarizacao ?? 15;
-          filtered = (all as ConsultaResumo[])
-            .filter((c) => c.totalVotos >= minimoVotos && Math.abs(c.percentualSim - c.percentualNao) <= margem)
-            .sort((a, b) => Math.abs(a.percentualSim - a.percentualNao) - Math.abs(b.percentualSim - b.percentualNao));
-          criterio = `Diferença sim/não ≤ ${margem}%, mínimo ${minimoVotos} votos`;
-        } else {
-          const percentualMinimo = params.percentualMinimo ?? 85;
-          filtered = (all as ConsultaResumo[])
-            .filter((c) => c.totalVotos >= minimoVotos && Math.max(c.percentualSim, c.percentualNao) >= percentualMinimo)
-            .sort((a, b) => Math.max(b.percentualSim, b.percentualNao) - Math.max(a.percentualSim, a.percentualNao));
-          criterio = `≥${percentualMinimo}% numa direção, mínimo ${minimoVotos} votos`;
+        const margem = params.margemPolarizacao ?? 15;
+        const percentualMinimo = params.percentualMinimo ?? 85;
+        const numPagina = params.pagina ?? 1;
+        const criterio = modo === "volume" ? `Total de votos decrescente, desempate por ID crescente, mínimo ${minimoVotos} votos`
+          : modo === "polarizada" ? `Diferença sim/não ≤ ${margem}%, mínimo ${minimoVotos} votos`
+          : `≥${percentualMinimo}% numa direção, mínimo ${minimoVotos} votos`;
+        const ranking = await rankingConsultasDaC3(db, corpusStaleMaxMin(), {
+          modo, status: statusFiltro, minimo: minimoVotos, margem, percentual: percentualMinimo, limite, pagina: numPagina,
+        });
+        async function semProjecao() {
+          const { items, meta } = await consultasOuCorpus();
+          const all = (items as ConsultaResumo[]).filter(
+            (c) => statusFiltro === "todas" || c.status === statusFiltro,
+          );
+          let filtered: ConsultaResumo[];
+          if (modo === "volume") {
+            filtered = porVolume(all, minimoVotos);
+          } else if (modo === "polarizada") {
+            filtered = (all as ConsultaResumo[])
+              .filter((c) => c.totalVotos > 0 && c.totalVotos >= minimoVotos && Math.abs(c.percentualSim - c.percentualNao) <= margem)
+              .sort((a, b) => Math.abs(a.percentualSim - a.percentualNao) - Math.abs(b.percentualSim - b.percentualNao) || b.id - a.id);
+          } else {
+            filtered = (all as ConsultaResumo[])
+              .filter((c) => c.totalVotos >= minimoVotos && Math.max(c.percentualSim, c.percentualNao) >= percentualMinimo)
+              .sort((a, b) => Math.max(b.percentualSim, b.percentualNao) - Math.max(a.percentualSim, a.percentualNao) || b.id - a.id);
+          }
+          return { items: filtered.slice((numPagina - 1) * limite, numPagina * limite),
+            total: filtered.length, universo: items.length, meta };
         }
+        const { items: itens, meta, total, universo } = ranking ?? await semProjecao();
+        const pagina = cabecalhoDaLista(meta, total, itens.length, limite, numPagina, "consultas", "ou aperte o critério");
+        const cobertura = "amostraParcial" in meta && meta.amostraParcial
+          ? `Amostra parcial de ${universo} destaques do portal antes dos filtros. O ranking vale apenas para essa amostra.`
+          : `Acervo disponível (${meta.fonte}) antes dos filtros, com ${universo} consultas.`;
         return resultWithProvenance(
-          // `total` = todas as que atendem ao critério: até a 3.32.0 só vinha `count` (≤ limite), e
-          // 'quantas consultas têm consenso' era respondido com o tamanho da página.
-          (() => {
-            const numPagina = params.pagina ?? 1;
-            const itens = filtered.slice((numPagina - 1) * limite, numPagina * limite);
-            const pagina = cabecalhoDaLista(meta, filtered.length, itens.length, limite, numPagina, "consultas", "ou aperte o critério");
-            return { modo, criterio, ...pagina, consultas: tagUntrustedList("consultas", itens as unknown as Record<string, unknown>[]), meta };
-          })(),
+          { modo, criterio, cobertura, ...pagina, consultas: tagUntrustedList("consultas", itens as unknown as Record<string, unknown>[]), meta },
           provenanceDaAnaliseDeConsultas(provLista("/principalmateria", "consultas", meta)),
         );
       } catch (e) { return ecidadaniaError(e); }
@@ -1016,7 +1029,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G10. senado_ecidadania_consultas_votos (acervo histórico de votos por UF — CSV Arquimedes)
   server.tool(
     "senado_ecidadania_consultas_votos",
-    "Acervo **histórico** de votos das consultas públicas do e-Cidadania, com **quebra por UF** (fonte: CSV Arquimedes; ~15 mil matérias, atualizado semanalmente). Use apenas quando o pedido for pelo acervo/arquivo histórico ou por votos por estado (UF); para 'consultas mais votadas', ranking ou opinião ATUAL das consultas em tramitação use `senado_ecidadania_consultas_analise`. Diferente de `senado_ecidadania_listar_consultas` (consultas em tramitação): aqui o conjunto é o **arquivo** de matérias já consultadas — `status` vem como `Descontinuado` no arquivo de origem, por isso é tratado como acervo, não como opinião atual. Retorna `{ total, count, pagina, aviso?, referencePeriod, consultas }` (`total` = matérias que casam com os filtros), cada item com `id`, `materia`, `ementa`, `autoria`, `votosSim`/`votosNao`/`totalVotos`, `votosPorUf` (`{ UF: { sim, nao } }`) e `url`. Use `ordenarPor` (`total`/`sim`/`nao`, padrão `total`) e `ordem` para ranking; `uf` para recortar e **ranquear por aquele estado** (só matérias com votos na UF, e cada item ganha `recorteUf`); `materia` para filtrar por código (numérico) ou trecho do nome/ementa; `limite` (padrão 20) e `pagina`. Cada matéria traz `origem` (`csv` = versão do CSV guardada no arquivo do projeto; `corpus`) e `coletadoEm` (quando aquela versão foi baixada).",
+    "Acervo **histórico** de votos das consultas públicas do e-Cidadania, com **quebra por UF** (fonte: CSV Arquimedes; ~15 mil matérias, atualizado semanalmente). Use apenas quando o pedido for pelo acervo/arquivo histórico ou por votos por estado (UF); para as consultas em tramitação mais votadas use `senado_ecidadania_consultas_analise` com `modo=volume` e `status=aberta`. Diferente de `senado_ecidadania_listar_consultas` (consultas em tramitação): aqui o conjunto é o **arquivo** de matérias já consultadas — `status` vem como `Descontinuado` no arquivo de origem, por isso é tratado como acervo, não como opinião atual. Retorna `{ total, count, pagina, aviso?, referencePeriod, consultas }` (`total` = matérias que casam com os filtros), cada item com `id`, `materia`, `ementa`, `autoria`, `votosSim`/`votosNao`/`totalVotos`, `votosPorUf` (`{ UF: { sim, nao } }`) e `url`. Use `ordenarPor` (`total`/`sim`/`nao`, padrão `total`) e `ordem` para ranking; `uf` para recortar e **ranquear por aquele estado** (só matérias com votos na UF, e cada item ganha `recorteUf`); `materia` para filtrar por código (numérico) ou trecho do nome/ementa; `limite` (padrão 20) e `pagina`. Cada matéria traz `origem` (`csv` = versão do CSV guardada no arquivo do projeto; `corpus`) e `coletadoEm` (quando aquela versão foi baixada).",
     {
       ordenarPor: z.enum(["total", "sim", "nao"]).optional().default("total").describe("Métrica do ranking (padrão: total de votos)"),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Ordem (padrão desc)"),

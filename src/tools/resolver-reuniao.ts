@@ -80,7 +80,7 @@ export function escolherReuniao(
  */
 export function ehReuniaoInexistente(e: unknown): boolean {
   const m = e instanceof Error ? e.message : String(e);
-  return /\/comissao\/reuniao\/\d+/.test(m) && /vazia|não é JSON|nao e JSON/i.test(m);
+  return /^\[\/comissao\/reuniao\/\d+\] Resposta upstream vazia$/.test(m);
 }
 
 /** A mensagem que o agente recebe quando o código não existe. */
@@ -92,4 +92,23 @@ export function mensagemCodigoInexistente(codigo: number): string {
     `sigla e data, que ela resolve o código sozinha. Repetir a chamada com o ` +
     `mesmo código não vai funcionar.`
   );
+}
+
+type Candidata = ReuniaoResumo & { situacao: string | null };
+
+export function resumoDaReuniao({ codigo, data, hora, descricao, situacao }: Candidata) {
+  return { codigo, data, hora, descricao, situacao };
+}
+
+/** A agenda já está em ordem de data e hora. "Não Realizada" também termina em "Realizada". */
+export function ultimaRealizada(reunioes: Candidata[]) {
+  return [...reunioes].reverse().find(r => r.situacao?.trim().toLowerCase() === "realizada");
+}
+
+export function avisoSemReuniao(sigla: string, quando: string) {
+  const aviso = `A sigla ${sigla} é válida. A agenda do Senado não registra reunião da ${sigla} ${quando}.`;
+  // Houve reunião da CMO em 09/12/2025 e instalação em 16/06/2026, ambas ausentes da agenda.
+  return sigla === "CMO"
+    ? aviso + " A agenda não cobre todas as reuniões da CMO. Confira a atividade da comissão no Congresso Nacional."
+    : aviso;
 }

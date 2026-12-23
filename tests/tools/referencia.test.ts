@@ -151,9 +151,9 @@ describe("extractParlamentares", () => {
     expect(result).toHaveLength(1);
   });
 
-  it("returns empty array for missing data", () => {
-    expect(extractParlamentares({})).toEqual([]);
-    expect(extractParlamentares(null)).toEqual([]);
-    expect(extractParlamentares(undefined)).toEqual([]);
+  it("rejects missing roots", () => {
+    expect(() => extractParlamentares({})).toThrow(/Estrutura inesperada/);
+    expect(() => extractParlamentares(null)).toThrow(/Estrutura inesperada/);
+    expect(() => extractParlamentares(undefined)).toThrow(/Estrutura inesperada/);
   });
 });

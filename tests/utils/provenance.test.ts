@@ -506,15 +506,12 @@ describe("tools que fundem uma 2ª leitura declaram as duas e o topo é a mais a
     });
   });
 
-  describe("senado_reunioes_comissao — agenda lida dia a dia", () => {
-    it("top = the OLDEST day read; the stamp is ISO and cut at today; the dataset says it was day by day", () => {
-      const p = provenanceReunioesComissao("https://legis/dadosabertos", "CAE", "20261028", "20261031", [
-        { data: "2026-10-28", ...novo },
-        { data: "2026-10-30", ...velhoDoCache },
-      ], "2026-10-30");
+  describe("senado_reunioes_comissao — agenda por intervalos", () => {
+    it("preserva a leitura mais antiga e o período em ISO cortado em hoje", () => {
+      const p = provenanceReunioesComissao("https://legis/dadosabertos", "CAE", "20261028", "20261031", T1, "2026-10-30");
       expect(ms(p.retrieved_at)).toBe(ms(T1));
       expect(p.data_vintage).toBe("2026-10-28/2026-10-30 (pedido até 2026-10-31)");
-      expect(p.source_url).toBe("https://legis/dadosabertos/comissao/agenda/20261028");
+      expect(p.source_url).toBe("https://legis/dadosabertos/comissao/agenda/20261028/20261031");
       expect(p.field_sources).toBeNull();
     });
   });

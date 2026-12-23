@@ -119,7 +119,7 @@ export function instrumentTool(
         typeof result === "object" && result !== null && (result as { isError?: unknown }).isError === true;
       // A classe que o handler anexou pelo TIPO do erro vence a frase; a frase
       // fica para o erro que nasceu sem tipo. Ver CLASSE_DO_ERRO.
-      if (isError) classe = classeAnexada(result) ?? classifyError(errorText(result));
+      classe = classeAnexada(result) ?? (isError ? classifyError(errorText(result)) : "");
       return result;
     } catch (e) {
       // A thrown error is also a failed tool call — record it, then rethrow so the
@@ -166,7 +166,7 @@ function recordToolCall(
       // blob3 = cache class of the call (cached | live | partial | none),
       // blob4 = "self" when the owner's secret header matched, blob5 = country,
       // blob6 = AS organization (request.cf) — same positions in every portfolio MCP.
-      // blob7 = error class (closed vocabulary, "" when the call succeeded),
+      // blob7 = classe (inclusive nao_encontrado em ausências respondidas com sucesso),
       // blob8 = NAMES of the parameters supplied, comma-separated — never values.
       // blob9 = session id issued at initialize (random, echoed by the client),
       // blob10 = client software name from initialize (clientInfo.name, normalised;

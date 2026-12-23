@@ -166,3 +166,23 @@ describe("avisoDeProcessosNaoLidos", () => {
     expect(avisoDeProcessosNaoLidos(["em tramitação"], { tipo: "tramitacao" })).toMatch(/a parte em tramitação/);
   });
 });
+
+describe("deliberações", () => {
+  it("uma janela destrava a busca por termo, sem termo e com tramitando=N", () => {
+    const filtros: Record<string, string>[] = [{ termo: "animais" }, {}, { tramitando: "N" }];
+    for (const q of filtros) {
+      expect(planoDeLeitura({ ...q, dataInicioDeliberacao: "2026-01-01", dataFimDeliberacao: "2026-12-21" }).tipo).toBe("unica");
+    }
+  });
+  it("mantém as 31 siglas dos requerimentos e repassa os filtros", () => {
+    const q = { sigla: "requerimentos", dataFimDeliberacao: "2026-12-21", siglaTipoDeliberacao: "PREJUDICADO" };
+    const plano = planoDeLeitura(q);
+    expect(plano.tipo).toBe("requerimentos");
+    for (const fatia of fatiasDoPlano(q, plano)) expect(fatia.q).toMatchObject({
+      dataFimDeliberacao: "2026-12-21", siglaTipoDeliberacao: "PREJUDICADO",
+    });
+  });
+  it("evita o padrão silencioso de só tramitação quando há apenas o tipo", () => {
+    expect(planoDeLeitura({ siglaTipoDeliberacao: "PREJUDICADO" }).tipo).toBe("recusa");
+  });
+});

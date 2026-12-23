@@ -395,8 +395,8 @@ Usados pelos Grupos A, E, F, H, I, J, K, L, M, N. O sufixo `.json` é anexado au
 | `/comissao/lista/colegiados` | `senado_listar_comissoes` (+ resolução sigla→código) |
 | `/comissao/{codigo}` | `senado_obter_comissao` (`secao=resumo`; código numérico, não sigla) |
 | `/composicao/comissao/{codigo}` (+ `?ativas=S`) | `senado_obter_comissao` (`secao=membros`) |
-| `/comissao/agenda/{data}` | `senado_agenda_comissoes`, `senado_reunioes_comissao` (uma leitura por dia) |
-| `/comissao/agenda/{dataInicio}/{dataFim}` | `senado_reuniao_comissao` (por sigla, últimos 14 dias) |
+| `/comissao/agenda/{data}` | `senado_agenda_comissoes`, `senado_reunioes_comissao`, `senado_reuniao_comissao` |
+| `/comissao/agenda/{dataInicio}/{dataFim}` | `senado_reunioes_comissao`, `senado_reuniao_comissao` (até 8 dias por leitura) |
 | `/comissao/reuniao/{codigoReuniao}` | `senado_reuniao_comissao` |
 | `/comissao/cpi/{sigla}/requerimentos` | `senado_requerimentos_cpi` (upstream costuma vir vazio mesmo para CPIs ativas — retorno vazio traz `aviso`) |
 | `/materia/distribuicao/autoria`, `/distribuicao/relatoria/{sigla}` | `senado_distribuicao_materias` |
@@ -606,14 +606,14 @@ O NDJSON congelado **não** é commitado (é construído sob demanda a partir do
 
 | Ferramenta | Descrição |
 |------|-------------|
-| `senado_buscar_materias` | Busca matérias por tipo, número, ano, palavra-chave, autor ou tramitação (via v3 `/processo`) |
+| `senado_buscar_materias` | Busca matérias por tipo, número, ano, palavra-chave, autor, tramitação, data e tipo de deliberação (via v3 `/processo`) |
 | `senado_obter_materia` | Dados de uma matéria via `secao` enum: detalhe (situação/relator), tramitacao (histórico) ou textos (documentos) |
 
 ### Grupo C — Processos (5 ferramentas)
 
 | Ferramenta | Descrição |
 |------|-------------|
-| `senado_search_processos` | Busca processos legislativos (complementar à busca de matérias) |
+| `senado_search_processos` | Busca processos legislativos, inclusive por período e tipo de deliberação |
 | `senado_obter_processo` | Detalhes completos de um processo legislativo específico |
 | `senado_processo_detalhe` | Aspecto de um processo via `secao` enum: emendas, relatorias ou prazos |
 | `senado_autores_atuais` | Parlamentares autores de processos em tramitação, ordenados por produção |
@@ -625,7 +625,7 @@ O NDJSON congelado **não** é commitado (é construído sob demanda a partir do
 |------|-------------|
 | `senado_obter_votacao` | Detalhes de uma votação com votos nominais. Aceita `codigoVotacao` (codigoSessao da sessão plenária). |
 | `senado_votos_materia` | Votações de uma matéria (via v3 `/votacao?codigoMateria`), com votos nominais opcionais |
-| `senado_search_votacoes` | Busca/listagem flexível de votações do plenário por `dias`, período, processo, matéria ou senador |
+| `senado_search_votacoes` | Busca votações por período, processo, matéria ou senador. Com votos parciais, totais sem confirmação ficam nulos |
 
 ### Grupo E — Comissões (7 ferramentas)
 
@@ -633,9 +633,9 @@ O NDJSON congelado **não** é commitado (é construído sob demanda a partir do
 |------|-------------|
 | `senado_listar_comissoes` | Lista comissões (colegiados) ativas, filtráveis por tipo |
 | `senado_obter_comissao` | Dados de uma comissão via `secao` enum: resumo (mesa/totais) ou membros (composição). Resolve sigla para código internamente. |
-| `senado_reunioes_comissao` | Reuniões de uma comissão num período de até 30 dias (lida dia a dia; o que é depois de hoje vem à parte, como agenda prevista) |
+| `senado_reunioes_comissao` | Reuniões de uma comissão num período de até 30 dias (até 8 dias por leitura; o que é depois de hoje vem à parte, como agenda prevista) |
 | `senado_agenda_comissoes` | Agenda de reuniões de todas as comissões numa data |
-| `senado_reuniao_comissao` | Detalhe completo de uma reunião: partes, itens, convidados, resultados, links pauta/ata |
+| `senado_reuniao_comissao` | Detalhe por código ou sigla e data. Só com a sigla, detalha a última realizada em 14 dias e lista as demais |
 | `senado_requerimentos_cpi` | Requerimentos protocolados numa CPI em atividade, paginados (upstream costuma vir vazio mesmo para CPIs ativas; retorno vazio traz `aviso`) |
 | `senado_distribuicao_materias` | Estatísticas de carga por senador numa comissão: autoria ou relatoria |
 
@@ -644,9 +644,9 @@ O NDJSON congelado **não** é commitado (é construído sob demanda a partir do
 | Ferramenta | Descrição |
 |------|-------------|
 | `senado_agenda_plenario` | Agenda do plenário — por dia, mês ou Congresso (escopo dia/mes/cn) |
-| `senado_resultado_plenario` | Resultados de sessão: itens deliberados, pareceres, desfechos (SF/CN/mês) |
+| `senado_resultado_plenario` | Resultados do Senado ou Congresso, com paginação por tamanho. Para continuar, siga o aviso e mantenha o mesmo limite |
 | `senado_orientacao_bancada` | Orientações de voto das lideranças por votação, com placar |
-| `senado_vetos` | Vetos presidenciais por ano ou situação de tramitação |
+| `senado_vetos` | Consulta vetos por ano ou por situação, em chamadas separadas. Para apuração, informe o ano |
 | `senado_resultado_veto` | Resultados nominais de votação de veto (por veto, matéria vetada ou dispositivo) |
 | `senado_encontro_plenario` | Detalhe de sessão legislativa, itens de pauta, resultados ou resumo |
 | `senado_tabelas_plenario` | Tipos de sessão, tipos de comparecimento, lista de legislaturas |
@@ -657,7 +657,7 @@ O NDJSON congelado **não** é commitado (é construído sob demanda a partir do
 |------|-------------|
 | `senado_ecidadania_listar_consultas` | Consultas públicas (conjunto completo das **abertas** — matérias em tramitação) com votação sim/não; filtro `status` (padrão `aberta`) |
 | `senado_ecidadania_obter_consulta` | Detalhe de uma consulta: votos, autor, relator, comentários; matéria oficial e autores com código e papel |
-| `senado_ecidadania_consultas_analise` | Analisa o conjunto completo de consultas **abertas** via `modo` (consenso/polarizada); `status` padrão `aberta` |
+| `senado_ecidadania_consultas_analise` | Classifica consultas por volume de votos, consenso ou polarização. Aceita paginação, indica a cobertura e usa status `aberta` por padrão |
 | `senado_ecidadania_listar_ideias` | Ideias legislativas de cidadãos; ranking das mais apoiadas via `ordenarPor: apoios` |
 | `senado_ecidadania_obter_ideia` | Detalhe de uma ideia: texto, apoios, data em que foi proposta, linha do tempo (meta, Sugestão, decisão da CDH, encerramento) e proposições em que virou, com a matéria oficial e os autores com código e papel |
 | `senado_ecidadania_listar_eventos` | Eventos interativos (audiências, sabatinas, lives); ranking dos mais comentados via `ordenarPor` |

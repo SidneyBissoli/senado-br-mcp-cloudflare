@@ -11,12 +11,12 @@ import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { errorFrom, ensureArray, safeInt } from "../utils/validation.js";
-import { digArrayRoot } from "../utils/upstream-parse.js";
+import { colecaoOficial, digArrayRoot } from "../utils/upstream-parse.js";
 import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
 import {
   camposDePeriodosNaoLidos, carimboDaJanela, fatiar, filtrarPeriodo, lerFatias, maisAntigo, paraCompacta,
-  recusarJanelaInvertida, type Fatia,
+  paraISO, recusarDataInvalida, recusarJanelaInvertida, validarPeriodoSenador, type Fatia,
 } from "../utils/janela.js";
 
 /**
@@ -69,11 +69,10 @@ export function pronunciamentosDaResposta(response: unknown, tipo: string) {
     r?.DiscursosParlamentar?.Parlamentar?.IdentificacaoParlamentar?.NomeParlamentar ??
     r?.ApartesParlamentar?.Parlamentar?.IdentificacaoParlamentar?.NomeParlamentar ??
     null;
-  return ensureArray(
-    tipo === "apartes"
-      ? (r?.ApartesParlamentar?.Parlamentar?.Apartes?.Aparte ?? r?.Apartes?.Aparte)
-      : (r?.DiscursosParlamentar?.Parlamentar?.Pronunciamentos?.Pronunciamento ?? r?.Pronunciamentos?.Pronunciamento),
-  )
+  const caminhos = tipo === "apartes"
+    ? ["ApartesParlamentar.Parlamentar.Apartes.Aparte", "Apartes.Aparte"]
+    : ["DiscursosParlamentar.Parlamentar.Pronunciamentos.Pronunciamento", "Pronunciamentos.Pronunciamento"];
+  return colecaoOficial(response, caminhos, "pronunciamentos do senador")
     .map(parseDiscursoResumo)
     .map((d) => ({ ...d, nomeParlamentar: d.nomeParlamentar ?? nomeParlamentar }));
 }
@@ -161,7 +160,9 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
     },
     async (params) => {
       try {
-        const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
+        const invertida = params.tipo === "apartes"
+          ? recusarDataInvalida(params.dataInicio, params.dataFim) ?? recusarJanelaInvertida(params.dataInicio, params.dataFim)
+          : validarPeriodoSenador(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
         const tipo = params.tipo ?? "discursos";
         const path = `/senador/${params.codigoSenador}/${tipo}`;
@@ -190,18 +191,16 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           leituras = r.lidas.map((l) => l.valor);
           falhas = r.falhas;
         } else {
-          leituras = [await ler({
-            ...base,
-            ...(params.dataInicio ? { dataInicio: params.dataInicio } : {}),
-            ...(params.dataFim ? { dataFim: params.dataFim } : {}),
-          })];
+          leituras = [await ler(base)];
         }
         let discursos = leituras.flatMap((l) => pronunciamentosDaResposta(l.value, tipo));
         if (tipo === "apartes") discursos = filtrarPeriodo(discursos, (d) => d.data, params.dataInicio, params.dataFim);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `codigoParlamentar=${params.codigoSenador}; tipo=${tipo}`,
           reference_period: params.dataInicio && params.dataFim
-            ? carimboDaJanela(params.dataInicio, params.dataFim) : undefined,
+            ? carimboDaJanela(params.dataInicio, params.dataFim)
+            : params.dataInicio ? `desde ${paraISO(params.dataInicio)}`
+            : params.dataFim ? `até ${paraISO(params.dataFim)}` : undefined,
           retrieved_at: maisAntigo(leituras.map((l) => l.fetchedAt)),
         });
         return resultWithProvenance(

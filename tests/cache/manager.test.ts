@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { hashParams, cachedFetch, cachedFetchWithMeta } from "../../src/cache/manager.js";
+import { hashParams, AGENDA_RESUMO, cachedFetch, cachedFetchWithMeta } from "../../src/cache/manager.js";
 import * as l0 from "../../src/cache/l0-memory.js";
 import * as l1 from "../../src/cache/l1-cache-api.js";
 import { CACHE_DYNAMIC } from "../../src/types.js";
@@ -172,4 +172,29 @@ it("mantém respostas grandes no L1 sem reter no L0 nem repetir a ida", async ()
   expect(await buscar()).toEqual({ ...original, fromCache: true });
   expect(l0.l0Get(key)).toBeUndefined();
   expect(fetcher).toHaveBeenCalledOnce();
+});
+
+describe("leituras simultâneas", () => {
+  it("não associa consumidores de outras ferramentas", async () => {
+    l0._resetStore();
+    const buscar = vi.fn(async () => { await new Promise(r => setTimeout(r, 25)); return "ok"; });
+    vi.mocked(l1.l1Get).mockResolvedValue(undefined);
+    const ler = () => cachedFetch("outra", {}, CACHE_DYNAMIC, buscar);
+    await Promise.all([ler(), ler()]);
+    expect(buscar).toHaveBeenCalledTimes(2);
+  });
+  it("partilha uma falha, libera a chave e não mistura parâmetros", async () => {
+    l0._resetStore();
+    vi.mocked(l1.l1Get).mockResolvedValue(undefined);
+    const falha = new Error("indisponível");
+    const buscar = vi.fn(async () => {
+      await new Promise(resolve => setTimeout(resolve, 25));
+      throw falha;
+    });
+    const ler = (id: number) => cachedFetch(AGENDA_RESUMO, { id }, CACHE_DYNAMIC, buscar);
+    const resultados = await Promise.allSettled([ler(1), ler(1), ler(2)]);
+    expect(buscar).toHaveBeenCalledTimes(2);
+    for (const r of resultados) expect(r).toEqual({ status: "rejected", reason: falha });
+    expect(await cachedFetch(AGENDA_RESUMO, { id: 1 }, CACHE_DYNAMIC, async () => "ok")).toBe("ok");
+  });
 });

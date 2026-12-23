@@ -11,6 +11,7 @@ import type { SenadoToolHost } from "../tool-host.js";
 import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
+import { UpstreamError } from "../throttle/upstream.js";
 import { admFetch, admFetchLarge } from "../throttle/adm.js";
 import { toolError, errorFrom, buildParams, ensureArray, normalizeText } from "../utils/validation.js";
 import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
@@ -125,20 +126,16 @@ export function contemId(lista: unknown, id: number): boolean {
  * da rede também não pode: é a única rota adm que fica em `on404: "empty"`, e
  * o preço disso é desfazer a ambiguidade AQUI.
  *
- * Custo: nenhum, na prática. Confirmar o pai é procurar o id na lista completa
- * que `senado_contratos` / `senado_contratacoes_lista` já baixam e cacheiam —
- * a chamada usa as MESMAS chaves de cache, então é acerto de cache. Não há
- * rota de item único: conferido no Swagger, `/contratos/632` dá 404 e `?id=632`
- * é ignorado (devolve a base inteira).
- *
- * Em falha de rede devolve `null` (indeterminado), não `false`: a fonte fora do
- * ar não é prova de que o contrato não existe.
+ * A presença confirma o pai. A ausência só é conclusiva se houver garantia
+ * de cobertura, que as listas padrão de contratos, atas e notas não oferecem.
  */
-export async function paiExiste(
-  tipo: string,
-  id: number,
-  admBaseUrl: string,
-): Promise<boolean | null> {
+export function existenciaNaLista(lista: unknown, id: number, coberturaCompleta: boolean) {
+  if (!Array.isArray(lista)) return "falha";
+  if (contemId(lista, id)) return "confirmada";
+  return coberturaCompleta ? "ausente" : "cobertura";
+}
+
+export async function paiExiste(tipo: string, id: number, admBaseUrl: string) {
   try {
     const { value } = tipo === "contratos"
       ? await cachedFetchWithMeta(
@@ -149,9 +146,10 @@ export async function paiExiste(
           "senado_contratacoes_lista", { tipo }, CACHE_SEMI_STATIC,
           () => admFetch(`/contratacoes/${tipo}`, {}, admBaseUrl),
         );
-    return contemId(value, id);
-  } catch {
-    return null;
+    return existenciaNaLista(value, id, false);
+  } catch (e) {
+    if (!(e instanceof UpstreamError) || e.classe === "defeito") throw e;
+    return "falha" as const;
   }
 }
 
@@ -159,7 +157,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q1. senado_contratos
   server.tool(
     "senado_contratos",
-    "Filtre antes de paginar e pare quando encontrar os contratos relevantes. Busca contratos administrativos do Senado por fornecedor, CNPJ, ano, número, objeto ou mão de obra (base completa baixada e filtrada no Worker; busca parcial sem acento em objeto/fornecedor/número). Retorna `{ total, count, pagina, aviso?, contratos }`, onde cada item traz `id`, `numero`, `objeto`, `empresa {nome, cnpj}`, `subEspecie`, `dataAssinatura`, `vigencia` e `unidadeGestora`. Atenção: a fonte NÃO publica o valor do contrato (nenhum campo monetário aqui nem nas seções de detalhe; apenas a seção `aditivos` de `senado_contratacao_detalhe` traz `valor`, referente ao termo aditivo) — não gaste chamadas procurando valor. A lista mistura subespécies (CT = contratos, AC = acordos de cooperação, TD = termos de doação etc.); distinga pelo campo `subEspecie` retornado. Paginado por `limite` (padrão 50, máx. 80) e `pagina`, com `aviso` quando há mais. Use o `id` retornado em `senado_contratacao_detalhe` para itens, pagamentos, garantias ou aditivos.",
+    "Filtre antes de paginar e pare quando encontrar os contratos relevantes. Busca contratos administrativos do Senado por fornecedor, CNPJ, ano, número, objeto ou mão de obra (lista padrão da API, sem garantia de cobertura histórica, filtrada no Worker; busca parcial sem acento em objeto/fornecedor/número). Retorna `{ total, count, pagina, aviso?, contratos }`, onde cada item traz `id`, `numero`, `objeto`, `empresa {nome, cnpj}`, `subEspecie`, `dataAssinatura`, `vigencia` e `unidadeGestora`. Atenção: a fonte NÃO publica o valor do contrato (nenhum campo monetário aqui nem nas seções de detalhe; apenas a seção `aditivos` de `senado_contratacao_detalhe` traz `valor`, referente ao termo aditivo) — não gaste chamadas procurando valor. A lista mistura subespécies (CT = contratos, AC = acordos de cooperação, TD = termos de doação etc.); distinga pelo campo `subEspecie` retornado. Paginado por `limite` (padrão 50, máx. 80) e `pagina`, com `aviso` quando há mais. Use o `id` retornado em `senado_contratacao_detalhe` para itens, pagamentos, garantias ou aditivos.",
     {
       fornecedor: z.string().optional().describe("Nome do fornecedor (busca parcial)"),
       cnpj: z.string().optional().describe("CNPJ/CPF exato do fornecedor"),
@@ -173,7 +171,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
     async (params) => {
       try {
         // The upstream filters server-side but case/accent-sensitively (and rejects the
-        // mao-de-obra param with HTTP 400), so fetch the full base once (cached) and filter
+        // mao-de-obra param with HTTP 400), so fetch the default list once (cached) and filter
         // in-Worker for reliable, accent-insensitive results.
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_contratos", {}, CACHE_SEMI_STATIC,
@@ -205,6 +203,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         });
         return resultWithProvenance({
           ...pagina,
+          cobertura: "Lista padrão da API administrativa, sem filtro de situação na origem. A ausência nesta lista não comprova inexistência do contrato.",
           contratos,
         }, prov);
       } catch (e) {
@@ -216,7 +215,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q2. senado_contratacao_detalhe
   server.tool(
     "senado_contratacao_detalhe",
-    "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, total, count, pagina, aviso?, itens }` com os registros brutos da seção (campos conforme a API administrativa), paginados por `limite` (padrão 100, máx. 300) e `pagina` — `count < total` indica truncagem; seção sem registros retorna `count` 0 e `itens` vazio (o `id` é conferido na lista-pai antes, então `count` 0 significa mesmo seção vazia, não contratação inexistente); `id` que não existe e combinações `secao`×`tipo` inválidas (ex.: `aditivos` fora de contratos) retornam erro. Atenção: a fonte NÃO publica o valor do contrato em nenhuma seção; apenas `aditivos` traz `valor`, referente ao termo aditivo (às vezes nulo) — não procure valor monetário em itens/pagamentos/garantias. Obtenha o `id` via `senado_contratos` ou `senado_contratacoes_lista` — para localizar a contratação (não detalhá-la) use aquelas ferramentas.",
+    "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, total, count, pagina, aviso?, itens }` com os registros brutos da seção (campos conforme a API administrativa), paginados por `limite` (padrão 100, máx. 300) e `pagina` — `count < total` indica truncagem; em seção sem registros, confira `existencia`. Com a contratação confirmada, total zero indica seção vazia. Se a lista não confirmar o ID, a existência fica indeterminada, com total nulo e aviso. Atenção: a fonte NÃO publica o valor do contrato em nenhuma seção; apenas `aditivos` traz `valor`, referente ao termo aditivo (às vezes nulo) — não procure valor monetário em itens/pagamentos/garantias. Para contratos, obtenha o `id` via `senado_contratos`.",
       {
         id: z.number().int().positive().describe("ID da contratação (campo 'id' das listas de contratos/atas/empenhos)"),
         tipo: z.enum(["contratos", "atas_registro_preco", "notas_empenho"]).optional().default("contratos").describe("contratos = contrato firmado (padrão); atas_registro_preco = compromisso de preços p/ compras futuras; notas_empenho = reserva orçamentária do gasto"),
@@ -247,27 +246,26 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           () => admFetch(path, {}, admBaseUrl, { on404: "empty" }),
         );
         const todos = ensureArray(response);
-        // Seção vazia: só agora vale pagar a conferência do pai — e ela é
-        // acerto de cache. Pai ausente => ausência tipada (`nao_encontrado`);
-        // pai presente => o zero é VERDADE e segue como `count: 0`.
-        if (todos.length === 0) {
-          const existe = await paiExiste(tipo, params.id, admBaseUrl);
-          if (existe === false) {
-            return toolError(
-              `Não existe ${tipo} com id ${params.id}. Obtenha o id em ` +
-                (tipo === "contratos" ? "senado_contratos" : "senado_contratacoes_lista") + ".",
-              "nao_encontrado",
-            );
-          }
-        }
-        const { itens: daPagina, ...pagina } = paginar(todos, params.limite ?? 100, params.pagina ?? 1, "registros");
+        // Só uma seção sem registros exige conferir a lista-pai. Uma página
+        // além do fim de uma seção preenchida não precisa dessa leitura.
+        const existencia = todos.length ? "confirmada" : await paiExiste(tipo, params.id, admBaseUrl);
+        if (existencia === "ausente") return toolError("Contratação não encontrada no cadastro completo.", "nao_encontrado");
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
           dataset_id: `${tipo}=${params.id}; secao=${params.secao}`, retrieved_at: fetchedAt,
         });
+        const identificacao = { id: params.id, tipo, secao: params.secao };
+        if (existencia !== "confirmada") {
+          const motivo = existencia === "falha" ? "Falhou a conferência na lista da contratação."
+            : "O ID não consta da lista padrão, cuja cobertura pode ser parcial.";
+          return resultWithProvenance({
+            ...identificacao, existencia: "indeterminada", motivo: existencia,
+            aviso: motivo + " Existência indeterminada. Não é possível confirmar se a seção está vazia.",
+            total: null, count: null, pagina: params.pagina ?? 1, itens: [],
+          }, prov);
+        }
+        const { itens: daPagina, ...pagina } = paginar(todos, params.limite ?? 100, params.pagina ?? 1, "registros");
         return resultWithProvenance({
-          id: params.id,
-          tipo,
-          secao: params.secao,
+          ...identificacao, existencia,
           ...pagina,
           itens: daPagina,
         }, prov);

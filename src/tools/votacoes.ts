@@ -17,7 +17,7 @@ import { computarPlacar } from "../utils/placar.js";
 import { NOTA_DERIVACAO_PLACAR, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND } from "../types.js";
 import {
-  camposDePeriodosNaoLidos, carimboDaJanela, lerPorAno, maisAntigo, recusarJanelaInvertida, relogioJanela,
+  camposDePeriodosNaoLidos, carimboDaJanela, lerPorAno, maisAntigo, recusarJanelaInvertida, recusarDataInvalida, hojeEmBrasilia, somarDias,
 } from "../utils/janela.js";
 
 /** Convert YYYYMMDD → YYYY-MM-DD (required by /votacao endpoint). */
@@ -62,7 +62,7 @@ export const provenanceDaVotacao = (prov: Provenance, votacoes: ReadonlyArray<{ 
   derivadoSe(prov, votacoes.some((v) => v.placarComputado === true), NOTA_DERIVACAO_PLACAR);
 
 /** Parse a single vote item from the /votacao endpoint (flat camelCase). */
-export function parseVotacaoItem(v: any, includeVotos = false) {
+export function parseVotacaoItem(v: any, includeVotos = false, votosParciais = false) {
   const votosRaw = Array.isArray(v.votos) ? v.votos : [];
   let totalSim = v.totalVotosSim ?? null;
   let totalNao = v.totalVotosNao ?? null;
@@ -70,12 +70,14 @@ export function parseVotacaoItem(v: any, includeVotos = false) {
   let placarComputado = false;
   // Open roll calls return null totals but still carry votos[]; recompute the tally
   // (counting only Sim/Nao/Abstencao and excluding non-vote codes like P-NRV/AP/LS).
-  if (totalSim == null && totalNao == null && totalAbstencao == null && votosRaw.length > 0) {
+  if (!votosParciais && v.votacaoSecreta !== "S" && totalSim == null && totalNao == null && totalAbstencao == null && votosRaw.length > 0) {
     const placar = computarPlacar(votosRaw);
-    totalSim = placar.sim;
-    totalNao = placar.nao;
-    totalAbstencao = placar.abstencao;
-    placarComputado = true;
+    if (placar.sim + placar.nao + placar.abstencao > 0) {
+      totalSim = placar.sim;
+      totalNao = placar.nao;
+      totalAbstencao = placar.abstencao;
+      placarComputado = true;
+    }
   }
   const { resultado, resultadoCodigo } = expandirResultado(v.resultadoVotacao);
   const result: any = {
@@ -254,7 +256,7 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
   // D5. senado_search_votacoes (GET /votacao — busca/listagem flexível do plenário)
   server.tool(
     "senado_search_votacoes",
-    "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
+    "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Com filtro de parlamentar ou voto, só há placar quando a fonte informa os totais coletivos. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
     {
       dias: z.number().int().min(1).max(365).optional().describe("Janela: votações dos últimos N dias (ignorado se dataInicio/dataFim forem informados)"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Data início (YYYYMMDD)"),
@@ -271,17 +273,21 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
     },
     async (params) => {
       try {
+        const invalida = recusarDataInvalida(params.dataInicio, params.dataFim);
+        if (invalida) return invalida;
         const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
         let di = params.dataInicio ? toISODate(params.dataInicio) : undefined;
         let df = params.dataFim ? toISODate(params.dataFim) : undefined;
         if (params.dias && !di && !df) {
-          const hoje = relogioJanela.agora();
-          const inicio = new Date(hoje);
-          inicio.setDate(inicio.getDate() - params.dias);
-          di = formatISO(inicio);
-          df = formatISO(hoje);
+          df = hojeEmBrasilia();
+          di = somarDias(df, 1 - params.dias);
         }
+        const padrao = !(di && df) && [params.idProcesso, params.codigoMateria, params.numero,
+          params.ano, params.codigoParlamentar].every(v => v === undefined);
+        const recorte = padrao
+          ? `Últimos 12 meses até ${hojeEmBrasilia()} (padrão documentado${di || df ? ", uma única data informada" : ""})`
+          : undefined;
         const ler = (janela: { dataInicio?: string; dataFim?: string }) => {
           const qp = buildParams({
             ...janela,
@@ -296,17 +302,23 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
           return cachedFetchWithMeta("senado_search_votacoes", qp, CACHE_ON_DEMAND, () => upstreamFetch("/votacao", qp, baseUrl));
         };
         const { leituras, falhas } = await lerPorAno(di, df, ler);
+        const parciais = params.codigoParlamentar != null || !!params.siglaVotoParlamentar;
         const votacoes = leituras
           .flatMap((l) => ensureArray(l.value))
-          .map((v: any) => parseVotacaoItem(v))
+          .map((v: any) => parseVotacaoItem(v, false, parciais))
           .sort((a, b) => (b.data || "").localeCompare(a.data || ""));
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/votacao", {
-          reference_period: di && df ? carimboDaJanela(di, df) : di || df || undefined,
+          reference_period: di && df ? carimboDaJanela(di, df) : recorte || di || df || undefined,
           retrieved_at: maisAntigo(leituras.map((l) => l.fetchedAt)),
         });
         const { itens, ...pagina } = paginar(votacoes, params.limite ?? 50, params.pagina ?? 1, "votações", "ou reduza o período");
+        const avisoPlacar = parciais && itens.some(v => v.totalSim == null || v.totalNao == null || v.totalAbstencao == null)
+          ? "Placar coletivo indisponível onde faltam totais. O filtro recorta os votos individuais. Repita a busca sem codigoParlamentar e sem siglaVotoParlamentar para consultar o plenário."
+          : undefined;
+        const lacunas = camposDePeriodosNaoLidos(falhas);
+        const aviso = [recorte && `${recorte}. O total pode ser parcial. Informe dataInicio e dataFim para fixar o período.`, pagina.aviso, lacunas.aviso].filter(Boolean).join(" ");
         return resultWithProvenance(
-          { ...pagina, votacoes: itens, ...camposDePeriodosNaoLidos(falhas) },
+          { ...pagina, votacoes: itens, ...lacunas, ...(aviso && { aviso }), ...(avisoPlacar && { avisoPlacar }) },
           provenanceDaVotacao(prov, itens),
         );
       } catch (e) {

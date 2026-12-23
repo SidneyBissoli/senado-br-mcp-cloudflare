@@ -401,8 +401,8 @@ Used by Groups A, E, F, H, I, J, K, L, M, N. The `.json` suffix is appended auto
 | `/comissao/lista/colegiados` | `senado_listar_comissoes` (+ sigla-to-code resolution) |
 | `/comissao/{codigo}` | `senado_obter_comissao` (`secao=resumo`; numeric code, not sigla) |
 | `/composicao/comissao/{codigo}` (+ `?ativas=S`) | `senado_obter_comissao` (`secao=membros`) |
-| `/comissao/agenda/{data}` | `senado_agenda_comissoes`, `senado_reunioes_comissao` (one read per day) |
-| `/comissao/agenda/{dataInicio}/{dataFim}` | `senado_reuniao_comissao` (by sigla, last 14 days) |
+| `/comissao/agenda/{data}` | `senado_agenda_comissoes`, `senado_reunioes_comissao`, `senado_reuniao_comissao` |
+| `/comissao/agenda/{dataInicio}/{dataFim}` | `senado_reunioes_comissao`, `senado_reuniao_comissao` (up to 8 days per read) |
 | `/comissao/reuniao/{codigoReuniao}` | `senado_reuniao_comissao` |
 | `/comissao/cpi/{sigla}/requerimentos` | `senado_requerimentos_cpi` (upstream often empty even for active CPIs — empty result carries an `aviso`) |
 | `/materia/distribuicao/autoria`, `/distribuicao/relatoria/{sigla}` | `senado_distribuicao_materias` |
@@ -641,14 +641,14 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 
 | Tool | Description |
 |------|-------------|
-| `senado_buscar_materias` ⊕ | Busca matérias por tipo, número, ano, palavra-chave, autor ou tramitação (via v3 `/processo`); com `agruparPor: "partido"` e `ano`, conta quantas matérias cada partido apresentou no ano, numa chamada |
+| `senado_buscar_materias` ⊕ | Busca matérias por tipo, número, ano, palavra-chave, autor, tramitação, data e tipo de deliberação (via v3 `/processo`); com `agruparPor: "partido"` e `ano`, conta quantas matérias cada partido apresentou no ano, numa chamada |
 | `senado_obter_materia` ⊕ | Dados de uma matéria via `secao` enum: detalhe (situação/relator), tramitacao (histórico) ou textos (documentos) |
 
 ### Group C — Processes (5 tools)
 
 | Tool | Description |
 |------|-------------|
-| `senado_search_processos` ⊕ | Busca processos legislativos (complementar à busca de matérias) |
+| `senado_search_processos` ⊕ | Busca processos legislativos, inclusive por período e tipo de deliberação |
 | `senado_obter_processo` ⊕ | Detalhes completos de um processo legislativo específico |
 | `senado_processo_detalhe` | Aspecto de um processo via `secao` enum: emendas, relatorias ou prazos |
 | `senado_autores_atuais` | Parlamentares autores de processos em tramitação, ordenados por produção |
@@ -660,7 +660,7 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 |------|-------------|
 | `senado_obter_votacao` ⊕ | Detalhes de uma votação com votos nominais. Aceita `codigoVotacao` (codigoSessao da sessão plenária). |
 | `senado_votos_materia` ⊕ | Votações de uma matéria (via v3 `/votacao?codigoMateria`), com votos nominais opcionais |
-| `senado_search_votacoes` ⊕ | Busca/listagem flexível de votações do plenário por `dias`, período, processo, matéria ou senador |
+| `senado_search_votacoes` ⊕ | Busca votações por período, processo, matéria ou senador. Com votos parciais, totais sem confirmação ficam nulos |
 
 ### Group E — Committees (7 tools)
 
@@ -668,9 +668,9 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 |------|-------------|
 | `senado_listar_comissoes` | Lista comissões (colegiados) ativas, filtráveis por tipo |
 | `senado_obter_comissao` | Dados de uma comissão via `secao` enum: resumo (mesa/totais) ou membros (composição). Resolve sigla para código internamente. |
-| `senado_reunioes_comissao` | Reuniões de uma comissão num período de até 30 dias (lida dia a dia; o que é depois de hoje vem à parte, como agenda prevista) |
+| `senado_reunioes_comissao` | Reuniões de uma comissão num período de até 30 dias (até 8 dias por leitura; o que é depois de hoje vem à parte, como agenda prevista) |
 | `senado_agenda_comissoes` | Agenda de reuniões de todas as comissões numa data |
-| `senado_reuniao_comissao` | Detalhe completo de uma reunião: partes, itens, convidados, resultados, links pauta/ata |
+| `senado_reuniao_comissao` | Detalhe por código ou sigla e data. Só com a sigla, detalha a última realizada em 14 dias e lista as demais |
 | `senado_requerimentos_cpi` | Requerimentos protocolados numa CPI em atividade, paginados (upstream costuma vir vazio mesmo para CPIs ativas; retorno vazio traz `aviso`) |
 | `senado_distribuicao_materias` | Estatísticas de carga por senador numa comissão: autoria ou relatoria |
 
@@ -679,9 +679,9 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 | Tool | Description |
 |------|-------------|
 | `senado_agenda_plenario` | Plenary schedule — by day, month or Congress (escopo dia/mes/cn) |
-| `senado_resultado_plenario` | Session results: items deliberated, opinions, outcomes (SF/CN/month) |
+| `senado_resultado_plenario` | Resultados do Senado ou Congresso, com paginação por tamanho. Para continuar, siga o aviso e mantenha o mesmo limite |
 | `senado_orientacao_bancada` | Party leadership voting instructions per vote, with tallies |
-| `senado_vetos` | Presidential vetoes by year or tramitation status; with `apuracao`, how many of a year's vetoes were overridden, partly overridden or upheld, in one call |
+| `senado_vetos` | Consulta vetos por ano ou por situação, em chamadas separadas. Para apuração, informe o ano |
 | `senado_resultado_veto` | Nominal veto vote results (by veto, vetoed bill or device) |
 | `senado_encontro_plenario` | Legislative session detail, agenda items, results or summary |
 | `senado_tabelas_plenario` | Session types, attendance types, legislatures list |
@@ -692,7 +692,7 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 |------|-------------|
 | `senado_ecidadania_listar_consultas` | Consultas públicas (conjunto completo das **abertas** — matérias em tramitação) com votação sim/não; filtro `status` (padrão `aberta`) |
 | `senado_ecidadania_obter_consulta` | Detalhe de uma consulta: votos, autor, relator, comentários; matéria oficial e autores com código e papel |
-| `senado_ecidadania_consultas_analise` | Analisa o conjunto completo de consultas **abertas** via `modo` (consenso/polarizada); `status` padrão `aberta` |
+| `senado_ecidadania_consultas_analise` | Classifica consultas por volume de votos, consenso ou polarização. Aceita paginação, indica a cobertura e usa status `aberta` por padrão |
 | `senado_ecidadania_listar_ideias` | Ideias legislativas de cidadãos; ranking das mais apoiadas via `ordenarPor: apoios` |
 | `senado_ecidadania_obter_ideia` | Detalhe de uma ideia: texto, apoios, data em que foi proposta, linha do tempo (meta, Sugestão, decisão da CDH, encerramento) e proposições em que virou, com a matéria oficial e os autores com código e papel |
 | `senado_ecidadania_listar_eventos` | Eventos interativos (audiências, sabatinas, lives); ranking dos mais comentados via `ordenarPor` |

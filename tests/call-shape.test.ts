@@ -69,6 +69,7 @@ describe("classifyError", () => {
     expect(classifyError('O horizonte "anual" exige `referencia` no formato yyyy')).toBe("contrato");
     expect(classifyError("REF_AREA is required (up to 30 area codes)")).toBe("contrato");
     expect(classifyError("Invalid arguments for tool")).toBe("contrato");
+    expect(classifyError("Sigla ambígua. Confira a Casa.")).toBe("contrato");
   });
 
   it("a fonte respondeu que não existe", () => {

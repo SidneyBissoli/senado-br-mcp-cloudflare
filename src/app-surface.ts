@@ -1,3 +1,4 @@
+import { anexarClasse, classeAnexada } from "./call-shape.js";
 import { SITE_URL } from "./institutional.js";
 
 export const DEFAULT_MCP_ROUTE = "/mcp";
@@ -46,6 +47,7 @@ const INSTRUCOES_COMUNS = [
   "Em caso de sobrecarga, reduza o paralelismo. Só tente novamente se retryable for true. Respeite retryAfterSeconds quando informado e siga a orientação de hint. Repita apenas a chamada que falhou. Se a espera não for possível ou o erro persistir, informe a limitação.",
   "Para senadores em exercício, use senado_listar_senadores com emExercicio: true.",
   "Para matérias recentes, use senado_buscar_materias com palavraChave, ano ou período de apresentação, ordenarPor: 'dataApresentacao', ordem: 'desc' e limite baixo. Só use senado_obter_materia se precisar de detalhes.",
+  "Para saber o que foi decidido sobre um tema em um período, use senado_buscar_materias com palavraChave, dataInicioDeliberacao e dataFimDeliberacao (até um ano). Confira dataDeliberacao e siglaTipoDeliberacao na lista antes de abrir detalhes.",
   "Para consultas públicas e ideias do e-Cidadania, comece pelas listas do acervo. Para contratos, filtre a lista antes de abrir um contrato.",
   "Para extremos, médias, medianas, distribuições e rankings de CEAPS, use senado_ceaps com estatisticas: true. Escolha agruparPor e topN quando necessário. Somar despesas por grupo não identifica o maior gasto individual.",
   "Para contar ou listar servidores de toda uma diretoria ou secretaria, use senado_servidores com subordinadasA. Filtrar lotacao pela unidade-mãe pode excluir unidades subordinadas. Explique que o total é um piso e mencione unidades não reconhecidas, afastamentos e trânsito quando aplicável. Para organogramas use senado_estrutura_organizacional.",
@@ -177,5 +179,5 @@ export function minimizeToolResultForProfile(result: unknown, profile: SenadoToo
     });
   }
 
-  return next;
+  return anexarClasse(next, { classe: classeAnexada(result) });
 }

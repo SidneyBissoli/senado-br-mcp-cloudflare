@@ -200,6 +200,8 @@ export const TOOL_CASES: ToolCase[] = [
       const m = s.materias[0];
       assert.equal(m.codigo, 158930);
       assert.equal(m.idProcesso, 8503515);
+      assert.equal(m.dataDeliberacao, "2023-11-08");
+      assert.equal(m.siglaTipoDeliberacao, "APROVADA_NO_PLENARIO");
       contem(m.situacao, "NORMA JURÍDICA", "situacao");
     },
   },
@@ -293,6 +295,8 @@ export const TOOL_CASES: ToolCase[] = [
     protege: "o processo 8503515 gerou a EC 132",
     check: (s) => {
       algum(s.processos, (p: Json) => p.id === 8503515 && p.codigoMateria === 158930, "processos");
+      assert.equal(s.processos[0].dataDeliberacao, "2023-11-08");
+      assert.equal(s.processos[0].siglaTipoDeliberacao, "APROVADA_NO_PLENARIO");
       contem(s.processos[0].normaGerada, "Emenda Constitucional nº 132", "normaGerada");
     },
   },
@@ -452,6 +456,7 @@ export const TOOL_CASES: ToolCase[] = [
     fontes: ["legis"],
     protege: "a 46ª extraordinária da CCJ (12078) foi em 07/11/2023",
     check: (s) => {
+      assert.equal(s.diasNaoLidos, undefined);
       algum(s.reunioes, (r: Json) => r.codigo === 12078 && r.data === "2023-11-07", "reunioes");
     },
   },
@@ -464,6 +469,30 @@ export const TOOL_CASES: ToolCase[] = [
     check: (s) => {
       algum(s.reunioes, (r: Json) => r.codigo === 12096 && r.comissao?.sigla === "CAE", "reunioes");
       todos(s.reunioes, (r: Json) => r.data === "2023-11-08", "reunioes");
+    },
+  },
+  {
+    id: "reuniao_comissao-cma-20261221",
+    tool: "senado_reuniao_comissao",
+    args: { sigla: "CMA", data: "20261221" },
+    fontes: ["legis"],
+    protege: "a ausência na CMA é sucesso e indica a reunião de 08/12",
+    check: s => {
+      assert.equal(s.encontrada, false);
+      assert.equal(s.ultimaReuniao.codigo, 15150);
+      assert.equal(s.ultimaReuniao.data, "2026-12-08");
+      assert.equal(s.partes, undefined);
+    },
+  },
+  {
+    id: "reunioes_comissao-cmo-20251209",
+    tool: "senado_reunioes_comissao",
+    args: { sigla: "CMO", dataInicio: "20251209", dataFim: "20251209" },
+    fontes: ["legis"],
+    protege: "a agenda não cobre a reunião da CMO de 09/12/2025",
+    check: s => {
+      assert.equal(s.count, 0);
+      contem(s.aviso, "não cobre", "aviso");
     },
   },
   {
@@ -528,6 +557,20 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "resultado_plenario-mes-20261201",
+    tool: "senado_resultado_plenario",
+    args: { data: "20261201", escopo: "mes", limite: 15 },
+    fontes: ["legis"],
+    protege: "em dezembro de 2026 há sessão com itens e sessões sem itens omitidas",
+    check: s => {
+      algum(s.sessoes, (x: Json) => x.codigoSessao === 594186, "sessoes");
+      todos(s.sessoes, (x: Json) => x.itens.length > 0, "sessoes");
+      assert.equal(s.count, s.sessoes.length);
+      assert.ok(s.sessoesSemItensOmitidas > 0);
+      contem(s.aviso, "pagina=2", "aviso");
+    },
+  },
+  {
     id: "resultado_plenario-2023-11-08",
     tool: "senado_resultado_plenario",
     args: { data: "20231108" },
@@ -587,7 +630,7 @@ export const TOOL_CASES: ToolCase[] = [
       const disp = s.dispositivos;
       assert.equal(disp.total, disp.rejeitados + disp.mantidos + disp.prejudicados + disp.naoApreciados);
       // Lido em 01/12/2026; ano encerrado, nenhum dispositivo pendente.
-      assert.deepEqual(s.desfechos, { derrubado: 13, derrubadoEmParte: 8, mantido: 41, prejudicado: 0, naoApreciado: 0 });
+      assert.deepEqual(s.desfechos, { derrubado: 13, derrubadoEmParte: 8, mantido: 41, prejudicado: 0, naoApreciado: 0, indeterminado: 0 });
       assert.equal(disp.total, 640);
       assert.equal(disp.rejeitados, 81);
       const recine = s.vetos.find((v: Json) => v.identificacao === "VET 62/2019");
