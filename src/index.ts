@@ -254,7 +254,9 @@ export default {
     // carrega o -32602, e o envelope o classifica como `contrato`.)
     response = withSessionHeader(response, sessao);
     const corpoDeProtocolo = url.pathname === route ? corpoMcp : undefined;
-    if (corpoDeProtocolo !== undefined) {
+    // Na entrada Node a própria escrita mede os bytes e a duração. Sem
+    // consumidor de telemetria, não bifurcar o stream nem decodificar a resposta.
+    if (corpoDeProtocolo !== undefined && (env.SENADO_ANALYTICS || env.OBSERVAR_MCP)) {
       const status = response.status;
       const grava = (desfechos: Map<string, Desfecho>): void => {
         recordProtocolMethods(
