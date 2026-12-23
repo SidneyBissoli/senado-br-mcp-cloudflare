@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "4.5.2",
-    "sha256": "e82123ef144229f77ceb3a1d82b343e89529bfe521bcafc84ed7427cb23753f3",
+    "versao": "4.5.4",
+    "sha256": "52e22ba7c3dbf152b42199261f1dbdbea7ec43ae260ab1d568503661a87e7eae",
     "conteudo": {
       "full": {
         "initialize": {
@@ -1455,7 +1455,7 @@
                 },
                 "limite": {
                   "default": 10,
-                  "description": "Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões",
+                  "description": "Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)",
                   "maximum": 15,
                   "minimum": 1,
                   "type": "integer"
@@ -22206,7 +22206,7 @@
               "readOnlyHint": true,
               "title": "Resultados do plenário"
             },
-            "description": "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` é o nº de sessões, `count` o da página (`limite` padrão 10, `pagina`; um mês passa de 20) —, com cada sessão trazendo `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
+            "description": "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Em `mes`, omite sessões sem itens e informa `sessoesSemItensOmitidas`. O tamanho pode reduzir a página. Mantenha `limite` ao avançar. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -22228,7 +22228,7 @@
                 },
                 "limite": {
                   "default": 10,
-                  "description": "Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões",
+                  "description": "Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)",
                   "maximum": 15,
                   "minimum": 1,
                   "type": "integer"
@@ -31437,7 +31437,7 @@
                 },
                 "limite": {
                   "default": 10,
-                  "description": "Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões",
+                  "description": "Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)",
                   "maximum": 15,
                   "minimum": 1,
                   "type": "integer"
@@ -40151,7 +40151,7 @@
               "readOnlyHint": true,
               "title": "Resultados do plenário"
             },
-            "description": "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` é o nº de sessões, `count` o da página (`limite` padrão 10, `pagina`; um mês passa de 20) —, com cada sessão trazendo `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
+            "description": "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Em `mes`, omite sessões sem itens e informa `sessoesSemItensOmitidas`. O tamanho pode reduzir a página. Mantenha `limite` ao avançar. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -40173,7 +40173,7 @@
                 },
                 "limite": {
                   "default": 10,
-                  "description": "Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões",
+                  "description": "Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)",
                   "maximum": 15,
                   "minimum": 1,
                   "type": "integer"

@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "4.5.3",
+  "version": "4.5.4",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -1341,7 +1341,7 @@
           },
           "limite": {
             "default": 10,
-            "description": "Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões",
+            "description": "Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)",
             "maximum": 15,
             "minimum": 1,
             "type": "integer"
@@ -22092,7 +22092,7 @@
         "readOnlyHint": true,
         "title": "Resultados do plenário"
       },
-      "description": "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` é o nº de sessões, `count` o da página (`limite` padrão 10, `pagina`; um mês passa de 20) —, com cada sessão trazendo `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
+      "description": "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Em `mes`, omite sessões sem itens e informa `sessoesSemItensOmitidas`. O tamanho pode reduzir a página. Mantenha `limite` ao avançar. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -22114,7 +22114,7 @@
           },
           "limite": {
             "default": 10,
-            "description": "Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões",
+            "description": "Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)",
             "maximum": 15,
             "minimum": 1,
             "type": "integer"

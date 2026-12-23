@@ -50,7 +50,6 @@ export const modos: Record<string, Modo> = {
   "legis /dadosabertos/plenario/legislatura/{data}": modo("senado_tabelas_referencia", { tabela: "legislatura-atual" }),
   "legis /dadosabertos/plenario/lista/tiposComparecimento": modo("senado_tabelas_plenario", { tabela: "tipos-comparecimento" }),
   "legis /dadosabertos/plenario/resultado/cn/{data}": modo("senado_resultado_plenario", { escopo: "cn" }),
-  "legis /dadosabertos/plenario/resultado/mes/{data}": modo("senado_resultado_plenario", { escopo: "mes" }),
   "legis /dadosabertos/plenario/resultado/veto/dispositivo/{codigo}": modo("senado_resultado_veto", { tipo: "dispositivo" }),
   "legis /dadosabertos/plenario/resultado/veto/materia/{codigo}": modo("senado_resultado_veto", { tipo: "materia" }),
   "legis /dadosabertos/plenario/tiposSessao": modo("senado_tabelas_plenario", { tabela: "tipos-sessao" }),

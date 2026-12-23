@@ -5,6 +5,7 @@ import {
   extractSessoesResultado,
   parseSessaoAgenda,
   parseSessaoResultado,
+  paginarResultado, ORCAMENTO_RESULTADO,
   parseOrientacaoVotacao,
   parseVeto,
   contarDispositivos,
@@ -303,5 +304,43 @@ describe("parseSessaoResultado items (BUG-028)", () => {
     expect(r.itens[0].ementa).toBe("altera a LDB.");
     expect(r.itens[0].resultado).toContain("Aprovado o projeto");
     expect(r.itens[1].resultado).toBeNull(); // empty string -> null, not ""
+  });
+});
+
+describe("resultado por tamanho", () => {
+  const sessao = (codigoSessao: number, n: number, tamanho = 1000) => parseSessaoResultado({
+    codigoSessao, itens: Array.from({ length: n }, (_, i) => ({ codigoMateria: i + 1, ementa: "a".repeat(tamanho) })),
+  });
+
+  it("omite e conta as vazias só no mês, mantém total e a ordem em todas as páginas", () => {
+    const todas = [sessao(1, 0), sessao(2, 25), sessao(3, 24), sessao(4, 1)];
+    const primeira = paginarResultado(todas, "mes", 15, 1);
+    expect(primeira).toMatchObject({ total: 3, count: 1, sessoesSemItensOmitidas: 1, sessoes: [todas[1]] });
+    expect(primeira.aviso).toContain("pagina=2");
+    expect(paginarResultado(todas, "mes", 15, 2)).toMatchObject({ total: 3, count: 2, sessoes: todas.slice(2) });
+    expect(paginarResultado(todas, "mes", 15, 3)).toMatchObject({ total: 3, count: 0, sessoes: [] });
+    expect(paginarResultado(todas, "sf", 1, 1)).toMatchObject({ total: 4, count: 1, sessoes: [todas[0]] });
+    expect(paginarResultado([todas[0]], "mes", 10, 1)).toMatchObject({ total: 0, count: 0, sessoesSemItensOmitidas: 1 });
+  });
+
+  it("uma sessão continua em outra página sem perder nem repetir itens", () => {
+    const s = sessao(3, 100);
+    const itens = [];
+    for (let pagina = 1; ; pagina++) {
+      const p = paginarResultado([s], "cn", 15, pagina);
+      expect(p).toMatchObject({ total: 1, count: 1 });
+      expect(p.sessoes[0]).toMatchObject({ primeiroItem: itens.length + 1, totalItens: 100, codigoSessao: 3 });
+      expect(JSON.stringify({ sessoes: p.sessoes }, null, 2).length).toBeLessThanOrEqual(ORCAMENTO_RESULTADO);
+      itens.push(...p.sessoes[0].itens);
+      if (!p.aviso) break;
+    }
+    expect(itens).toEqual(s.itens);
+  });
+
+  it("assinala um texto que sozinho estouraria o orçamento sem alterar a sessão original", () => {
+    const s = sessao(1, 1, 90000);
+    const p = paginarResultado([s], "sf", 10, 1);
+    expect(p.sessoes[0].itens[0].ementa).toContain("[texto abreviado]");
+    expect(s.itens[0].ementa).toHaveLength(90000);
   });
 });

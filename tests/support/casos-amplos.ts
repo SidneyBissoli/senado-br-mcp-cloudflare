@@ -57,6 +57,7 @@ export const CASOS_AMPLOS: CasoAmplo[] = [
   { tool: "senado_processo_detalhe", args: {"secao":"emendas","idProcesso":8503515}, antes: 66965 },
   { tool: "senado_remuneracoes_servidores", args: {"ano":2025,"mes":1,"modo":"detalhe"}, antes: 19055 },
   { tool: "senado_requerimentos_cpi", args: {"siglaCpi":"CPIVD"}, antes: 722 },
+  { tool: "senado_resultado_plenario", args: { data: "20261201", escopo: "mes" }, teto: { data: "20261201", escopo: "mes" } },
   { tool: "senado_resultado_plenario", args: {"data":"20231101","escopo":"mes"}, antes: 114171 },
   { tool: "senado_resultado_veto", args: {"codigo":16269}, antes: 13570 },
   { tool: "senado_reuniao_comissao", args: {"codigoReuniao":12078}, antes: 1629 },

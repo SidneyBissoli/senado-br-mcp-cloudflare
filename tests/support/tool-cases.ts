@@ -528,6 +528,20 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "resultado_plenario-mes-20261201",
+    tool: "senado_resultado_plenario",
+    args: { data: "20261201", escopo: "mes", limite: 15 },
+    fontes: ["legis"],
+    protege: "em dezembro de 2026 há sessão com itens e sessões sem itens omitidas",
+    check: s => {
+      algum(s.sessoes, (x: Json) => x.codigoSessao === 594186, "sessoes");
+      todos(s.sessoes, (x: Json) => x.itens.length > 0, "sessoes");
+      assert.equal(s.count, s.sessoes.length);
+      assert.ok(s.sessoesSemItensOmitidas > 0);
+      contem(s.aviso, "pagina=2", "aviso");
+    },
+  },
+  {
     id: "resultado_plenario-2023-11-08",
     tool: "senado_resultado_plenario",
     args: { data: "20231108" },

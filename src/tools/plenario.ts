@@ -114,6 +114,76 @@ export function parseSessaoResultado(s: any) {
   };
 }
 
+type SessaoResultado = ReturnType<typeof parseSessaoResultado>;
+type TrechoSessao = SessaoResultado & { primeiroItem?: number; totalItens?: number };
+
+// Dez/2026: 183 itens (mediana 795 caracteres, máximo 2.062), sessões de até
+// 34.603 após projeção. Reserva espaço fora do orçamento para o envelope MCP.
+export const ORCAMENTO_RESULTADO = 46_000;
+const tamanhoSessao = (s: TrechoSessao) => JSON.stringify({ sessoes: [s] }, null, 2).length;
+
+/** Mantém sessões inteiras sempre que couberem. Uma sessão muito longa continua
+ * na página seguinte, identificada pelo código e pela posição dos itens. */
+export function trechosDaSessao(sessao: SessaoResultado): TrechoSessao[] {
+  if (tamanhoSessao(sessao) <= ORCAMENTO_RESULTADO) return [sessao];
+  const totalItens = sessao.itens.length;
+  const trechos: TrechoSessao[] = [];
+  for (let inicio = 0; inicio < totalItens;) {
+    const trecho = (fim: number) => ({
+      ...sessao, primeiroItem: inicio + 1, totalItens, itens: sessao.itens.slice(inicio, fim),
+    });
+    let fim = inicio;
+    let teto = totalItens;
+    while (fim < teto) {
+      const meio = Math.ceil((fim + teto) / 2);
+      if (tamanhoSessao(trecho(meio)) <= ORCAMENTO_RESULTADO) fim = meio;
+      else teto = meio - 1;
+    }
+    if (fim === inicio) {
+      // Um item sozinho maior que a página. Marca cada campo abreviado.
+      const parte = trecho(inicio + 1);
+      const item = { ...parte.itens[0] };
+      for (const campo of ["ementa", "resultado", "parecer", "identificacao"] as const) {
+        const texto = item[campo];
+        if (typeof texto === "string" && texto.length > 1500) item[campo] = texto.slice(0, 1500) + "… [texto abreviado]";
+      }
+      parte.itens = [item];
+      trechos.push(parte);
+      inicio++;
+    } else {
+      trechos.push(trecho(fim));
+      inicio = fim;
+    }
+  }
+  return trechos;
+}
+
+export function paginarResultado(todas: SessaoResultado[], escopo: string, limite: number, pagina: number) {
+  const filtradas = escopo === "mes" ? todas.filter(s => s.itens.length) : todas;
+  const paginas: TrechoSessao[][] = [];
+  let tamanho = 0;
+  for (const sessao of filtradas.flatMap(trechosDaSessao)) {
+    const caracteres = tamanhoSessao(sessao);
+    const atual = paginas.at(-1);
+    if (!atual || atual.length === limite || tamanho + caracteres > ORCAMENTO_RESULTADO ||
+        (sessao.primeiroItem ?? 1) > 1) {
+      paginas.push([sessao]);
+      tamanho = caracteres;
+    } else {
+      atual.push(sessao);
+      tamanho += caracteres;
+    }
+  }
+  const sessoes = paginas[pagina - 1] ?? [];
+  return {
+    total: filtradas.length, count: sessoes.length, pagina, sessoes,
+    ...(escopo === "mes" && { sessoesSemItensOmitidas: todas.length - filtradas.length }),
+    ...(pagina < paginas.length && {
+      aviso: `Página ${pagina} de ${paginas.length}. Use pagina=${pagina + 1} com o mesmo limite para continuar.`,
+    }),
+  };
+}
+
 /** Parse an orientacaoBancada votacao item (flat camelCase). */
 export function parseOrientacaoVotacao(v: any) {
   return {
@@ -362,7 +432,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
       data: z.string().regex(/^\d{8}$/).optional().describe("Data específica (YYYYMMDD; padrão: hoje)"),
       escopo: z.enum(["dia", "mes", "cn"]).optional().default("dia").describe("dia = SF+CN no dia; mes = mês inteiro; cn = plenário do Congresso"),
       dataFim: z.string().regex(/^\d{8}$/).optional().describe("Data fim para período do CN (YYYYMMDD; apenas escopo=cn)"),
-      limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões"),
+      limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1)"),
     },
     async (params) => {
@@ -411,11 +481,11 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F2. senado_resultado_plenario
   server.tool(
     "senado_resultado_plenario",
-    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` é o nº de sessões, `count` o da página (`limite` padrão 10, `pagina`; um mês passa de 20) —, com cada sessão trazendo `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
+    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Em `mes`, omite sessões sem itens e informa `sessoesSemItensOmitidas`. O tamanho pode reduzir a página. Mantenha `limite` ao avançar. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
     {
       data: z.string().regex(/^\d{8}$/).describe("Data da sessão (YYYYMMDD); para escopo=mes, qualquer dia do mês"),
       escopo: z.enum(["sf", "cn", "mes"]).optional().default("sf").describe("sf = Senado no dia; cn = Congresso no dia; mes = resumo do mês"),
-      limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página (padrão 10, máx. 15) — um mês passa de 20 sessões"),
+      limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1)"),
     },
     async (params) => {
@@ -435,8 +505,9 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           reference_period: escopo === "mes" ? carimboDoMes(params.data) : carimboDoDia(params.data),
           retrieved_at: fetchedAt,
         });
-        const { itens, ...pagina } = paginar(sessoes, params.limite ?? 10, params.pagina ?? 1, "sessões");
-        return resultWithProvenance({ data: params.data, escopo, ...pagina, sessoes: itens }, prov);
+        const pagina = paginarResultado(sessoes, escopo, params.limite ?? 10, params.pagina ?? 1);
+        return resultWithProvenance({ data: params.data, escopo, ...pagina }, escopo === "mes"
+          ? derivado(prov, "O servidor contou e omitiu as sessões sem itens na resposta mensal.") : prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter resultado do plenário");
       }
