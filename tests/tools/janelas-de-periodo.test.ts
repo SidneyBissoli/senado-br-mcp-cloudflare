@@ -298,3 +298,34 @@ describe("decisões 4, 5 e 7 — selo cortado em hoje, em ISO; aviso de corte co
     expect(vintage(r)).toBe("2026-10");
   });
 });
+
+describe("data de deliberação nas duas buscas", () => {
+  it.each([
+    ["senado_buscar_materias", "materias"],
+    ["senado_search_processos", "processos"],
+  ])("%s envia uma janela anual em uma ida, com datas ISO e tipo", async (nome, chave) => {
+    fonte(() => [{ id: 8503515, codigoMateria: 158930, dataApresentacao: "2023-08-03",
+      dataDeliberacao: "2023-11-08", siglaTipoDeliberacao: "APROVADA_NO_PLENARIO" }]);
+    const r = await chamar(nome, { dataInicioDeliberacao: "20231101", dataFimDeliberacao: "2024-10-31",
+      siglaTipoDeliberacao: "aprovada_no_plenario", ...(chave === "materias" && { palavraChave: "tributária" }) });
+    expect(pedidas).toEqual(["/processo.json?dataFimDeliberacao=2024-10-31&dataInicioDeliberacao=2023-11-01" +
+      "&siglaTipoDeliberacao=APROVADA_NO_PLENARIO" + (chave === "materias" ? "&termo=tribut%C3%A1ria" : "")]);
+    expect(r.structuredContent[chave]).toMatchObject([{ dataDeliberacao: "2023-11-08",
+      siglaTipoDeliberacao: "APROVADA_NO_PLENARIO", dataApresentacao: "2023-08-03" }]);
+    expect(vintage(r)).toBe("2023-11-01/2024-10-31");
+  });
+
+  it.each(["senado_buscar_materias", "senado_search_processos"])("%s valida o ano e a ordem antes da ida", async nome => {
+    fonte(() => []);
+    const longo = await chamar(nome, { dataInicioDeliberacao: "20240101", dataFimDeliberacao: "20250102", sigla: "PL" });
+    expect(erroDoTexto(longo)).toMatch(/até um ano/);
+    const invertido = await chamar(nome, { dataInicioDeliberacao: "20260301", dataFimDeliberacao: "20260228" });
+    expect(erroDoTexto(invertido)).toMatch(/anterior/);
+    expect(pedidas).toEqual([]);
+  });
+
+  it("não aplica filtro de decisão silenciosamente à soma por partido", async () => {
+    const r = await chamar("senado_buscar_materias", { agruparPor: "partido", ano: 2026, dataInicioDeliberacao: "20260101" });
+    expect(erroDoTexto(r)).toMatch(/remova agruparPor/);
+  });
+});

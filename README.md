@@ -637,14 +637,14 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 
 | Tool | Description |
 |------|-------------|
-| `senado_buscar_materias` ⊕ | Busca matérias por tipo, número, ano, palavra-chave, autor ou tramitação (via v3 `/processo`); com `agruparPor: "partido"` e `ano`, conta quantas matérias cada partido apresentou no ano, numa chamada |
+| `senado_buscar_materias` ⊕ | Busca matérias por tipo, número, ano, palavra-chave, autor, tramitação, data e tipo de deliberação (via v3 `/processo`); com `agruparPor: "partido"` e `ano`, conta quantas matérias cada partido apresentou no ano, numa chamada |
 | `senado_obter_materia` ⊕ | Dados de uma matéria via `secao` enum: detalhe (situação/relator), tramitacao (histórico) ou textos (documentos) |
 
 ### Group C — Processes (5 tools)
 
 | Tool | Description |
 |------|-------------|
-| `senado_search_processos` ⊕ | Busca processos legislativos (complementar à busca de matérias) |
+| `senado_search_processos` ⊕ | Busca processos legislativos, inclusive por período e tipo de deliberação |
 | `senado_obter_processo` ⊕ | Detalhes completos de um processo legislativo específico |
 | `senado_processo_detalhe` | Aspecto de um processo via `secao` enum: emendas, relatorias ou prazos |
 | `senado_autores_atuais` | Parlamentares autores de processos em tramitação, ordenados por produção |

@@ -19,6 +19,8 @@ export const CASOS_AMPLOS: CasoAmplo[] = [
   { tool: "senado_agenda_plenario", args: {"data":"20231101","escopo":"mes"}, antes: 91470 },
   { tool: "senado_autores_atuais", args: {}, antes: 7783 },
   { tool: "senado_buscar_legislacao", args: {"tipo":"LEI","ano":2023}, antes: 137052 },
+  { tool: "senado_buscar_materias", args: { palavraChave: "animais", dataInicioDeliberacao: "20260101", dataFimDeliberacao: "20261221" } },
+  { tool: "senado_search_processos", args: { dataInicioDeliberacao: "20261122", dataFimDeliberacao: "20261221" } },
   { tool: "senado_buscar_materias", args: {"palavraChave":"saúde"}, antes: 74775 },
   { tool: "senado_ceaps", args: {"ano":2023,"estatisticas":true,"agruparPor":"senador"}, antes: 58675, teto: {"ano":2023,"modo":"detalhe"} },
   { tool: "senado_contratacao_detalhe", args: {"id":7900,"tipo":"contratos","secao":"itens"}, antes: 1882 },

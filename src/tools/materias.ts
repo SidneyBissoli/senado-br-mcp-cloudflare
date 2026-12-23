@@ -10,7 +10,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -44,6 +44,8 @@ export function parseProcessoResumo(p: any) {
     situacao: p.situacaoAtual || null,
     tramitando: p.tramitando === "Sim" || p.tramitando === "S" ? true
       : p.tramitando === "Não" || p.tramitando === "N" ? false : null,
+    dataDeliberacao: p.dataDeliberacao || null,
+    siglaTipoDeliberacao: p.siglaTipoDeliberacao || null,
     url: p.urlDocumento || null,
     codigo: p.codigoMateria ?? null,
     idProcesso: p.id ?? null,
@@ -404,7 +406,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
   // B1. senado_buscar_materias
   server.tool(
     "senado_buscar_materias",
-    "Filtre a busca antes de abrir detalhes. Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
+    "Filtre a busca antes de abrir detalhes. Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação, data e tipo de deliberação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
     {
       sigla: z.string().optional().describe("Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc. Para requerimentos use \"requerimentos\": traz TODOS (RQS do Senado, REQ das comissões, RQN do Congresso e as siglas históricas de cada comissão, até 2018)."),
       numero: z.number().int().positive().optional().describe("Número da matéria"),
@@ -412,6 +414,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
       palavraChave: z.string().optional().describe("Termo livre buscado nas palavras-chave do processo"),
       autorNome: z.string().optional().describe("Nome do autor"),
       tramitando: z.boolean().optional().describe("Apenas em tramitação"),
+      ...filtrosDeliberacao,
       dataInicioApresentacao: z.string().regex(/^(\d{8}|\d{4}-\d{2}-\d{2})$/).optional().describe("Data inicial de apresentação (YYYYMMDD ou YYYY-MM-DD)"),
       dataFimApresentacao: z.string().regex(/^(\d{8}|\d{4}-\d{2}-\d{2})$/).optional().describe("Data final de apresentação (YYYYMMDD ou YYYY-MM-DD)"),
       ordenarPor: z.enum(["relevancia", "dataApresentacao"]).optional().default("dataApresentacao").describe("Ordenação local; padrão dataApresentacao para favorecer pedidos recentes"),
@@ -423,6 +426,9 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
     async (params) => {
       try {
         if (params.agruparPor === "partido") {
+          if (params.dataInicioDeliberacao || params.dataFimDeliberacao || params.siglaTipoDeliberacao) {
+            return toolError("Para filtrar por deliberação, remova agruparPor. Para contar por partido, informe o ano de apresentação.", "contrato");
+          }
           if (!params.ano) {
             return toolError("A contagem por partido (`agruparPor` = partido) é feita por ano: informe `ano`.", "contrato", false, "Repita com `ano` (ex.: 2025).");
           }
@@ -439,6 +445,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         const di = ensureISODate(params.dataInicioApresentacao);
         const df = ensureISODate(params.dataFimApresentacao);
         const qp = buildParams({
+          ...parametrosDeliberacao(params),
           sigla: params.sigla?.toUpperCase(),
           numero: params.numero,
           ano: params.ano,
@@ -470,7 +477,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         const pagina = params.pagina ?? 1;
         const materias = todos.slice((pagina - 1) * limite, pagina * limite);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/processo", {
-          reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined,
+          reference_period: periodoDeliberacao(qp) ?? (di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined),
           retrieved_at: fetchedAt,
         });
         const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, (m) => m.dataApresentacao, "resultados", pagina)]

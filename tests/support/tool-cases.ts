@@ -200,6 +200,8 @@ export const TOOL_CASES: ToolCase[] = [
       const m = s.materias[0];
       assert.equal(m.codigo, 158930);
       assert.equal(m.idProcesso, 8503515);
+      assert.equal(m.dataDeliberacao, "2023-11-08");
+      assert.equal(m.siglaTipoDeliberacao, "APROVADA_NO_PLENARIO");
       contem(m.situacao, "NORMA JURÍDICA", "situacao");
     },
   },
@@ -293,6 +295,8 @@ export const TOOL_CASES: ToolCase[] = [
     protege: "o processo 8503515 gerou a EC 132",
     check: (s) => {
       algum(s.processos, (p: Json) => p.id === 8503515 && p.codigoMateria === 158930, "processos");
+      assert.equal(s.processos[0].dataDeliberacao, "2023-11-08");
+      assert.equal(s.processos[0].siglaTipoDeliberacao, "APROVADA_NO_PLENARIO");
       contem(s.processos[0].normaGerada, "Emenda Constitucional nº 132", "normaGerada");
     },
   },

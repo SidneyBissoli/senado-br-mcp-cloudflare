@@ -9,7 +9,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { avisoDeCobertura, avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -167,10 +167,11 @@ export function parseProcessoResumo(p: any) {
     ementa: p.ementa || null,
     tipoDocumento: p.tipoDocumento || null,
     dataApresentacao: p.dataApresentacao || null,
+    dataDeliberacao: p.dataDeliberacao || null,
+    siglaTipoDeliberacao: p.siglaTipoDeliberacao || null,
     autoria,
     totalAutores,
     tramitando: normalizeTramitando(p.tramitando),
-    dataDeliberacao: p.dataDeliberacao || null,
     normaGerada: p.normaGerada || null,
   };
 }
@@ -247,7 +248,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
   // C1. senado_search_processos
   server.tool(
     "senado_search_processos",
-    "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `autoria` (compactada: primeiros autores + total), `totalAutores`, `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Use o `id` retornado em `senado_obter_processo` para detalhes. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
+    "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `autoria` (compactada: primeiros autores + total), `totalAutores`, `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Use o `id` retornado em `senado_obter_processo` para detalhes. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
     {
       sigla: z.string().optional().describe("Sigla do tipo de processo (ex: PL, PEC). Para requerimentos use \"requerimentos\": traz TODOS (RQS, REQ, RQN e as siglas históricas de cada comissão, até 2018)."),
       numero: z.number().int().optional().describe("Número do processo"),
@@ -255,6 +256,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
       autor: z.string().optional().describe("Nome do autor"),
       codigoParlamentarAutor: z.number().int().optional().describe("Código do parlamentar autor"),
       tramitando: z.enum(["S", "N"]).optional().describe("Em tramitação (S/N)"),
+      ...filtrosDeliberacao,
       dataInicioApresentacao: z.string().optional().describe("Data início da apresentação (YYYYMMDD ou YYYY-MM-DD)"),
       dataFimApresentacao: z.string().optional().describe("Data fim da apresentação (YYYYMMDD ou YYYY-MM-DD)"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Máximo de processos por página (padrão 20, máx. 100)"),
@@ -265,6 +267,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         const invertida = recusarJanelaInvertida(params.dataInicioApresentacao, params.dataFimApresentacao);
         if (invertida) return invertida;
         const qp = buildParams({
+          ...parametrosDeliberacao(params),
           sigla: params.sigla,
           numero: params.numero,
           ano: params.ano,
@@ -287,7 +290,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         const di = ensureISODate(params.dataInicioApresentacao);
         const df = ensureISODate(params.dataFimApresentacao);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/processo", {
-          reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined,
+          reference_period: periodoDeliberacao(qp) ?? (di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined),
           retrieved_at: fetchedAt,
         });
         const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, (p) => p.dataApresentacao, "processos", pagina)]

@@ -24,13 +24,42 @@
  * tipo": a ida de sempre (em tramitação, todos os tipos) + uma ida por grupo de 5 siglas (em
  * tramitação e encerradas), e a janela de apresentação, quando passa de um ano, é filtrada aqui.
  */
+import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { CACHE_ON_DEMAND } from "../types.js";
+import { CACHE_ON_DEMAND, MAX_RESPONSE_SIZE_LARGE } from "../types.js";
 import { ensureArray } from "./validation.js";
-import { dataBR, diasEntre, excedeUmAno, fatiar, hojeEmBrasilia, lerFatias, maisAntigo, type Fatia } from "./janela.js";
+import { paraISO, carimboDaJanela, dataBR, diasEntre, excedeUmAno, fatiar, hojeEmBrasilia, lerFatias, maisAntigo, type Fatia } from "./janela.js";
 
 export type Qp = Record<string, string>;
+
+const dataDeliberacao = z.string().regex(/^(\d{8}|\d{4}-\d{2}-\d{2})$/).refine(
+  d => z.iso.date().safeParse(paraISO(d)).success, "Informe uma data válida em YYYYMMDD ou YYYY-MM-DD",
+);
+
+export const filtrosDeliberacao = {
+  dataInicioDeliberacao: dataDeliberacao.optional().describe("Data inicial da decisão (YYYYMMDD ou YYYY-MM-DD). Informe também a final para delimitar o período de até um ano."),
+  dataFimDeliberacao: dataDeliberacao.optional().describe("Data final da decisão (YYYYMMDD ou YYYY-MM-DD). Com uma data só, a fonte pode limitar a busca a um ano."),
+  siglaTipoDeliberacao: z.string().trim().min(1).optional().describe("Tipo de decisão, como APROVADA_NO_PLENARIO, RETIRADO_PELO_AUTOR ou PREJUDICADO. Consulte senado_tabelas_processo (tabela tipos-decisao) quando disponível. Combine com datas ou outro critério."),
+};
+
+type Deliberacao = { [K in keyof typeof filtrosDeliberacao]?: string };
+
+export function parametrosDeliberacao(p: Deliberacao) {
+  return {
+    dataInicioDeliberacao: p.dataInicioDeliberacao && paraISO(p.dataInicioDeliberacao),
+    dataFimDeliberacao: p.dataFimDeliberacao && paraISO(p.dataFimDeliberacao),
+    siglaTipoDeliberacao: p.siglaTipoDeliberacao?.toUpperCase(),
+  };
+}
+
+export function periodoDeliberacao(qp: Qp) {
+  const { dataInicioDeliberacao: di, dataFimDeliberacao: df } = qp;
+  if (di && df) return carimboDaJanela(di, df);
+  if (di) return `deliberações a partir de ${di} (a fonte pode limitar a um ano)`;
+  if (df) return `deliberações até ${df} (a fonte pode limitar a um ano)`;
+  return undefined;
+}
 
 /** Filtros que estreitam E destravam a fonte (estão entre os "obrigatórios" da especificação). */
 const DESTRAVAM = ["sigla", "numero", "codigoParlamentarAutor"] as const;
@@ -103,7 +132,20 @@ const tem = (v: string | undefined) => v !== undefined && v !== "";
 const gruposDeSiglas = (): string[][] => GRUPOS_DAS_ENCERRADAS.map((g) => [...g]);
 
 export function planoDeLeitura(qp: Qp, hoje = hojeEmBrasilia()): PlanoDeLeitura {
+  const { dataInicioDeliberacao: inicio, dataFimDeliberacao: fim } = qp;
+  if (inicio && fim && fim < inicio) {
+    return { tipo: "recusa", mensagem: "A data final de deliberação é anterior à inicial. Corrija o período." };
+  }
+  if (inicio && fim && excedeUmAno(inicio, fim)) {
+    return { tipo: "recusa", mensagem: "Consulte as deliberações em períodos de até um ano. Divida o intervalo em buscas menores." };
+  }
+  if (qp.siglaTipoDeliberacao && Object.keys(qp).length === 1) {
+    return { tipo: "recusa", mensagem: "Combine o tipo de deliberação com datas ou outro critério. Sozinho, ele restringiria a busca aos processos em tramitação." };
+  }
   if (ehFamiliaRequerimentos(qp.sigla)) return { tipo: "requerimentos", grupos: GRUPOS_DOS_REQUERIMENTOS.map((g) => [...g]) };
+  // As datas de decisão já incluem encerradas. Evita abrir a busca por termo
+  // em grupos de siglas ou fatiar o período de apresentação sem necessidade.
+  if (inicio || fim) return { tipo: "unica" };
   if (DESTRAVAM.some((k) => tem(qp[k]))) return { tipo: "unica" };
   const livre = LIVRES.some((k) => tem(qp[k]));
   if (livre && (tem(qp.ano) || qp.tramitando === "S")) return { tipo: "unica" };
@@ -213,7 +255,9 @@ function filtrarApresentacao(itens: any[], inicio?: string, fim?: string): any[]
  */
 export async function lerProcessos(cacheName: string, qp: Qp, plano: PlanoDeLeitura, baseUrl: string): Promise<LeituraDeProcessos> {
   const ler = async (q: Qp) => {
-    const { value, fetchedAt } = await cachedFetchWithMeta(cacheName, q, CACHE_ON_DEMAND, () => upstreamFetch("/processo", q, baseUrl));
+    const opcoes = q.dataInicioDeliberacao || q.dataFimDeliberacao ? { maxSize: MAX_RESPONSE_SIZE_LARGE } : {};
+    const { value, fetchedAt } = await cachedFetchWithMeta(cacheName, q, CACHE_ON_DEMAND,
+      () => upstreamFetch("/processo", q, baseUrl, opcoes));
     return { itens: ensureArray(value as any), fetchedAt: fetchedAt as string };
   };
   if (plano.tipo === "unica" || plano.tipo === "recusa") {

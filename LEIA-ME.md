@@ -604,14 +604,14 @@ O NDJSON congelado **não** é commitado (é construído sob demanda a partir do
 
 | Ferramenta | Descrição |
 |------|-------------|
-| `senado_buscar_materias` | Busca matérias por tipo, número, ano, palavra-chave, autor ou tramitação (via v3 `/processo`) |
+| `senado_buscar_materias` | Busca matérias por tipo, número, ano, palavra-chave, autor, tramitação, data e tipo de deliberação (via v3 `/processo`) |
 | `senado_obter_materia` | Dados de uma matéria via `secao` enum: detalhe (situação/relator), tramitacao (histórico) ou textos (documentos) |
 
 ### Grupo C — Processos (5 ferramentas)
 
 | Ferramenta | Descrição |
 |------|-------------|
-| `senado_search_processos` | Busca processos legislativos (complementar à busca de matérias) |
+| `senado_search_processos` | Busca processos legislativos, inclusive por período e tipo de deliberação |
 | `senado_obter_processo` | Detalhes completos de um processo legislativo específico |
 | `senado_processo_detalhe` | Aspecto de um processo via `secao` enum: emendas, relatorias ou prazos |
 | `senado_autores_atuais` | Parlamentares autores de processos em tramitação, ordenados por produção |
