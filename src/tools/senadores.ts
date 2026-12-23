@@ -7,6 +7,7 @@
  * senado_senadores_afastados
  */
 
+import { classeDoVoto } from "../utils/placar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { paginar } from "../utils/paginar.js";
@@ -301,10 +302,8 @@ export function parseVotoSenador(v: any, codigoSenador: number) {
     (vt: any) => vt.codigoParlamentar === codigoSenador,
   ) as any;
   const siglaVotoParlamentar = voto?.siglaVotoParlamentar ?? null;
-  const codigo = normalizeText(siglaVotoParlamentar || voto?.descricaoVotoParlamentar);
   const secreta = v.votacaoSecreta === "S";
-  const classe = codigo === "votou" ? "participação"
-    : !secreta && ["sim", "nao", "abstencao"].includes(codigo) ? "divulgado" : "outro";
+  const classe = classeDoVoto(siglaVotoParlamentar || voto?.descricaoVotoParlamentar, secreta);
   return {
     siglaVotoParlamentar, secreta, classe,
     // O PAR, não um dos dois. Até 24/09/2026 este campo servia só o
@@ -644,7 +643,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A4. senado_votacoes_senador (migrated to v3 /votacao?codigoParlamentar — legacy endpoint deprecated)
   server.tool(
     "senado_votacoes_senador",
-    "Lista registros de votação de um senador. `count` inclui voto divulgado, participação sem sentido publicado e outras ocorrências. Sigilo é uma dimensão separada. Nunca atribua o resultado coletivo ao senador. Retorna `{ periodo, count, resumo, votos }`, cada registro com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` — os dois códigos são aceitos, e `codigoSessao` resolve direto.",
+    "Lista registros de votação de um senador. `count` inclui voto divulgado, participação sem sentido publicado e outras ocorrências. Sigilo é uma dimensão separada. Nunca atribua o resultado coletivo ao senador. Retorna `{ periodo, count, resumo, votos }`, cada registro com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` com `codigoVotacao` e o ano da decisão. Para a sessão inteira, passe o valor de `codigoSessao` em `codigoVotacao` e siga proximaPagina até o fim.",
     {
       codigoSenador: z.number().int().positive().describe("Código único do senador"),
       ano: z.number().int().min(1900).max(2100).optional().describe("Ano das votações"),

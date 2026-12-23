@@ -13,7 +13,8 @@ import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { toolError, errorFrom, buildParams, ensureArray } from "../utils/validation.js";
-import { computarPlacar } from "../utils/placar.js";
+import { paginarPorTamanho } from "../utils/paginar-tamanho.js";
+import { classeDoVoto, computarPlacar } from "../utils/placar.js";
 import { NOTA_DERIVACAO_PLACAR, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND } from "../types.js";
 import {
@@ -103,6 +104,7 @@ export function parseVotacaoItem(v: any, includeVotos = false, votosParciais = f
       partido: vt.siglaPartidoParlamentar || null,
       uf: vt.siglaUFParlamentar || null,
       voto: vt.descricaoVotoParlamentar || vt.siglaVotoParlamentar || "",
+      classe: classeDoVoto(vt.siglaVotoParlamentar || vt.descricaoVotoParlamentar, result.secreta),
     }));
   }
   return result;
@@ -142,12 +144,28 @@ export function acharPorCodigoVotacao(lista: unknown, codigo: number): any | und
   });
 }
 
+const paginaDeVotos = {
+  pagina: z.number().int().positive().default(1).describe("Página de votações. Siga proximaPagina até null."),
+  limite: z.number().int().min(1).max(100).default(50).describe("Máximo de votações por página. Mantenha o mesmo limite ao continuar."),
+};
+
+function dadosDeVotacoes(votacoes: ReturnType<typeof parseVotacaoItem>[], limite: number, pagina: number,
+  chave: { codigoSessao: number } | { codigoMateria: number }) {
+  const { itens, ...cabecalho } = paginarPorTamanho(votacoes, limite, pagina, "votações", "votos");
+  // Conserva a forma direta para a votação única, inclusive na busca por ano.
+  if ("codigoSessao" in chave && votacoes.length === 1 && itens.length === 1) {
+    return { ...itens[0], ...cabecalho };
+  }
+  return { ...chave, ...cabecalho, votacoes: itens };
+}
+
 export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
   // D3. senado_obter_votacao
   server.tool(
     "senado_obter_votacao",
-    "Obtém detalhes de uma votação de **plenário**, incluindo votos nominais. `codigoVotacao` aceita OS DOIS códigos que a fonte publica para a mesma votação: o `codigoVotacao` de 4 dígitos (ex.: 7101 — o que `senado_search_votacoes` e `senado_votacoes_senador` devolvem nesse campo) ou o `codigoSessao` de 6 dígitos da sessão plenária (ex.: 581816). Com o código da votação retorna aquela votação; com o da sessão retorna `{ codigoSessao, count, votacoes }` com todas as votações da sessão. Cada votação traz placar, `resultado` legível + `resultadoCodigo` bruto, `secreta` e `votos[]` (`codigoSenador`, `nomeSenador`, `partido`, `uf`, `voto`). Resolver o código de 4 dígitos exige varrer uma janela temporal: por padrão a janela recente da fonte (~12 meses); para votação mais antiga informe `ano`. Código que não existe em nenhum dos dois espaços retorna erro — nunca lista vazia. Atenção: códigos de `senado_votacao_comissao` e o `codigoVotacao` de `senado_orientacao_bancada` pertencem a OUTROS espaços de numeração e não são válidos aqui.",
+    "Obtém detalhes de uma votação de **plenário**, incluindo votos nominais. `codigoVotacao` aceita OS DOIS códigos que a fonte publica para a mesma votação: o `codigoVotacao` de 4 dígitos (ex.: 7101 — o que `senado_search_votacoes` e `senado_votacoes_senador` devolvem nesse campo) ou o `codigoSessao` de 6 dígitos da sessão plenária (ex.: 581816). Com o código da votação retorna aquela votação; com o da sessão retorna `{ codigoSessao, count, votacoes }` com as votações da página e total de decisões. Siga proximaPagina com o mesmo limite e reúna votos por código e trecho.inicio. Só classe=divulgado revela o voto. Participação e outros registros não indicam a escolha. Cada votação traz placar, `resultado` legível + `resultadoCodigo` bruto, `secreta` e `votos[]` (`codigoSenador`, `nomeSenador`, `partido`, `uf`, `voto`). Resolver o código de 4 dígitos exige varrer uma janela temporal: por padrão a janela recente da fonte (~12 meses); para votação mais antiga informe `ano`. Código que não existe em nenhum dos dois espaços retorna erro — nunca lista vazia. Atenção: códigos de `senado_votacao_comissao` e o `codigoVotacao` de `senado_orientacao_bancada` pertencem a OUTROS espaços de numeração e não são válidos aqui.",
     {
+      ...paginaDeVotos,
       codigoVotacao: z.number().int().positive().describe("Código da votação (4 dígitos, ex. 7101) OU o codigoSessao da sessão plenária (6 dígitos, ex. 581816) — os dois são aceitos"),
       ano: z.number().int().min(1990).max(2100).optional().describe("Só para código de votação de 4 dígitos ANTERIOR aos últimos ~12 meses: o ano em que a votação ocorreu, para abrir a janela de busca"),
     },
@@ -169,8 +187,10 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
             reference_period: votacoes[0]?.data || undefined,
             retrieved_at: fetchedAt,
           });
-          if (votacoes.length === 1) return resultWithProvenance(votacoes[0], provenanceDaVotacao(prov, votacoes));
-          return resultWithProvenance({ codigoSessao: codigo, count: votacoes.length, votacoes }, provenanceDaVotacao(prov, votacoes));
+          return resultWithProvenance(
+            dadosDeVotacoes(votacoes, params.limite, params.pagina, { codigoSessao: codigo }),
+            provenanceDaVotacao(prov, votacoes),
+          );
         }
 
         // PASSO 2 — vazio não é resposta: o número pode ser do OUTRO espaço.
@@ -190,7 +210,7 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
         if (achado) {
           const votacao = parseVotacaoItem(achado, true);
           return resultWithProvenance(
-            votacao,
+            dadosDeVotacoes([votacao], params.limite, params.pagina, { codigoSessao: votacao.codigoSessao }),
             provenanceDaVotacao(provenanceFor("SENADO_LEGIS", baseUrl, "/votacao", {
               dataset_id: `${CAMPO_VOTACAO}=${codigo}`,
               reference_period: votacao.data || undefined,
@@ -222,8 +242,9 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
   // D4. senado_votos_materia (migrated to v3 /votacao?codigoMateria — legacy endpoint deprecated)
   server.tool(
     "senado_votos_materia",
-    "Obtém as votações de uma matéria pelo `codigoMateria`. Retorna `{ codigoMateria, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
+    "Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
     {
+      ...paginaDeVotos,
       codigoMateria: z.number().int().positive().describe("Código único da matéria"),
       incluirVotos: z.boolean().optional().default(false).describe("Incluir votos nominais de cada senador"),
     },
@@ -244,7 +265,7 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
           retrieved_at: fetchedAt,
         });
         return resultWithProvenance(
-          { codigoMateria: params.codigoMateria, count: votacoes.length, votacoes },
+          dadosDeVotacoes(votacoes, params.limite, params.pagina, { codigoMateria: params.codigoMateria }),
           provenanceDaVotacao(prov, votacoes),
         );
       } catch (e) {
@@ -256,7 +277,7 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
   // D5. senado_search_votacoes (GET /votacao — busca/listagem flexível do plenário)
   server.tool(
     "senado_search_votacoes",
-    "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Com filtro de parlamentar ou voto, só há placar quando a fonte informa os totais coletivos. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
+    "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Com filtro de parlamentar ou voto, só há placar quando a fonte informa os totais coletivos. Use `senado_obter_votacao` com codigoVotacao e ano da decisão para o detalhe individual. Para a sessão inteira, passe o código da sessão em codigoVotacao e siga proximaPagina até o fim.",
     {
       dias: z.number().int().min(1).max(365).optional().describe("Janela: votações dos últimos N dias (ignorado se dataInicio/dataFim forem informados)"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Data início (YYYYMMDD)"),

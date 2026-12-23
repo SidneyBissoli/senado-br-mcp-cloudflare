@@ -2,7 +2,7 @@
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
     "versao": "4.8.2",
-    "sha256": "0a8c0879feceb79cd42757ab3a6a74672777c6fe67540a8695cee678547e270b",
+    "sha256": "44cf8ccc113234d94c32b3ed8e7d622052d463bc5d8ba7e2671361962996686a",
     "conteudo": {
       "full": {
         "initialize": {
@@ -19031,7 +19031,7 @@
               "readOnlyHint": true,
               "title": "Detalhar votação"
             },
-            "description": "Obtém detalhes de uma votação de **plenário**, incluindo votos nominais. `codigoVotacao` aceita OS DOIS códigos que a fonte publica para a mesma votação: o `codigoVotacao` de 4 dígitos (ex.: 7101 — o que `senado_search_votacoes` e `senado_votacoes_senador` devolvem nesse campo) ou o `codigoSessao` de 6 dígitos da sessão plenária (ex.: 581816). Com o código da votação retorna aquela votação; com o da sessão retorna `{ codigoSessao, count, votacoes }` com todas as votações da sessão. Cada votação traz placar, `resultado` legível + `resultadoCodigo` bruto, `secreta` e `votos[]` (`codigoSenador`, `nomeSenador`, `partido`, `uf`, `voto`). Resolver o código de 4 dígitos exige varrer uma janela temporal: por padrão a janela recente da fonte (~12 meses); para votação mais antiga informe `ano`. Código que não existe em nenhum dos dois espaços retorna erro — nunca lista vazia. Atenção: códigos de `senado_votacao_comissao` e o `codigoVotacao` de `senado_orientacao_bancada` pertencem a OUTROS espaços de numeração e não são válidos aqui.",
+            "description": "Obtém detalhes de uma votação de **plenário**, incluindo votos nominais. `codigoVotacao` aceita OS DOIS códigos que a fonte publica para a mesma votação: o `codigoVotacao` de 4 dígitos (ex.: 7101 — o que `senado_search_votacoes` e `senado_votacoes_senador` devolvem nesse campo) ou o `codigoSessao` de 6 dígitos da sessão plenária (ex.: 581816). Com o código da votação retorna aquela votação; com o da sessão retorna `{ codigoSessao, count, votacoes }` com as votações da página e total de decisões. Siga proximaPagina com o mesmo limite e reúna votos por código e trecho.inicio. Só classe=divulgado revela o voto. Participação e outros registros não indicam a escolha. Cada votação traz placar, `resultado` legível + `resultadoCodigo` bruto, `secreta` e `votos[]` (`codigoSenador`, `nomeSenador`, `partido`, `uf`, `voto`). Resolver o código de 4 dígitos exige varrer uma janela temporal: por padrão a janela recente da fonte (~12 meses); para votação mais antiga informe `ano`. Código que não existe em nenhum dos dois espaços retorna erro — nunca lista vazia. Atenção: códigos de `senado_votacao_comissao` e o `codigoVotacao` de `senado_orientacao_bancada` pertencem a OUTROS espaços de numeração e não são válidos aqui.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -19044,6 +19044,20 @@
                 },
                 "codigoVotacao": {
                   "description": "Código da votação (4 dígitos, ex. 7101) OU o codigoSessao da sessão plenária (6 dígitos, ex. 581816) — os dois são aceitos",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "limite": {
+                  "default": 50,
+                  "description": "Máximo de votações por página. Mantenha o mesmo limite ao continuar.",
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pagina": {
+                  "default": 1,
+                  "description": "Página de votações. Siga proximaPagina até null.",
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
@@ -24559,7 +24573,7 @@
               "readOnlyHint": true,
               "title": "Pesquisar votações"
             },
-            "description": "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Com filtro de parlamentar ou voto, só há placar quando a fonte informa os totais coletivos. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
+            "description": "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Com filtro de parlamentar ou voto, só há placar quando a fonte informa os totais coletivos. Use `senado_obter_votacao` com codigoVotacao e ano da decisão para o detalhe individual. Para a sessão inteira, passe o código da sessão em codigoVotacao e siga proximaPagina até o fim.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -30494,7 +30508,7 @@
               "readOnlyHint": true,
               "title": "Votações de um senador"
             },
-            "description": "Lista registros de votação de um senador. `count` inclui voto divulgado, participação sem sentido publicado e outras ocorrências. Sigilo é uma dimensão separada. Nunca atribua o resultado coletivo ao senador. Retorna `{ periodo, count, resumo, votos }`, cada registro com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` — os dois códigos são aceitos, e `codigoSessao` resolve direto.",
+            "description": "Lista registros de votação de um senador. `count` inclui voto divulgado, participação sem sentido publicado e outras ocorrências. Sigilo é uma dimensão separada. Nunca atribua o resultado coletivo ao senador. Retorna `{ periodo, count, resumo, votos }`, cada registro com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` com `codigoVotacao` e o ano da decisão. Para a sessão inteira, passe o valor de `codigoSessao` em `codigoVotacao` e siga proximaPagina até o fim.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -30939,7 +30953,7 @@
               "readOnlyHint": true,
               "title": "Votos de uma matéria"
             },
-            "description": "Obtém as votações de uma matéria pelo `codigoMateria`. Retorna `{ codigoMateria, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
+            "description": "Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -30954,6 +30968,20 @@
                   "default": false,
                   "description": "Incluir votos nominais de cada senador",
                   "type": "boolean"
+                },
+                "limite": {
+                  "default": 50,
+                  "description": "Máximo de votações por página. Mantenha o mesmo limite ao continuar.",
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pagina": {
+                  "default": 1,
+                  "description": "Página de votações. Siga proximaPagina até null.",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 }
               },
               "required": [
@@ -39868,7 +39896,7 @@
               "readOnlyHint": true,
               "title": "Detalhar votação"
             },
-            "description": "Obtém detalhes de uma votação de **plenário**, incluindo votos nominais. `codigoVotacao` aceita OS DOIS códigos que a fonte publica para a mesma votação: o `codigoVotacao` de 4 dígitos (ex.: 7101 — o que `senado_search_votacoes` e `senado_votacoes_senador` devolvem nesse campo) ou o `codigoSessao` de 6 dígitos da sessão plenária (ex.: 581816). Com o código da votação retorna aquela votação; com o da sessão retorna `{ codigoSessao, count, votacoes }` com todas as votações da sessão. Cada votação traz placar, `resultado` legível + `resultadoCodigo` bruto, `secreta` e `votos[]` (`codigoSenador`, `nomeSenador`, `partido`, `uf`, `voto`). Resolver o código de 4 dígitos exige varrer uma janela temporal: por padrão a janela recente da fonte (~12 meses); para votação mais antiga informe `ano`. Código que não existe em nenhum dos dois espaços retorna erro — nunca lista vazia. Atenção: códigos de `senado_votacao_comissao` e o `codigoVotacao` de `senado_orientacao_bancada` pertencem a OUTROS espaços de numeração e não são válidos aqui.",
+            "description": "Obtém detalhes de uma votação de **plenário**, incluindo votos nominais. `codigoVotacao` aceita OS DOIS códigos que a fonte publica para a mesma votação: o `codigoVotacao` de 4 dígitos (ex.: 7101 — o que `senado_search_votacoes` e `senado_votacoes_senador` devolvem nesse campo) ou o `codigoSessao` de 6 dígitos da sessão plenária (ex.: 581816). Com o código da votação retorna aquela votação; com o da sessão retorna `{ codigoSessao, count, votacoes }` com as votações da página e total de decisões. Siga proximaPagina com o mesmo limite e reúna votos por código e trecho.inicio. Só classe=divulgado revela o voto. Participação e outros registros não indicam a escolha. Cada votação traz placar, `resultado` legível + `resultadoCodigo` bruto, `secreta` e `votos[]` (`codigoSenador`, `nomeSenador`, `partido`, `uf`, `voto`). Resolver o código de 4 dígitos exige varrer uma janela temporal: por padrão a janela recente da fonte (~12 meses); para votação mais antiga informe `ano`. Código que não existe em nenhum dos dois espaços retorna erro — nunca lista vazia. Atenção: códigos de `senado_votacao_comissao` e o `codigoVotacao` de `senado_orientacao_bancada` pertencem a OUTROS espaços de numeração e não são válidos aqui.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -39881,6 +39909,20 @@
                 },
                 "codigoVotacao": {
                   "description": "Código da votação (4 dígitos, ex. 7101) OU o codigoSessao da sessão plenária (6 dígitos, ex. 581816) — os dois são aceitos",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "limite": {
+                  "default": 50,
+                  "description": "Máximo de votações por página. Mantenha o mesmo limite ao continuar.",
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pagina": {
+                  "default": 1,
+                  "description": "Página de votações. Siga proximaPagina até null.",
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
@@ -41696,7 +41738,7 @@
               "readOnlyHint": true,
               "title": "Pesquisar votações"
             },
-            "description": "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Com filtro de parlamentar ou voto, só há placar quando a fonte informa os totais coletivos. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
+            "description": "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Com filtro de parlamentar ou voto, só há placar quando a fonte informa os totais coletivos. Use `senado_obter_votacao` com codigoVotacao e ano da decisão para o detalhe individual. Para a sessão inteira, passe o código da sessão em codigoVotacao e siga proximaPagina até o fim.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -43125,7 +43167,7 @@
               "readOnlyHint": true,
               "title": "Votações de um senador"
             },
-            "description": "Lista registros de votação de um senador. `count` inclui voto divulgado, participação sem sentido publicado e outras ocorrências. Sigilo é uma dimensão separada. Nunca atribua o resultado coletivo ao senador. Retorna `{ periodo, count, resumo, votos }`, cada registro com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` — os dois códigos são aceitos, e `codigoSessao` resolve direto.",
+            "description": "Lista registros de votação de um senador. `count` inclui voto divulgado, participação sem sentido publicado e outras ocorrências. Sigilo é uma dimensão separada. Nunca atribua o resultado coletivo ao senador. Retorna `{ periodo, count, resumo, votos }`, cada registro com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` com `codigoVotacao` e o ano da decisão. Para a sessão inteira, passe o valor de `codigoSessao` em `codigoVotacao` e siga proximaPagina até o fim.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -43578,7 +43620,7 @@
               "readOnlyHint": true,
               "title": "Votos de uma matéria"
             },
-            "description": "Obtém as votações de uma matéria pelo `codigoMateria`. Retorna `{ codigoMateria, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
+            "description": "Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -43593,6 +43635,20 @@
                   "default": false,
                   "description": "Incluir votos nominais de cada senador",
                   "type": "boolean"
+                },
+                "limite": {
+                  "default": 50,
+                  "description": "Máximo de votações por página. Mantenha o mesmo limite ao continuar.",
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "pagina": {
+                  "default": 1,
+                  "description": "Página de votações. Siga proximaPagina até null.",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 }
               },
               "required": [

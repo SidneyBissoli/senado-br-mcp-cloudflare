@@ -48,8 +48,8 @@ export function buildVotosSenador(senador: string, periodo?: string): string {
     "Passos:",
     `1. Resolva o senador com \`senado_listar_senadores\` (\`nome: "${senador}"\`) e pegue o \`codigo\`.`,
     `2. Chame \`senado_votacoes_senador\` com esse \`codigoSenador\`${periodo && periodo.trim() ? ` e o período (\`dataInicio\`/\`dataFim\` em YYYYMMDD cobrindo ${periodo})` : ""}.`,
-    "3. (Opcional) Para detalhar uma votação específica, use `senado_obter_votacao` com o `codigoVotacao`.",
-    "4. Resuma o posicionamento: total de votos Sim/Não/Abstenção, e destaque votações relevantes com a matéria e o resultado.",
+    "3. (Opcional) Para detalhar uma votação específica, use `senado_obter_votacao` com o `codigoVotacao` e o ano em que ocorreu. Para a sessão inteira, passe o valor de `codigoSessao` em `codigoVotacao` e siga `proximaPagina` com o mesmo limite.",
+    "4. Só conte votos divulgados. Separe presença, participação sob sigilo e demais registros. Resuma o posicionamento com o total de votos Sim/Não/Abstenção, e destaque votações relevantes com a matéria e o resultado.",
   ].join("\n");
 }
 

@@ -41,3 +41,10 @@ export function computarPlacar(
   }
   return { sim, nao, abstencao };
 }
+
+/** A presença em uma votação secreta não revela a escolha individual. */
+export function classeDoVoto(sigla: unknown, secreta: boolean) {
+  const codigo = normalizeText(sigla);
+  return codigo === "votou" ? "participação"
+    : !secreta && ["sim", "nao", "abstencao"].includes(codigo) ? "divulgado" : "outro";
+}
