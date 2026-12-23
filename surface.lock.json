@@ -2,7 +2,7 @@
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
     "versao": "4.8.2",
-    "sha256": "ea28d416f6a55f404241baaceed367c6478635605b5870e3dfaacbb6dcfb6895",
+    "sha256": "0a8c0879feceb79cd42757ab3a6a74672777c6fe67540a8695cee678547e270b",
     "conteudo": {
       "full": {
         "initialize": {
@@ -22274,6 +22274,37 @@
                   ],
                   "type": "string"
                 },
+                "integra": {
+                  "additionalProperties": false,
+                  "description": "Se textoAbreviado, copie uma entrada de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false.",
+                  "properties": {
+                    "campo": {
+                      "enum": [
+                        "ementa",
+                        "resultado",
+                        "parecer",
+                        "identificacao"
+                      ],
+                      "type": "string"
+                    },
+                    "codigoSessao": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "item": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "codigoSessao",
+                    "item",
+                    "campo"
+                  ],
+                  "type": "object"
+                },
                 "limite": {
                   "default": 10,
                   "description": "Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)",
@@ -22283,7 +22314,7 @@
                 },
                 "pagina": {
                   "default": 1,
-                  "description": "Página de sessões (padrão 1)",
+                  "description": "Página de sessões (padrão 1). Siga proximaPagina com o mesmo limite até null, mesmo se count=total. Conte cada sessão uma vez.",
                   "maximum": 9007199254740991,
                   "minimum": 1,
                   "type": "integer"
@@ -40300,6 +40331,37 @@
                   ],
                   "type": "string"
                 },
+                "integra": {
+                  "additionalProperties": false,
+                  "description": "Se textoAbreviado, copie uma entrada de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false.",
+                  "properties": {
+                    "campo": {
+                      "enum": [
+                        "ementa",
+                        "resultado",
+                        "parecer",
+                        "identificacao"
+                      ],
+                      "type": "string"
+                    },
+                    "codigoSessao": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "item": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "codigoSessao",
+                    "item",
+                    "campo"
+                  ],
+                  "type": "object"
+                },
                 "limite": {
                   "default": 10,
                   "description": "Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)",
@@ -40309,7 +40371,7 @@
                 },
                 "pagina": {
                   "default": 1,
-                  "description": "Página de sessões (padrão 1)",
+                  "description": "Página de sessões (padrão 1). Siga proximaPagina com o mesmo limite até null, mesmo se count=total. Conte cada sessão uma vez.",
                   "maximum": 9007199254740991,
                   "minimum": 1,
                   "type": "integer"

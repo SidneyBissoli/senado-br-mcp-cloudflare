@@ -11,7 +11,7 @@
 import type { SenadoToolHost } from "../tool-host.js";
 import { colecaoOficial } from "../utils/upstream-parse.js";
 import { paginar } from "../utils/paginar.js";
-import { continuacao, paginarPorTamanho } from "../utils/paginar-tamanho.js";
+import { continuacao, paginarPorTamanho, partesDoTexto } from "../utils/paginar-tamanho.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -147,7 +147,9 @@ export function parseSessaoResultado(s: any) {
 }
 
 type SessaoResultado = ReturnType<typeof parseSessaoResultado>;
-type TrechoSessao = SessaoResultado & { primeiroItem?: number; totalItens?: number };
+const camposDeTexto = ["ementa", "resultado", "parecer", "identificacao"] as const;
+type Campo = typeof camposDeTexto[number];
+type TrechoSessao = SessaoResultado & { primeiroItem?: number; totalItens?: number; camposAbreviados?: Campo[] };
 
 // Dez/2026: 183 itens (mediana 795 caracteres, máximo 2.062), sessões de até
 // 34.603 após projeção. Reserva espaço fora do orçamento para o envelope MCP.
@@ -177,11 +179,15 @@ export function trechosDaSessao(sessao: SessaoResultado): TrechoSessao[] {
     }
     if (fim === inicio) {
       // Um item sozinho maior que a página. Marca cada campo abreviado.
-      const parte = trecho(inicio + 1);
+      const parte: TrechoSessao = trecho(inicio + 1);
       const item = { ...parte.itens[0] };
-      for (const campo of ["ementa", "resultado", "parecer", "identificacao"] as const) {
+      parte.camposAbreviados = [];
+      for (const campo of camposDeTexto) {
         const texto = item[campo];
-        if (typeof texto === "string" && texto.length > 1500) item[campo] = texto.slice(0, 1500) + "… [texto abreviado]";
+        if (typeof texto === "string" && texto.length > 1500) {
+          parte.camposAbreviados.push(campo);
+          item[campo] = texto.slice(0, 1500).replace(/[\uD800-\uDBFF]$/, "") + "… [texto abreviado]";
+        }
       }
       parte.itens = [item];
       trechos.push(parte);
@@ -211,13 +217,37 @@ export function paginarResultado(todas: SessaoResultado[], escopo: string, limit
     }
   }
   const sessoes = paginas[pagina - 1] ?? [];
+  const prox = continuacao(pagina, pagina < paginas.length);
+  const abreviados = sessoes.flatMap(s => (s.camposAbreviados ?? []).map(campo =>
+    ({ codigoSessao: s.codigoSessao, item: s.primeiroItem!, campo })));
+  const aviso = [
+    prox.aviso && `Página ${pagina} de ${paginas.length}. ${prox.aviso}`,
+    ...abreviados.map(ref => `Há texto abreviado. Para a íntegra, mantenha a data e o escopo, use integra=${JSON.stringify(ref)} e recomece em pagina=1.`),
+  ].filter(Boolean).join(" ");
   return {
-    total: filtradas.length, count: sessoes.length, pagina, sessoes,
+    total: filtradas.length, count: sessoes.length, unidade: "sessões", ...prox, sessoes,
     ...(escopo === "mes" && { sessoesSemItensOmitidas: todas.length - filtradas.length }),
-    ...(pagina < paginas.length && {
-      aviso: `Página ${pagina} de ${paginas.length}. Use pagina=${pagina + 1} com o mesmo limite para continuar.`,
-    }),
+    ...(abreviados.length > 0 && { textoAbreviado: true, abreviados }),
+    ...(aviso && { aviso }),
   };
+}
+
+const consultaIntegra = z.strictObject({
+  codigoSessao: z.number().int().positive(), item: z.number().int().positive(), campo: z.enum(camposDeTexto),
+});
+
+/** Reabre o campo na projeção original, sem depender de estado da chamada anterior. */
+export function textoDoItem(sessoes: SessaoResultado[], integra: z.infer<typeof consultaIntegra>, pagina: number) {
+  const candidatas = sessoes.filter(s => s.codigoSessao === integra.codigoSessao);
+  if (candidatas.length !== 1) return null;
+  const texto = candidatas[0].itens[integra.item - 1]?.[integra.campo];
+  if (typeof texto !== "string") return null;
+  // Cada unidade pode ocupar seis caracteres no JSON, por exemplo um controle.
+  const partes = partesDoTexto(texto, 11_000);
+  let atual = partes.next();
+  for (let i = 1; i < pagina && !atual.done; i++) atual = partes.next();
+  return { integra, ...continuacao(pagina, !atual.done && !partes.next().done), unidade: "unidades UTF-16",
+    ...(atual.value ?? { texto: "", inicio: 0, fim: 0, total: texto.length }) };
 }
 
 /** Parse an orientacaoBancada votacao item (flat camelCase). */
@@ -562,7 +592,8 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
       data: z.string().regex(/^\d{8}$/).describe("Data da sessão (YYYYMMDD); para escopo=mes, qualquer dia do mês"),
       escopo: z.enum(["sf", "cn", "mes"]).optional().default("sf").describe("sf = Senado no dia; cn = Congresso no dia; mes = resumo do mês"),
       limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)"),
-      pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1)"),
+      integra: consultaIntegra.optional().describe("Se textoAbreviado, copie uma entrada de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false."),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1). Siga proximaPagina com o mesmo limite até null, mesmo se count=total. Conte cada sessão uma vez."),
     },
     async (params) => {
       try {
@@ -584,6 +615,11 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           reference_period: escopo === "mes" ? carimboDoMes(data) : carimboDoDia(data),
           retrieved_at: fetchedAt,
         });
+        if (params.integra) {
+          const parte = textoDoItem(sessoes, params.integra, params.pagina ?? 1);
+          if (!parte) return toolError("Referência de texto não encontrada ou ambígua. Confira a data, a sessão, a posição e o campo.", "nao_encontrado");
+          return resultWithProvenance({ data, escopo, ...parte }, prov);
+        }
         const pagina = paginarResultado(sessoes, escopo, params.limite ?? 10, params.pagina ?? 1);
         return resultWithProvenance({ data, escopo, ...pagina }, escopo === "mes"
           ? derivado(prov, "O servidor contou e omitiu as sessões sem itens na resposta mensal.") : prov);
