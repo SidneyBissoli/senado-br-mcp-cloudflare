@@ -525,7 +525,9 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F2. senado_resultado_plenario
   server.tool(
     "senado_resultado_plenario",
-    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Em `mes`, omite sessões sem itens e informa `sessoesSemItensOmitidas`. O tamanho pode reduzir a página. Mantenha `limite` ao avançar. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`; orientação de bancada via `senado_orientacao_bancada`.",
+    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Em `mes`, omite sessões sem itens e informa `sessoesSemItensOmitidas`. O tamanho pode reduzir a página. Mantenha `limite` ao avançar. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`." +
+      (server.toolProfile === "openai-app" ? " A orientação de bancada exige o perfil completo."
+        : " Para orientação de bancada use `senado_orientacao_bancada`."),
     {
       data: z.string().regex(/^\d{8}$/).describe("Data da sessão (YYYYMMDD); para escopo=mes, qualquer dia do mês"),
       escopo: z.enum(["sf", "cn", "mes"]).optional().default("sf").describe("sf = Senado no dia; cn = Congresso no dia; mes = resumo do mês"),
@@ -693,7 +695,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F6. senado_encontro_plenario
   server.tool(
     "senado_encontro_plenario",
-    "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e se listam paginados em `senado_discursos_plenario`. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
+    "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e a lista paginada de discursos está disponível no perfil completo. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
     {
       codigo: z.number().int().positive().describe("Código do encontro/sessão"),
       secao: z.enum(["detalhes", "pauta", "resultado", "resumo"]).optional().default("detalhes").describe("Qual seção do encontro consultar"),
@@ -733,7 +735,9 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
                 usosDaPalavraOmitidos: codigos.size,
                 aviso:
                   `${codigos.size} usos da palavra (quem falou e o resumo) foram omitidos — passavam do tamanho que o cliente recebe. ` +
-                  "Liste-os, paginados, em senado_discursos_plenario com a data da sessão; o texto integral de cada um sai em senado_discurso_texto.",
+                  (server.toolProfile === "openai-app"
+                    ? "Consulte senado_notas_taquigraficas com tipo=sessao e id igual ao código da sessão, se houver notas disponíveis. A lista de discursos exige o perfil completo."
+                    : "Liste-os em senado_discursos_plenario com a data da sessão. Para o texto integral, use senado_discurso_texto."),
               }
             : {}),
         }, prov);

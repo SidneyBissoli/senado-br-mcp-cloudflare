@@ -6,6 +6,7 @@
  * are exported as pure functions so tests can target them without a transport.
  */
 
+import type { SenadoToolProfile } from "./app-surface.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
@@ -54,7 +55,7 @@ export function buildVotosSenador(senador: string, periodo?: string): string {
 }
 
 /** Workflow: panorama da participação cidadã no e-Cidadania. */
-export function buildPanoramaEcidadania(): string {
+export function buildPanoramaEcidadania(perfil: SenadoToolProfile = "full"): string {
   return [
     "Tarefa: montar um panorama da participação cidadã atual no portal e-Cidadania do Senado.",
     "",
@@ -62,12 +63,16 @@ export function buildPanoramaEcidadania(): string {
     "1. `senado_ecidadania_listar_consultas` para as consultas públicas abertas (votos sim/não).",
     "2. `senado_ecidadania_consultas_analise` com `modo: \"consenso\"` e depois `modo: \"polarizada\"` para os temas de maior concordância e os mais divididos.",
     "3. `senado_ecidadania_listar_ideias` com `ordenarPor: \"apoios\"`, `ordem: \"desc\"`, `status: \"aberta\"` para as ideias legislativas mais apoiadas.",
-    "4. `senado_ecidadania_listar_eventos` com `ordenarPor: \"comentarios\"`, `ordem: \"desc\"` para os eventos com mais participação.",
-    "5. Sintetize: temas de consenso, temas polêmicos, ideias em destaque e eventos relevantes — com os números de participação.",
+    ...(perfil === "openai-app" ? [
+      "4. Sintetize as consultas e ideias. Indique a cobertura e a data dos dados. A lista de eventos só está disponível no perfil completo.",
+    ] : [
+      "4. `senado_ecidadania_listar_eventos` com `ordenarPor: \"comentarios\"`, `ordem: \"desc\"` para os eventos com mais participação.",
+      "5. Sintetize: temas de consenso, temas polêmicos, ideias em destaque e eventos relevantes — com os números de participação.",
+    ]),
   ].join("\n");
 }
 
-export function registerPrompts(server: McpServer) {
+export function registerPrompts(server: McpServer, perfil: SenadoToolProfile = "full") {
   server.registerPrompt(
     "senado_gastos_senador",
     {
@@ -118,10 +123,11 @@ export function registerPrompts(server: McpServer) {
     "senado_panorama_ecidadania",
     {
       title: "Panorama do e-Cidadania",
-      description: "Guia o passo a passo para consolidar consultas (consenso/polarização), ideias e eventos populares do portal e-Cidadania.",
+      description: perfil === "openai-app" ? "Orienta a análise das consultas públicas e ideias legislativas."
+        : "Guia o passo a passo para consolidar consultas (consenso/polarização), ideias e eventos populares do portal e-Cidadania.",
     },
     () => ({
-      messages: [{ role: "user", content: { type: "text", text: buildPanoramaEcidadania() } }],
+      messages: [{ role: "user", content: { type: "text", text: buildPanoramaEcidadania(perfil) } }],
     }),
   );
 }

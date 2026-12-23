@@ -40,7 +40,7 @@ const dataDeliberacao = z.string().regex(/^(\d{8}|\d{4}-\d{2}-\d{2})$/).refine(
 export const filtrosDeliberacao = {
   dataInicioDeliberacao: dataDeliberacao.optional().describe("Data inicial da decisão (YYYYMMDD ou YYYY-MM-DD). Informe também a final para delimitar o período de até um ano."),
   dataFimDeliberacao: dataDeliberacao.optional().describe("Data final da decisão (YYYYMMDD ou YYYY-MM-DD). Com uma data só, a fonte pode limitar a busca a um ano."),
-  siglaTipoDeliberacao: z.string().trim().min(1).optional().describe("Tipo de decisão, como APROVADA_NO_PLENARIO, RETIRADO_PELO_AUTOR ou PREJUDICADO. Consulte senado_tabelas_processo (tabela tipos-decisao) quando disponível. Combine com datas ou outro critério."),
+  siglaTipoDeliberacao: z.string().trim().min(1).optional().describe("Tipo de decisão, como APROVADA_NO_PLENARIO, RETIRADO_PELO_AUTOR ou PREJUDICADO. A tabela tipos-decisao está disponível apenas no perfil completo. Combine com datas ou outro critério."),
 };
 
 type Deliberacao = { [K in keyof typeof filtrosDeliberacao]?: string };

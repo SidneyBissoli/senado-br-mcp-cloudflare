@@ -65,7 +65,7 @@ export const SERVER_INSTRUCTIONS = [
 
 export const OPENAI_APP_SERVER_INSTRUCTIONS = [
   INSTRUCOES_COMUNS,
-  "Este perfil do ChatGPT Apps oferece um catálogo reduzido. Avise se meta.possivelDesatualizacao ou meta.amostraParcial for verdadeiro. A meta numérica de uma ideia é o objetivo de apoios. Para outras ferramentas, o perfil completo fica em /mcp.",
+  "Este perfil do ChatGPT Apps oferece um catálogo reduzido. Só chame ferramentas anunciadas neste perfil. Avise se meta.possivelDesatualizacao ou meta.amostraParcial for verdadeiro. A meta numérica de uma ideia é o objetivo de apoios. Para outras ferramentas, o perfil completo fica em /mcp.",
 ].join("\n");
 
 export const OPENAI_APP_TOOL_ALLOWLIST = new Set([

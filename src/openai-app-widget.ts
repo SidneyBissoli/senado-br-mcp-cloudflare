@@ -75,6 +75,13 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
+    .notice {
+      margin: 8px 14px;
+      border-left: 3px solid currentColor;
+      padding: 4px 10px;
+      overflow-wrap: anywhere;
+    }
+
     .wrap {
       padding: 14px;
     }
@@ -225,7 +232,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
   <script>
     (() => {
       const appRoot = document.getElementById("app");
-      const hiddenKeys = new Set(["provenance", "attribution", "meta"]);
+      const hiddenKeys = new Set(["provenance", "attribution", "meta", "aviso", "avisos", "abreviados", "temMais", "proximaPagina"]);
       const preferredTitleKeys = ["nome", "nomeParlamentar", "identificacao", "sigla", "titulo", "descricao", "ementa"];
       const priorityDetailKeys = [
         "identificacao",
@@ -290,7 +297,11 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       }
 
       function firstCollection(data) {
-        return publicEntries(data).find(([, value]) => Array.isArray(value) && value.length > 0) || null;
+        // O quadro por Casa pode aparecer antes da lista das comissões.
+        const listas = publicEntries(data).filter(([key, value]) => !/^aviso/i.test(key) && Array.isArray(value));
+        return listas.find(([key]) => key === "comissoes" || key === "sessoes") ||
+          listas.find(([, rows]) => rows.length === data.count) ||
+          listas.find(([, rows]) => rows.length > 0) || null;
       }
 
       function titleFromRecord(record, fallback) {
@@ -310,14 +321,33 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       }
 
       function subtitleFor(data, collection) {
-        const count = typeof data?.count === "number" ? data.count : null;
-        if (collection && count !== null) {
-          return count + " registro" + (count === 1 ? "" : "s") + " em " + labelFor(collection[0]).toLowerCase();
+        if (!collection) return "Dados oficiais retornados pela ferramenta";
+        const n = collection[1].length;
+        const cards = Math.min(n, 10);
+        const unidade = collection[0] === "sessoes" ? "sessões" : data.unidade || labelFor(collection[0]).toLowerCase();
+        const total = typeof data.total === "number" ? " · Total de " + unidade + " — " + data.total : "";
+        return cards + (cards === 1 ? " cartão" : " cartões") + " · " +
+          n + (n === 1 ? " registro recebido" : " registros recebidos") + total;
+      }
+
+      function renderNotices(data, parent) {
+        const messages = new Set();
+        for (const [key, value] of Object.entries(data)) {
+          if (/^aviso/i.test(key)) {
+            for (const text of Array.isArray(value) ? value : [value]) {
+              if (typeof text === "string" && text) messages.add(text);
+            }
+          }
         }
-        if (collection) {
-          return collection[1].length + " registro" + (collection[1].length === 1 ? "" : "s") + " exibido" + (collection[1].length === 1 ? "" : "s");
+        if (data.meta?.possivelDesatualizacao) messages.add("Os dados podem estar desatualizados. Confira a data da coleta.");
+        if (data.meta?.amostraParcial && !/amostra/i.test(String(data.aviso))) messages.add("Amostra parcial. Os resultados abrangem apenas os destaques.");
+        if (Number.isInteger(data.proximaPagina) && !String(data.aviso).includes("pagina=" + data.proximaPagina)) {
+          messages.add("Para continuar use pagina=" + data.proximaPagina + " com os mesmos filtros e limite.");
         }
-        return "Dados oficiais retornados pela ferramenta";
+        if (data.trecho && data.primeiroRegistro > 0) messages.add("Trecho do registro " + data.primeiroRegistro + " · " + data.trecho.inicio + " a " + data.trecho.fim + " de " + data.trecho.total);
+        if (data.sessoesSemItensOmitidas) messages.add("Sessões sem itens omitidas no mês — " + data.sessoesSemItensOmitidas);
+        if (typeof data.meta === "number") messages.add("Meta de apoios — " + asText(data.meta));
+        for (const text of messages) parent.appendChild(el("p", "notice", text));
       }
 
       function metricEntries(data, collection) {
@@ -401,6 +431,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
         head.appendChild(el("p", "sub", subtitleFor(data, collection)));
         appRoot.appendChild(head);
 
+        renderNotices(data, appRoot);
         const metrics = metricEntries(data, collection);
         if (metrics.length > 0) {
           const metricGrid = el("section", "metrics");
@@ -413,7 +444,11 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
           appRoot.appendChild(metricGrid);
         }
 
-        renderItems(data, collection, appRoot);
+        if (data.integra && typeof data.texto === "string") {
+          appRoot.appendChild(el("p", "notice", data.texto));
+        } else if (!collection || collection[1].length) {
+          renderItems(data, collection, appRoot);
+        }
         renderSource(data, appRoot);
       }
 

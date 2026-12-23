@@ -7,11 +7,20 @@
  * via registerResources(server). Content builders are exported for tests.
  */
 
+import { OPENAI_APP_TOOL_ALLOWLIST, type SenadoToolProfile } from "./app-surface.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { TIPOS_MATERIA, UFS } from "./tools/referencia.js";
 
 /** Overview guide: what the server does and which tool group to reach for. */
-export function buildGuia(): string {
+export function buildGuia(perfil: SenadoToolProfile = "full"): string {
+  if (perfil === "openai-app") return [
+    "# Guia do perfil reduzido",
+    "Para localizar um senador use senado_listar_senadores. Confira seus votos em senado_votacoes_senador e as despesas em senado_ceaps.",
+    "Para matérias e decisões, comece com senado_buscar_materias, senado_search_votacoes ou senado_resultado_plenario.",
+    "Consulte senado_reunioes_comissao antes de pedir detalhes. Para falas, procure senado_notas_taquigraficas se houver notas da sessão ou reunião.",
+    "Para participação cidadã use senado_ecidadania_listar_consultas e senado_ecidadania_listar_ideias. Confira amostra e validade antes de comparar totais.",
+    "Quando houver proximaPagina, mantenha os filtros e o limite até temMais=false. Consulte senado://catalogo para as ferramentas deste perfil.",
+  ].join("\n\n");
   return `# Senado BR MCP — guia de uso
 
 Servidor MCP de dados abertos do Senado Federal (API legislativa, API administrativa e portal
@@ -56,7 +65,11 @@ leia a descrição do tool para os valores aceitos.`;
 }
 
 /** Compact grouped catalog of all 69 tools. */
-export function buildCatalogo(): string {
+export function buildCatalogo(perfil: SenadoToolProfile = "full"): string {
+  if (perfil === "openai-app") return [
+    `# Catálogo do perfil reduzido (${OPENAI_APP_TOOL_ALLOWLIST.size} ferramentas)`,
+    ...Array.from(OPENAI_APP_TOOL_ALLOWLIST, nome => "- " + nome),
+  ].join("\n");
   return `# Catálogo de ferramentas (69)
 
 A — Senadores (5): senado_listar_senadores, senado_obter_senador, senado_votacoes_senador, senado_senador_historico, senado_senadores_afastados
@@ -116,7 +129,7 @@ export function buildGlossario(): string {
 - Legislatura — período de 4 anos; a 57ª vai de 2023 a 2027`;
 }
 
-export function registerResources(server: McpServer) {
+export function registerResources(server: McpServer, perfil: SenadoToolProfile = "full") {
   server.registerResource(
     "guia",
     "senado://guia",
@@ -125,7 +138,7 @@ export function registerResources(server: McpServer) {
       description: "Visão geral do servidor e qual ferramenta usar para cada objetivo.",
       mimeType: "text/markdown",
     },
-    (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: buildGuia() }] }),
+    (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: buildGuia(perfil) }] }),
   );
 
   server.registerResource(
@@ -133,10 +146,10 @@ export function registerResources(server: McpServer) {
     "senado://catalogo",
     {
       title: "Catálogo de ferramentas",
-      description: "Lista das 69 ferramentas agrupadas por domínio.",
+      description: perfil === "openai-app" ? "Ferramentas disponíveis no perfil reduzido." : "Lista das 69 ferramentas agrupadas por domínio.",
       mimeType: "text/markdown",
     },
-    (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: buildCatalogo() }] }),
+    (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: buildCatalogo(perfil) }] }),
   );
 
   server.registerResource(
