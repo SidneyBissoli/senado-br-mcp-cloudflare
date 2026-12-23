@@ -194,8 +194,8 @@ export function caminhoAgenda({ inicio, fim }: Fatia) {
 }
 
 /** Descarta pautas e documentos ANTES de guardar no L0 e no L1. */
-export function projetarAgenda(resposta: any) {
-  return ensureArray(resposta?.AgendaReuniao?.reunioes?.reuniao).map((re: any) => ({
+export function projetarAgenda(resposta: unknown) {
+  return digArrayRoot(resposta, [["AgendaReuniao", "reunioes", "reuniao"]], "agenda de comissões").map((re: any) => ({
     ...parseReuniaoDaAgenda(re),
     comissao: { sigla: String(re.colegiadoCriador?.sigla || ""), nome: re.colegiadoCriador?.nome || "" },
   }));
