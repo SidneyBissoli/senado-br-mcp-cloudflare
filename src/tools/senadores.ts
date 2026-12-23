@@ -9,6 +9,7 @@
 
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
+import { paginar } from "../utils/paginar.js";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validation.js";
@@ -539,8 +540,10 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A1. senado_listar_senadores (filtro `nome` substitui a antiga busca por nome)
   server.tool(
     "senado_listar_senadores",
-    "Use para pedidos como 'liste os senadores em exercício', 'senadores atuais', 'lista atual de senadores' ou filtros por UF/partido. Lista senadores em exercício, fora de exercício ou de uma legislatura específica, com filtros opcionais por `nome`, `uf` e `partido`. Retorna `{ count, senadores }`, cada item com `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio`, mais proveniência oficial da lista lida. `emExercicio` é a situação de HOJE: sem `legislatura`, `true` (padrão) lista os em exercício (titulares e suplentes que assumiram a vaga) e `false` lista os fora de exercício (titulares licenciados e suplentes fora da vaga — a mesma lista de `senado_senadores_afastados`); com `legislatura`, omitido traz a legislatura inteira e `true`/`false` filtra pela situação de hoje. `partido` no item é o atual (ou o último) que a lista da fonte traz. Com `legislatura`, cada item traz também `partidosNaLegislatura` (filiações com data dentro dela) e, quando houver, `partidosSemData` (filiações que a fonte não data: comuns até a 48ª), e o filtro `partido` usa essas filiações, não o partido atual: cada resultado vem com `filiacoes` (`partido`/`dataFiliacao`/`dataDesfiliacao`), `semPartidoNaFonte` diz quantas pessoas ficaram de fora por não terem partido publicado e `aviso` explica as ressalvas. `nome` faz correspondência parcial ignorando acentos/maiúsculas (use quando você só tem o nome e precisa do `codigo`); `uf`/`partido` filtram localmente. Use o `codigo` em `senado_obter_senador` ou `senado_votacoes_senador`.",
+    "Use para pedidos como 'liste os senadores em exercício', 'senadores atuais', 'lista atual de senadores' ou filtros por UF/partido. Lista senadores em exercício, fora de exercício ou de uma legislatura específica, com filtros opcionais por `nome`, `uf` e `partido`. Retorna a lista inteira por padrão. Use `limite` e `pagina` para reduzir a resposta. `total` conta todos os resultados filtrados e `count` conta os itens de `senadores` na página. Cada item traz `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio`, mais proveniência oficial da lista lida. `emExercicio` é a situação de HOJE: sem `legislatura`, `true` (padrão) lista os em exercício (titulares e suplentes que assumiram a vaga) e `false` lista os fora de exercício (titulares licenciados e suplentes fora da vaga — a mesma lista de `senado_senadores_afastados`); com `legislatura`, omitido traz a legislatura inteira e `true`/`false` filtra pela situação de hoje. `partido` no item é o atual (ou o último) que a lista da fonte traz. Com `legislatura`, cada item traz também `partidosNaLegislatura` (filiações com data dentro dela) e, quando houver, `partidosSemData` (filiações que a fonte não data: comuns até a 48ª), e o filtro `partido` usa essas filiações, não o partido atual: cada resultado vem com `filiacoes` (`partido`/`dataFiliacao`/`dataDesfiliacao`), `semPartidoNaFonte` diz quantas pessoas ficaram de fora por não terem partido publicado e `aviso` explica as ressalvas. `nome` faz correspondência parcial ignorando acentos/maiúsculas (use quando você só tem o nome e precisa do `codigo`); `uf`/`partido` filtram localmente. Use o `codigo` em `senado_obter_senador` ou `senado_votacoes_senador`.",
     {
+      limite: z.number().int().min(1).max(100).optional().describe("Itens por página, de 1 a 100. Sem limite e sem pagina, retorna a lista completa."),
+      pagina: z.number().int().min(1).max(1000000).optional().describe("Página a partir de 1. Quando informada sozinha usa 50 itens por página."),
       emExercicio: z.boolean().optional().describe("Situação de hoje: true = em exercício (padrão sem `legislatura`), false = fora de exercício. Com `legislatura`, omitido = todos"),
       legislatura: z.number().int().min(1).optional().describe("Número da legislatura (ex: 57 para 2023-2027)"),
       nome: z.string().optional().describe("Nome ou parte do nome (busca parcial, sem acento)"),
@@ -571,11 +574,18 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
         );
         const filtro = partido ? filtrarPorPartido(pessoas, partido, legislatura) : null;
         const prov = provenanceDaListagem(baseUrl, params, principal, atual);
-        const saida = (filtro?.pessoas ?? pessoas).map(comPartidosDaEpoca);
+        const todos = filtro?.pessoas ?? pessoas;
+        const parte = params.limite !== undefined || params.pagina !== undefined
+          ? paginar(todos, params.limite ?? 50, params.pagina ?? 1, "senadores")
+          : undefined;
+        const saida = (parte?.itens ?? todos).map(comPartidosDaEpoca);
+        const aviso = [filtro?.aviso, parte?.aviso].filter(Boolean).join(" ");
         return resultWithProvenance({
           count: saida.length,
+          total: todos.length,
+          pagina: parte?.pagina ?? 1,
           ...(filtro ? { semPartidoNaFonte: filtro.semPartidoNaFonte } : {}),
-          ...(filtro?.aviso ? { aviso: filtro.aviso } : {}),
+          ...(aviso ? { aviso } : {}),
           senadores: saida,
         }, prov);
       } catch (e) {

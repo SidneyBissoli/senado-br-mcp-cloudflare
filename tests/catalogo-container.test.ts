@@ -51,3 +51,24 @@ it("pagina no D1 sem perder ordem, totais nem itens anteriores à projeção", a
     }
   } finally { sqlite.close(); }
 });
+
+it("aceita paginação nos dois perfis e recusa valores fora dos limites", async () => {
+  for (const toolProfile of ["full", "openai-app"] as const) {
+    const server = createServer({} as never, undefined, { toolProfile });
+    const client = new Client({ name: "pagina", version: "1" });
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(st), client.connect(ct)]);
+    try {
+      const { tools } = await client.listTools();
+      const name = "senado_listar_senadores";
+      const schema = tools.find(t => t.name === name)!.inputSchema;
+      expect(schema.properties).toHaveProperty("limite");
+      expect(schema.properties).toHaveProperty("pagina");
+      for (const args of [{ limite: 0 }, { limite: 101 }, { pagina: 0 }, { pagina: 1.5 }]) {
+        const result = await client.callTool({ name, arguments: args });
+        expect(result.isError).toBe(true);
+        expect(result.structuredContent).toBeUndefined();
+      }
+    } finally { await client.close(); await server.close(); }
+  }
+});
