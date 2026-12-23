@@ -8,6 +8,7 @@
  * and filters/aggregates in the Worker — never returning the raw dump.
  */
 
+import { ptBR } from "@sbissoli/mcp-stats";
 import { paginar } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
@@ -44,6 +45,29 @@ const norm = normalizeText;
 export const valorCeaps = (d: any): number =>
   typeof d.valorReembolsado === "number" ? d.valorReembolsado : parseBRL(d.valorReembolsado);
 
+const centavos = (d: any) => Math.round(valorCeaps(d) * 100);
+
+const criterioFornecedor = "Agrupamento por CPF/CNPJ, com a primeira grafia como rótulo. Sem documento, agrupa pela grafia exata sem espaços nas pontas. Registros sem ambos ficam juntos e podem representar pessoas diferentes.";
+
+/** Mesma população e ordem nos dois modos, antes de qualquer corte. */
+export function fornecedoresCeaps(itens: any[]) {
+  const grupos = new Map<string, { chave: string; fornecedor: string | null; soma: number; linhas: any[] }>();
+  for (const d of itens) {
+    const documento = String(d.cpfCnpj ?? "").trim();
+    const codigo = documento.replace(/[.\/\s-]/g, "");
+    const nome = String(d.fornecedor ?? "").trim();
+    const id = codigo ? "doc:" + codigo : "nome:" + nome;
+    let g = grupos.get(id);
+    if (!g) {
+      g = { chave: codigo ? documento : id, fornecedor: nome || null, soma: 0, linhas: [] };
+      grupos.set(id, g);
+    }
+    g.soma += centavos(d);
+    g.linhas.push(d);
+  }
+  return [...grupos.values()].sort((a, b) => b.soma - a.soma);
+}
+
 /** Apply in-Worker filters to raw CEAPS items. */
 export function filtrarCeaps(itens: any[], f: CeapsFiltros): any[] {
   return itens.filter((d: any) => {
@@ -65,12 +89,12 @@ export function agregarCeaps(itens: any[], chave: (d: any) => string | number, e
   for (const d of itens) {
     const k = chave(d);
     const g = grupos.get(k) ?? { total: 0, qtd: 0, extra: extra ? extra(d) : undefined };
-    g.total += valorCeaps(d);
+    g.total += centavos(d);
     g.qtd += 1;
     grupos.set(k, g);
   }
   return Array.from(grupos.entries())
-    .map(([k, g]) => ({ chave: k, ...(g.extra ?? {}), total: Math.round(g.total * 100) / 100, despesas: g.qtd }))
+    .map(([k, g]) => ({ chave: k, ...(g.extra ?? {}), total: g.total / 100, despesas: g.qtd }))
     .sort((a, b) => b.total - a.total);
 }
 
@@ -95,7 +119,6 @@ const CHAVE_GRUPO_CEAPS: Record<string, (d: any) => string> = {
   senador: (d) => d.nomeSenador || "(sem nome)",
   tipo: (d) => d.tipoDespesa || "(sem tipo)",
   mes: (d) => String(d.mes ?? "?"),
-  fornecedor: (d) => d.fornecedor || "(sem fornecedor)",
 };
 
 /** Human label for the grouping dimension (`agruparPor`), so responses never echo the raw param name. */
@@ -117,6 +140,18 @@ export function estatisticasCeaps(
   filtrado: any[],
   opts: { agruparPor?: "senador" | "tipo" | "mes" | "fornecedor"; topN: number },
 ) {
+  if (opts.agruparPor === "fornecedor") {
+    const todos = fornecedoresCeaps(filtrado);
+    const grupos = todos.slice(0, 50).map(g => {
+      const e = computarEstatisticas(g.linhas, valorCeaps, { topN: 0 }) as Estatisticas;
+      // Mantém a chave de agrupamento separada do nome, sem repetir documentos nos rankings.
+      return { grupo: g.fornecedor ?? "(sem fornecedor)", ...arredondarEstatisticas(e), soma: g.soma / 100 };
+    });
+    return {
+      criterioFornecedor, agrupadoPorRotulo: "fornecedor", totalGrupos: todos.length, grupos,
+      ...(todos.length > grupos.length && { aviso: ptBR.truncationNotice(grupos.length, todos.length) }),
+    };
+  }
   if (opts.agruparPor) {
     const resultado = computarEstatisticas(filtrado, valorCeaps, {
       agruparPor: CHAVE_GRUPO_CEAPS[opts.agruparPor],
@@ -158,7 +193,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
       ano: z.number().int().min(2008).max(2100).describe("Ano das despesas"),
       modo: z.enum(["por-senador", "por-tipo", "por-mes", "por-fornecedor", "detalhe"]).optional().default("por-senador").describe("Agregação ou detalhe (padrão: por-senador). Ignorado quando estatisticas=true"),
       estatisticas: z.boolean().optional().default(false).describe("Computa estatísticas (min/máx/média/mediana/percentis) + ranking top/bottom sobre todas as despesas filtradas. Use para 'quem gastou mais/menos', 'gasto médio/mediano', 'distribuição', 'ranking'"),
-      agruparPor: z.enum(["senador", "tipo", "mes", "fornecedor"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = maior gastador), cada grupo com sua mini-distribuição"),
+      agruparPor: z.enum(["senador", "tipo", "mes", "fornecedor"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = maior gastador), cada grupo com sua mini-distribuição. Fornecedores são agrupados por CPF/CNPJ ou, sem documento, pela grafia."),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true sem agruparPor (padrão: 10, máx: 100)"),
       mes: z.number().int().min(1).max(12).optional().describe("Filtrar por mês"),
       codSenador: z.number().int().optional().describe("Filtrar por código do senador"),
@@ -184,7 +219,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
           tipoDespesa: params.tipoDespesa,
           fornecedor: params.fornecedor,
         });
-        const totalGeral = Math.round(filtrado.reduce((s, d) => s + valorCeaps(d), 0) * 100) / 100;
+        const totalGeral = filtrado.reduce((s, d) => s + centavos(d), 0) / 100;
 
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1/senadores/despesas_ceaps/${params.ano}`, {
           dataset_id: `ceaps; ano=${params.ano}`,
@@ -216,10 +251,12 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
           const agregado =
             modo === "por-tipo" ? agregarCeaps(filtrado, (d) => d.tipoDespesa || "(sem tipo)")
             : modo === "por-mes" ? agregarCeaps(filtrado, (d) => d.mes ?? 0).sort((a: any, b: any) => Number(a.chave) - Number(b.chave))
-            : modo === "por-fornecedor" ? agregarCeaps(filtrado, (d) => d.cpfCnpj || d.fornecedor || "(sem fornecedor)", (d) => ({ fornecedor: d.fornecedor || null }))
+            : modo === "por-fornecedor" ? fornecedoresCeaps(filtrado).map(g => ({
+                chave: g.chave, fornecedor: g.fornecedor, total: g.soma / 100, despesas: g.linhas.length,
+              }))
             : agregarCeaps(filtrado, (d) => d.codSenador ?? 0, (d) => ({ senador: d.nomeSenador || null }));
           const { itens, ...pagina } = paginar(agregado, limite, numPagina, "grupos");
-          resultado = { ...pagina, agregado: itens };
+          resultado = { ...pagina, agregado: itens, ...(modo === "por-fornecedor" && { criterioFornecedor }) };
         }
 
         return resultWithProvenance({

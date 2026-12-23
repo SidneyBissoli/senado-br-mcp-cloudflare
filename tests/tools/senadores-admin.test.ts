@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { filtrarCeaps, agregarCeaps, parseCeapsItem, valorCeaps, estatisticasCeaps } from "../../src/tools/senadores-admin.js";
+import { fornecedoresCeaps, filtrarCeaps, agregarCeaps, parseCeapsItem, valorCeaps, estatisticasCeaps } from "../../src/tools/senadores-admin.js";
 import { unwrapAdmEnvelope } from "../../src/utils/upstream-parse.js";
 
 describe("senadores_admin envelope (BUG-036)", () => {
@@ -169,4 +169,17 @@ describe("estatisticasCeaps", () => {
     expect(r.grupos[0]).toMatchObject({ grupo: "7", n: 2, soma: 1050.02 });
     expect(r.grupos[1]).toMatchObject({ grupo: "8", n: 1, soma: 75.5 });
   });
+});
+
+it("A02 — quatro grafias, homônimos, estorno e falta de identificação", () => {
+  const linha = (cpfCnpj: string | null, fornecedor: string | null, valorReembolsado: number) =>
+    ({ cpfCnpj, fornecedor, valorReembolsado });
+  const rows = [
+    linha("A", "Loja", 0.1), linha("A", "LOJA", 0.2), linha("A", "Loja Ltda", 0.5), linha("A", "Loja SA", -0.1),
+    linha("B", "Loja", 0.6), linha(null, "Loja", 0.4), linha(" ", " Loja ", 0.1), linha(null, null, -0.05),
+  ];
+  const totais = fornecedoresCeaps(rows);
+  expect(totais.map(g => [g.soma, g.linhas.length])).toEqual([[70, 4], [60, 1], [50, 2], [-5, 1]]);
+  const ranking = estatisticasCeaps(rows, { agruparPor: "fornecedor", topN: 0 }) as any;
+  expect(ranking.grupos.map((g: any) => [g.soma, g.n])).toEqual([[0.7, 4], [0.6, 1], [0.5, 2], [-0.05, 1]]);
 });
