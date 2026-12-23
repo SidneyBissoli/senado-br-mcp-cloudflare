@@ -4,9 +4,11 @@ O **Senado Federal** institucionalizou este projeto a partir do [MCP original de
 
 Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional, escreva para o DataSenado em [datasenado@senado.leg.br](mailto:datasenado@senado.leg.br).
 
-**Endereço previsto para produção** · [https://mcp.senado.leg.br/transparencia](https://mcp.senado.leg.br/transparencia)
+**Endereço de produção** · [https://mcp.senado.leg.br/transparencia](https://mcp.senado.leg.br/transparencia)
 
 Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
+
+**Para quem configura clientes MCP** — O serviço institucional usa um catálogo compacto. Se o seu cliente guarda a lista de ferramentas, atualize-a uma vez após a mudança para a versão 4.6.0. O catálogo mantém os nomes e parâmetros de entrada e omite o campo opcional `outputSchema`. As ferramentas continuam validando os resultados no servidor. Reutilize a conexão durante a abertura e consulte `tools/list` uma vez por sessão. Ao receber uma orientação para aguardar, respeite o intervalo indicado antes de repetir a chamada.
 
 [Histórico do DataSenado](https://github.com/DataSenado/senado-br-mcp/commits/master/) · [Status](https://mcp.senado.leg.br/transparencia/status) · [Privacidade](https://mcp.senado.leg.br/transparencia/privacy) · [Termos de uso](https://mcp.senado.leg.br/transparencia/terms)
 
@@ -52,13 +54,15 @@ Other Brazilian MCP servers also touch the Senate — [mcp-brasil](https://githu
 
 ## Connect to the Senate service
 
-Use the planned production URL for Streamable HTTP clients.
+Use the production URL for Streamable HTTP clients.
 
 ```
 https://mcp.senado.leg.br/transparencia
 ```
 
 Use the URL as shown, without adding `/mcp`. Opening it in a browser displays the connection instructions.
+
+The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 4.6.0. Tool names and input schemas are unchanged. The optional `outputSchema` is omitted from discovery. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
 
 ### OpenAI / ChatGPT app surface
 
@@ -250,7 +254,7 @@ wrangler secret put API_KEY
 ```bash
 npm run dev
 # Dev server runs locally on port 8787 (local only).
-# Planned Senate endpoint: https://mcp.senado.leg.br/transparencia
+# Senate endpoint: https://mcp.senado.leg.br/transparencia
 ```
 
 #### 6. Tests and typecheck

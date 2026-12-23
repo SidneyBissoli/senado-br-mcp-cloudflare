@@ -100,6 +100,25 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
     { instructions: instructionsForProfile(toolProfile) },
   );
 
+  // Mesma negociação do SDK, sem converter esquemas Zod nem capturar
+  // bindings de outras requisições durante a descoberta.
+  if (options.descoberta) {
+    const { tools } = options.descoberta;
+    server.server.registerCapabilities({
+      tools: { listChanged: true }, prompts: { listChanged: true }, resources: { listChanged: true },
+    });
+    server.server.setRequestHandler("tools/list", () => ({ tools }));
+    announceServedVersions(server);
+    return server;
+  }
+
+  let grupo = "";
+  const registrar = (id: string, fn: () => void) => {
+    if (options.grupo && options.grupo !== id) return;
+    grupo = id;
+    fn();
+  };
+
   // Every tool here only reads upstream open data — no writes, no side effects — and
   // reaches external systems (Senate APIs / e-Cidadania) whose data is an open, changing
   // set; and every tool returns a JSON object via toolResult(). Rather than repeat that
@@ -152,6 +171,7 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
 
     // Parâmetro informado num modo em que não vale ganha aviso no resultado (padrão (c) da
     // varredura de lacunas; a tabela e o porquê em src/utils/parametros-de-modo.ts).
+    options.registrarGrupo?.(name, grupo);
     const padroes = padroesDoEsquema(shape);
     const profiledCallback: ToolCallback = async (...args: unknown[]) => {
       const params = (args[0] ?? {}) as Record<string, unknown>;
@@ -183,68 +203,70 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
   const admBaseUrl = env.SENADO_ADM_BASE_URL || "https://adm.senado.gov.br/adm-dadosabertos";
 
   // Group H — Reference/metadata (1 tool — enum `tabela`)
-  registerReferenciaTools(host, baseUrl);
+  registrar("Referencia", () => registerReferenciaTools(host, baseUrl));
 
   // Group A — Senators (5 tools)
-  registerSenadoresTools(host, baseUrl);
+  registrar("Senadores", () => registerSenadoresTools(host, baseUrl));
 
   // Group B — Bills (2 tools; votos_materia is registered in Group D)
-  registerMateriasTools(host, baseUrl);
+  registrar("Materias", () => registerMateriasTools(host, baseUrl));
 
   // Group D — Votes (3 tools)
-  registerVotacoesTools(host, baseUrl);
+  registrar("Votacoes", () => registerVotacoesTools(host, baseUrl));
 
   // Group E — Committees (7 tools)
-  registerComissoesTools(host, baseUrl);
+  registrar("Comissoes", () => registerComissoesTools(host, baseUrl));
 
   // Group F — Plenary (7 tools)
-  registerPlenarioTools(host, baseUrl);
+  registrar("Plenario", () => registerPlenarioTools(host, baseUrl));
 
   // Group C — Processes (5 tools)
-  registerProcessosTools(host, baseUrl);
+  registrar("Processos", () => registerProcessosTools(host, baseUrl));
 
   // Group G — e-Cidadania (9 tools) — reads from D1 (env) and write-through detail (ctx)
-  registerECidadaniaTools(host, baseUrl, env, ctx);
+  registrar("ECidadania", () => registerECidadaniaTools(host, baseUrl, env, ctx));
 
   // Group I — Speeches (3 tools)
-  registerDiscursosTools(host, baseUrl);
+  registrar("Discursos", () => registerDiscursosTools(host, baseUrl));
 
   // Group J — Blocs & Leadership (4 tools)
-  registerComposicaoTools(host, baseUrl);
+  registrar("Composicao", () => registerComposicaoTools(host, baseUrl));
 
   // Group K — Budget (1 tool — enum `tipo`)
-  registerOrcamentoTools(host, baseUrl);
+  registrar("Orcamento", () => registerOrcamentoTools(host, baseUrl));
 
   // Group L — Federal Law (2 tools)
-  registerLegislacaoTools(host, baseUrl);
+  registrar("Legislacao", () => registerLegislacaoTools(host, baseUrl));
 
   // Group M — Committee Voting (1 tool — enum `por`)
-  registerVotacaoComissaoTools(host, baseUrl);
+  registrar("VotacaoComissao", () => registerVotacaoComissaoTools(host, baseUrl));
 
   // Group N — Taquigrafia (2 tools)
-  registerTaquigrafiaTools(host, baseUrl);
+  registrar("Taquigrafia", () => registerTaquigrafiaTools(host, baseUrl));
 
   // Group O — Senadores/Administrativo (2 tools)
-  registerSenadoresAdminTools(host, admBaseUrl);
+  registrar("SenadoresAdmin", () => registerSenadoresAdminTools(host, admBaseUrl));
 
   // Group P — Servidores / Gestão de Pessoas (4 tools)
-  registerServidoresTools(host, admBaseUrl);
+  registrar("Servidores", () => registerServidoresTools(host, admBaseUrl));
 
   // Group Q — Contratações (6 tools)
-  registerContratacoesTools(host, admBaseUrl);
+  registrar("Contratacoes", () => registerContratacoesTools(host, admBaseUrl));
 
   // Group R — Suprimento de Fundos (1 tool)
-  registerSupridosTools(host, admBaseUrl);
+  registrar("Supridos", () => registerSupridosTools(host, admBaseUrl));
 
   // Group S — Orçamento do Senado (1 tool)
-  registerOrcamentoSenadoTools(host);
+  registrar("OrcamentoSenado", () => registerOrcamentoSenadoTools(host));
 
   // Group T — Estrutura Organizacional (1 tool — árvore de órgãos, snapshot bundlado)
-  registerEstruturaTools(host);
+  registrar("Estrutura", () => registerEstruturaTools(host));
 
   // Group U — Deep Research (2 tools: `search`/`fetch`, o contrato OpenAI — os únicos
   // nomes sem o prefixo `senado_`; passam pelo mesmo shim que os outros)
-  registerDeepResearchToolsSenado(host, baseUrl);
+  registrar("DeepResearch", () => registerDeepResearchToolsSenado(host, baseUrl));
+
+  if (options.grupo) return server;
 
   // MCP prompts (4 reusable pt-BR workflow templates) and resources (5 static
   // context docs/tables) — advertised as the `prompts` and `resources` capabilities.
