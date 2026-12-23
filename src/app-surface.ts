@@ -65,7 +65,7 @@ export const SERVER_INSTRUCTIONS = [
 
 export const OPENAI_APP_SERVER_INSTRUCTIONS = [
   INSTRUCOES_COMUNS,
-  "Este perfil do ChatGPT Apps oferece um catálogo reduzido. Para outras ferramentas, o perfil completo fica em /mcp.",
+  "Este perfil do ChatGPT Apps oferece um catálogo reduzido. Avise se meta.possivelDesatualizacao ou meta.amostraParcial for verdadeiro. A meta numérica de uma ideia é o objetivo de apoios. Para outras ferramentas, o perfil completo fica em /mcp.",
 ].join("\n");
 
 export const OPENAI_APP_TOOL_ALLOWLIST = new Set([
@@ -149,9 +149,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function stripTopLevelMeta(value: unknown): unknown {
-  if (!isRecord(value) || !("meta" in value)) return value;
-  const { meta: _meta, ...rest } = value;
-  return rest;
+  // A meta de apoios é um dado da ideia. Nas listas, remova somente
+  // a identificação interna da leitura, mantendo data, amostra e validade.
+  if (!isRecord(value) || !isRecord(value.meta)) return value;
+  const { meta, ...rest } = value;
+  const { fonte, motivo, ...publica } = meta;
+  if (fonte === undefined && motivo === undefined) return value;
+  return Object.keys(publica).length ? { ...rest, meta: publica } : rest;
 }
 
 function stripMetaFromText(text: string): string {
