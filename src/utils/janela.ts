@@ -87,7 +87,7 @@ export interface Fatia {
   fim: string;
 }
 
-function somarDias(iso: string, n: number): string {
+export function somarDias(iso: string, n: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);

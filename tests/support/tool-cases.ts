@@ -468,6 +468,30 @@ export const TOOL_CASES: ToolCase[] = [
     },
   },
   {
+    id: "reuniao_comissao-cma-20261221",
+    tool: "senado_reuniao_comissao",
+    args: { sigla: "CMA", data: "20261221" },
+    fontes: ["legis"],
+    protege: "a ausência na CMA é sucesso e indica a reunião de 08/12",
+    check: s => {
+      assert.equal(s.encontrada, false);
+      assert.equal(s.ultimaReuniao.codigo, 15150);
+      assert.equal(s.ultimaReuniao.data, "2026-12-08");
+      assert.equal(s.partes, undefined);
+    },
+  },
+  {
+    id: "reunioes_comissao-cmo-20251209",
+    tool: "senado_reunioes_comissao",
+    args: { sigla: "CMO", dataInicio: "20251209", dataFim: "20251209" },
+    fontes: ["legis"],
+    protege: "a agenda não cobre a reunião da CMO de 09/12/2025",
+    check: s => {
+      assert.equal(s.count, 0);
+      contem(s.aviso, "não cobre", "aviso");
+    },
+  },
+  {
     id: "reuniao_comissao-12078",
     tool: "senado_reuniao_comissao",
     args: { codigoReuniao: 12078 },

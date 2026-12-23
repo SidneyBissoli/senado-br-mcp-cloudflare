@@ -1,3 +1,4 @@
+import { anexarClasse, classeAnexada } from "./call-shape.js";
 import { SITE_URL } from "./institutional.js";
 
 export const DEFAULT_MCP_ROUTE = "/mcp";
@@ -168,5 +169,5 @@ export function minimizeToolResultForProfile(result: unknown, profile: SenadoToo
     });
   }
 
-  return next;
+  return anexarClasse(next, { classe: classeAnexada(result) });
 }

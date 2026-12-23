@@ -194,6 +194,39 @@ describe("decisões 1 e 4 — senado_reunioes_comissao lê por intervalos, até 
 
   });
 
+  it("sem data detalha a última realizada e lista as demais, até uma cancelada posterior", async () => {
+    fonte(url => {
+      if (url.pathname.includes("/reuniao/22.")) return { reuniao: reuniao(22, "CAE", "2026-10-28T11:00:00") };
+      return agenda(reuniao(23, "CAE", "2026-10-29T11:00:00", { situacao: "Não Realizada" }),
+        reuniao(22, "CAE", "2026-10-28T11:00:00"), reuniao(21, "CAE", "2026-10-28T09:00:00"));
+    });
+    const r = await chamar("senado_reuniao_comissao", { sigla: "CAE" });
+    expect(r.structuredContent).toMatchObject({ codigo: 22, outrasReunioes: [{ codigo: 21 }, { codigo: 23 }] });
+    expect(r.structuredContent.provenance.field_sources[0].fields).toContain("outrasReunioes");
+    expect(pedidas).toHaveLength(3);
+  });
+
+  it.each(["senado_reuniao_comissao", "senado_reunioes_comissao"])("%s diferencia sigla desconhecida", async nome => {
+    fonte(url => url.pathname.includes("lista/colegiados")
+      ? { ListaColegiados: { Colegiados: { Colegiado: [{ Sigla: "CAE", Codigo: "2" }] } } } : agenda());
+    const r = await chamar(nome, { sigla: "XXX", data: "20260901", dataInicio: "20260901", dataFim: "20260901" });
+    expect(r.isError).toBe(true);
+    expect(erroDoTexto(r)).toContain("senado_listar_comissoes");
+  });
+
+  it("uma leitura anterior parcial não certifica a última reunião", async () => {
+    fonte(url => {
+      if (url.pathname.includes("lista/colegiados")) return { ListaColegiados: { Colegiados: { Colegiado: { Sigla: "CAE", Codigo: "2" } } } };
+      if (url.pathname.includes("20260901.")) return agenda();
+      if (url.pathname.includes("20260831.")) return erro500();
+      return agenda(reuniao(4, "CAE", "2026-08-20T10:00:00"));
+    });
+    const r = await chamar("senado_reuniao_comissao", { sigla: "CAE", data: "20260901" });
+    expect(r.structuredContent.encontrada).toBe(false);
+    expect(r.structuredContent.ultimaReuniao).toBeUndefined();
+    expect(r.structuredContent.aviso).toContain("Não foi possível");
+  });
+
   it("every day failing is an error, not an empty list", async () => {
     fonte(() => erro500());
     const r = await chamar("senado_reunioes_comissao", { sigla: "CCJ", dataInicio: "20260811", dataFim: "20260812" });

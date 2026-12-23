@@ -666,7 +666,7 @@ The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on de
 | `senado_obter_comissao` | Dados de uma comissão via `secao` enum: resumo (mesa/totais) ou membros (composição). Resolve sigla para código internamente. |
 | `senado_reunioes_comissao` | Reuniões de uma comissão num período de até 30 dias (até 8 dias por leitura; o que é depois de hoje vem à parte, como agenda prevista) |
 | `senado_agenda_comissoes` | Agenda de reuniões de todas as comissões numa data |
-| `senado_reuniao_comissao` | Detalhe completo de uma reunião: partes, itens, convidados, resultados, links pauta/ata |
+| `senado_reuniao_comissao` | Detalhe por código ou sigla e data. Só com a sigla, detalha a última realizada em 14 dias e lista as demais |
 | `senado_requerimentos_cpi` | Requerimentos protocolados numa CPI em atividade, paginados (upstream costuma vir vazio mesmo para CPIs ativas; retorno vazio traz `aviso`) |
 | `senado_distribuicao_materias` | Estatísticas de carga por senador numa comissão: autoria ou relatoria |
 
