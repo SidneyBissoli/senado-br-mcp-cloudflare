@@ -10,7 +10,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -308,11 +308,8 @@ async function resolveProcesso(
   codigoMateria: number,
   baseUrl: string,
 ): Promise<{ item: any; fetchedAt: string; fromCache: boolean }> {
-  const { value: response, fetchedAt, fromCache } = await cachedFetchWithMeta(
-    "_processo_por_materia",
-    { codigoMateria },
-    CACHE_ON_DEMAND,
-    () => upstreamFetch("/processo", { codigoMateria: String(codigoMateria) }, baseUrl),
+  const { value: response, fetchedAt, fromCache } = await lerFonteProcesso(
+    baseUrl, "/processo", { codigoMateria: String(codigoMateria) },
   );
   const item = ensureArray(response)[0];
   if (!item || !(item as any).id) {
@@ -462,7 +459,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         }
         const plano = planoDeLeitura(qp);
         if (plano.tipo === "recusa") return toolError(plano.mensagem, "contrato");
-        const { itens, fetchedAt, naoLidos } = await lerProcessos("senado_buscar_materias", qp, plano, baseUrl);
+        const { itens, fetchedAt, naoLidos } = await lerProcessos(qp, plano, baseUrl);
         let todos = itens.map(parseProcessoResumo);
         if (di) {
           todos = todos.filter((m) => datePart(m.dataApresentacao) >= di);
@@ -578,22 +575,17 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         // detalhe (/processo/{id}); a `ementa` vem do resumo (/processo) e o `relator` da
         // relatoria (/processo/relatoria), cada um com o seu retrieved_at real; o do topo é
         // o mais antigo dos três (ver `provenanceMateriaDetalhe`).
-        const [resumoRes, relatoriasRes] = await Promise.all([
-          resolveProcesso(params.codigoMateria, baseUrl),
-          cachedFetchWithMeta(
-            "_processo_relatoria",
-            { codigoMateria: params.codigoMateria },
-            CACHE_ON_DEMAND,
-            () => upstreamFetch("/processo/relatoria", { codigoMateria: String(params.codigoMateria) }, baseUrl),
-          ).catch(() => null),
+        // Só o resumo é pré-requisito do detalhe. Uma relatoria lenta ou
+        // indisponível não deve atrasar a leitura do processo já identificado.
+        const resolucao = resolveProcesso(params.codigoMateria, baseUrl);
+        const [resumoRes, dados, relatoriasRes] = await Promise.all([
+          resolucao,
+          resolucao.then(({ item }) => lerFonteProcesso(baseUrl, `/processo/${item.id}`)),
+          lerFonteProcesso(baseUrl, "/processo/relatoria", { codigoMateria: String(params.codigoMateria) })
+            .catch(() => null),
         ]);
         const resumo = resumoRes.item;
-        const { value: detalheRes, fetchedAt, fromCache } = await cachedFetchWithMeta(
-          "senado_obter_materia",
-          { idProcesso: resumo.id },
-          CACHE_ON_DEMAND,
-          () => upstreamFetch(`/processo/${resumo.id}`, {}, baseUrl),
-        );
+        const { value: detalheRes, fetchedAt, fromCache } = dados;
         const detalhe = parseProcessoDetalhe(detalheRes as any);
         const relator = pickRelatorAtual(ensureArray(relatoriasRes?.value));
         const prov = provenanceMateriaDetalhe(baseUrl, {

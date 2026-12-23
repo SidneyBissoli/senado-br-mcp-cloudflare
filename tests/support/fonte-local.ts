@@ -14,13 +14,14 @@ export const corpo = (id: string, i = 0): any => captura(id).interacoes[i].json;
 type Rota = (url: URL) => unknown;
 
 /** SDK e transporte reais, com respostas em memória. Conta tentativas, inclusive retentativas. */
-export function fonteLocal(toolProfile: "full" | "openai-app") {
+export function fonteLocal(toolProfile: "full" | "openai-app", manterCache = false) {
   const cliente = criarClienteDeTeste({
     criarServidor: () => createServer({} as Env, undefined, { toolProfile }),
-    antesDeCadaChamada: _resetStore,
+    antesDeCadaChamada: () => { if (!manterCache) _resetStore(); },
   });
   const urls: string[] = [];
   beforeEach(() => {
+    _resetStore();
     vi.spyOn(globalBucket, "tryConsume").mockReturnValue(true);
     vi.spyOn(upstreamIo, "sleep").mockResolvedValue(undefined);
     vi.spyOn(relogioJanela, "agora").mockReturnValue(new Date("2027-01-01T01:00:00Z"));
@@ -33,7 +34,7 @@ export function fonteLocal(toolProfile: "full" | "openai-app") {
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       urls.push(url.pathname.replace("/dadosabertos", "") + url.search);
-      const valor = rota(url);
+      const valor = await rota(url);
       return valor instanceof Response ? valor : Response.json(valor);
     });
     const tool = ["search", "fetch"].includes(nome) ? nome : "senado_" + nome;

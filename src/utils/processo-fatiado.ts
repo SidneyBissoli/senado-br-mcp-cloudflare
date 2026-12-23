@@ -33,6 +33,14 @@ import { paraISO, carimboDaJanela, dataBR, diasEntre, excedeUmAno, fatiar, hojeE
 
 export type Qp = Record<string, string>;
 
+// A chave identifica a leitura pública antes da projeção de cada ferramenta.
+// Só para GETs com a mesma validade. Não reter respostas ou promessas adicionais.
+export function lerFonteProcesso(baseUrl: string, caminho: string, filtros: Qp = {}) {
+  return cachedFetchWithMeta("_processo_api", { ...filtros, baseUrl, caminho }, CACHE_ON_DEMAND,
+    () => upstreamFetch(caminho, filtros, baseUrl));
+}
+
+
 const dataDeliberacao = z.string().regex(/^(\d{8}|\d{4}-\d{2}-\d{2})$/).refine(
   d => z.iso.date().safeParse(paraISO(d)).success, "Informe uma data válida em YYYYMMDD ou YYYY-MM-DD",
 );
@@ -291,12 +299,11 @@ function filtrarApresentacao(itens: any[], inicio?: string, fim?: string): any[]
 
 /**
  * Lê o `/processo` segundo o plano. `plano.tipo` "recusa" não chega aqui (o handler responde antes).
- * Cada fatia tem cache próprio (`cacheName` + os parâmetros da fatia), como a ida única tinha.
+ * Cada fatia tem cache próprio (origem, caminho e parâmetros da fatia), como a ida única tinha.
  */
-export async function lerProcessos(cacheName: string, qp: Qp, plano: PlanoDeLeitura, baseUrl: string): Promise<LeituraDeProcessos> {
+export async function lerProcessos(qp: Qp, plano: PlanoDeLeitura, baseUrl: string): Promise<LeituraDeProcessos> {
   const ler = async (q: Qp) => {
-    const { value, fetchedAt } = await cachedFetchWithMeta(cacheName, q, CACHE_ON_DEMAND,
-      () => upstreamFetch("/processo", q, baseUrl));
+    const { value, fetchedAt } = await lerFonteProcesso(baseUrl, "/processo", q);
     return { itens: ensureArray(value as any), fetchedAt: fetchedAt as string };
   };
   if (plano.tipo === "unica" || plano.tipo === "recusa") {

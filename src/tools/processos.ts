@@ -9,7 +9,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -284,7 +284,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         }
         const plano = planoDeLeitura(qp);
         if (plano.tipo === "recusa") return toolError(plano.mensagem, "contrato");
-        const { itens, fetchedAt, naoLidos } = await lerProcessos("senado_search_processos", qp, plano, baseUrl);
+        const { itens, fetchedAt, naoLidos } = await lerProcessos(qp, plano, baseUrl);
         const todos = itens.map(parseProcessoResumo);
         const dataDoCorte = ordenarBusca(todos, qp);
         const limite = params.limite ?? 20;
@@ -321,12 +321,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
     },
     async (params) => {
       try {
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_obter_processo",
-          { id: params.idProcesso },
-          CACHE_ON_DEMAND,
-          () => upstreamFetch(`/processo/${params.idProcesso}`, {}, baseUrl),
-        );
+        const { value: response, fetchedAt } = await lerFonteProcesso(baseUrl, `/processo/${params.idProcesso}`);
         const detalhe = parseProcessoDetalhe(response as any);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, `/processo/${params.idProcesso}`, {
           dataset_id: detalhe.codigoMateria
@@ -439,12 +434,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
             : `O total cobre ${escopo} em ${hoje}, data de referência padrão.`;
         }
 
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_processo_detalhe",
-          { secao: params.secao, ...qp },
-          CACHE_ON_DEMAND,
-          () => upstreamFetch(path, qp, baseUrl),
-        );
+        const { value: response, fetchedAt } = await lerFonteProcesso(baseUrl, path, qp);
         const todos = ensureArray(response).map(mapper);
         const pagina = params.pagina ?? 1;
         const itens = todos.slice((pagina - 1) * limite, pagina * limite);

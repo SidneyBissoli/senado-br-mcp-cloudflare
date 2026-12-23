@@ -414,7 +414,9 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
     : (modo === "consenso" ? "nota DESC" : "nota ASC") + ", extra DESC, chave DESC";
   const args = [status, status, minimo];
   if (modo !== "volume") args.push(modo === "consenso" ? percentual : margem);
-  const sql = `WITH universo AS (
+  // Só a classificação estreita é reutilizada pelas contagens e pela página.
+  // Sem MATERIALIZED, o SQLite pode reler as duas fontes ao ordenar a página.
+  const sql = `WITH origens AS (
       SELECT id AS chave, 0 AS extra, coalesce(status, 'aberta') AS situacao,
         coalesce(totalVotos,0) AS votos, coalesce(percentualSim,0) AS sim, coalesce(percentualNao,0) AS nao
       FROM ${T.consultas}
@@ -425,16 +427,15 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
         coalesce(json_extract(payload_json,'$.percentualNao'),0)
       FROM ecidadania_current WHERE entidade='consultas'
         AND entity_id NOT IN (SELECT id FROM ${T.consultas})
-    ), classificadas AS (
-      SELECT chave, extra, votos, ${nota} AS nota FROM universo
-      WHERE (?='todas' OR situacao=?) AND votos>=?
-    ), elegiveis AS (
-      SELECT chave, extra, nota FROM classificadas WHERE ${corte}
+    ), notas AS (
+      SELECT chave, extra, situacao, votos, ${nota} AS nota FROM origens
+    ), classificadas AS MATERIALIZED (
+      SELECT chave, extra, nota, ((?='todas' OR situacao=?) AND votos>=? AND ${corte}) AS elegivel FROM notas
     ), pagina AS (
-      SELECT * FROM elegiveis ORDER BY ${ordem} LIMIT ? OFFSET ?
+      SELECT chave, extra, nota FROM classificadas WHERE elegivel ORDER BY ${ordem} LIMIT ? OFFSET ?
     ), totais AS (
       SELECT count(*) AS universoTotal, coalesce(sum(extra),0) AS complementos,
-        (SELECT count(*) FROM elegiveis) AS quantidade FROM universo
+        count(*) FILTER (WHERE elegivel) AS quantidade FROM classificadas
     )
     SELECT totais.*, pagina.*, ${COLS_CONSULTA.split(", ").map(k => "c." + k).join(", ")},
       e.payload_json, e.scraped_at
