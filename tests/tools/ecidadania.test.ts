@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cabecalhoDaLista } from "../../src/tools/ecidadania.js";
+import { cabecalhoDaLista, porVolume } from "../../src/tools/ecidadania.js";
 import { errorFrom } from "../../src/utils/validation.js";
 import { buildConsultaResumo, comPercentuaisDeUmaCasa, percentualDeVotos } from "../../src/scraper/ecidadania.js";
 import { percentual as percentualDoDataset } from "../../scripts/publicacao/comum.js";
@@ -787,4 +787,11 @@ describe("cabecalhoDaLista — amostra ao vivo não passa por universo (3.33.1)"
     const meta = { fonte: "ao-vivo", amostraParcial: true, aviso: "Lista PARCIAL: ..." };
     expect(cabecalhoDaLista(meta, 5, 3, 3, 1, "consultas")).toEqual({ total: null, count: 3, pagina: 1, aviso: "Lista PARCIAL: ..." });
   });
+});
+
+it("P06 — empates por ID, mínimo inclusivo e líder após a posição 100", () => {
+  const linhas = Array.from({ length: 110 }, (_, i) => ({ id: i, totalVotos: 1 }));
+  linhas.push({ id: 200, totalVotos: 9 }, { id: 111, totalVotos: 9 });
+  expect(porVolume(linhas, 9).map(v => v.id)).toEqual([111, 200]);
+  expect(linhas[0].id).toBe(0);
 });

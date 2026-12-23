@@ -51,6 +51,10 @@ export const PARAMETROS_DE_MODO: Record<string, RegraDeParametro[]> = {
     { parametro: "sequenciaFim", valeEm: "modo=texto", vale: (a) => a.modo === "texto", exemplo: { id: 1, modo: "resumo", sequenciaFim: 5 } },
     { parametro: "limite", valeEm: "modo=resumo", vale: (a) => a.modo === "resumo", exemplo: { id: 1, modo: "texto", limite: 5 } },
   ],
+  senado_ecidadania_consultas_analise: [
+    { parametro: "percentualMinimo", valeEm: "modo=consenso", vale: a => (a.modo ?? "consenso") === "consenso", exemplo: { modo: "volume", percentualMinimo: 90 } },
+    { parametro: "margemPolarizacao", valeEm: "modo=polarizada", vale: a => a.modo === "polarizada", exemplo: { modo: "volume", margemPolarizacao: 10 } },
+  ],
   senado_search_votacoes: [
     { parametro: "dias", valeEm: "sem dataInicio/dataFim", vale: (a) => a.dataInicio === undefined && a.dataFim === undefined, exemplo: { dias: 30, dataInicio: "20250101" } },
   ],
