@@ -1,5 +1,10 @@
 export interface Env {
   CONTEXT_PATH?: string;
+  CATALOGOS?: Record<import("./app-surface.js").SenadoToolProfile, import("./app-surface.js").Catalogo>;
+  OBSERVAR_MCP?: {
+    iniciar(metodo: unknown): void;
+    ler(corpo: ReadableStream<Uint8Array>): void;
+  };
   /** Transporte privado opcional do container. */
   FILA_SENADO?: { fetch(request: Request): Promise<Response> };
   CACHE_KV: KVNamespace;

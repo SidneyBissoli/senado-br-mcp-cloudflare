@@ -18,7 +18,16 @@ const OPENAI_APP_MCP_ROUTES = new Set([OPENAI_APP_LEGACY_MCP_ROUTE, OPENAI_APP_M
 
 export type SenadoToolProfile = "full" | "openai-app";
 
+export interface Catalogo {
+  tools: import("@modelcontextprotocol/server").Tool[];
+  grupos: Record<string, string>;
+}
+
 export interface CreateServerOptions {
+  /** Dados estáticos do build. Só usar em mensagem individual. */
+  descoberta?: Catalogo;
+  grupo?: string;
+  registrarGrupo?: (nome: string, grupo: string) => void;
   toolProfile?: SenadoToolProfile;
   /** Per-request context (self marker, country, AS) written to Analytics Engine. */
   requestTag?: import("./instrument.js").RequestTag;
