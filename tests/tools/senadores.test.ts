@@ -392,6 +392,15 @@ describe("parseVotoSenador", () => {
     expect(result.resultado).toBe("Aprovado");
   });
 
+  it("P01 — não usa o resultado coletivo para classificar a manifestação individual", () => {
+    for (const [siglaVotoParlamentar, classe] of [["Abstenção", "divulgado"], ["Votou", "participação"], ["XYZ", "outro"]]) {
+      const votos = [{ codigoParlamentar: 1, siglaVotoParlamentar }];
+      expect(parseVotoSenador({ ...votacao, votos }, 1)).toMatchObject({ classe, siglaVotoParlamentar });
+    }
+    expect(parseVotoSenador({ ...votacao, votacaoSecreta: "S" }, 5672).classe).not.toBe("divulgado");
+    expect(parseVotoSenador(votacao, 1234).classe).toBe("outro");
+  });
+
   it("returns empty voto when the senator is not in the roll call", () => {
     const result = parseVotoSenador(votacao, 1234);
     expect(result.voto).toBe("");

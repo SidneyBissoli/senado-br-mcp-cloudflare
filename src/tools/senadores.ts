@@ -297,7 +297,13 @@ export function parseVotoSenador(v: any, codigoSenador: number) {
   const voto = ensureArray(v.votos).find(
     (vt: any) => vt.codigoParlamentar === codigoSenador,
   ) as any;
+  const siglaVotoParlamentar = voto?.siglaVotoParlamentar ?? null;
+  const codigo = normalizeText(siglaVotoParlamentar || voto?.descricaoVotoParlamentar);
+  const secreta = v.votacaoSecreta === "S";
+  const classe = codigo === "votou" ? "participação"
+    : !secreta && ["sim", "nao", "abstencao"].includes(codigo) ? "divulgado" : "outro";
   return {
+    siglaVotoParlamentar, secreta, classe,
     // O PAR, não um dos dois. Até 24/09/2026 este campo servia só o
     // `codigoSessaoVotacao` (4 dígitos) e a descrição mandava usar
     // `senado_obter_votacao` com ele — que filtrava por `codigoSessao` e
@@ -599,7 +605,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A4. senado_votacoes_senador (migrated to v3 /votacao?codigoParlamentar — legacy endpoint deprecated)
   server.tool(
     "senado_votacoes_senador",
-    "Lista as votações nominais de um senador, mostrando como votou em cada matéria. Retorna `{ periodo, count, votos }`, cada voto com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` — os dois códigos são aceitos, e `codigoSessao` resolve direto.",
+    "Lista registros de votação de um senador. `count` inclui voto divulgado, participação sem sentido publicado e outras ocorrências. Sigilo é uma dimensão separada. Nunca atribua o resultado coletivo ao senador. Retorna `{ periodo, count, resumo, votos }`, cada registro com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` — os dois códigos são aceitos, e `codigoSessao` resolve direto.",
     {
       codigoSenador: z.number().int().positive().describe("Código único do senador"),
       ano: z.number().int().min(1900).max(2100).optional().describe("Ano das votações"),
@@ -635,8 +641,18 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
           retrieved_at: maisAntigo(leituras.map((l) => l.fetchedAt)),
         });
         return resultWithProvenance(
-          { periodo: { dataInicio: di, dataFim: df }, count: votos.length, votos, ...camposDePeriodosNaoLidos(falhas) },
-          prov,
+          {
+            periodo: { dataInicio: di, dataFim: df }, count: votos.length,
+            criterio: "count conta registros dos períodos lidos. Participação indica que votou sem sentido divulgado. Outros registros não comprovam voto. As secretas se sobrepõem às classes. Resultado é coletivo.",
+            resumo: {
+              divulgados: votos.filter(v => v.classe === "divulgado").length,
+              participacoesSemSentido: votos.filter(v => v.classe === "participação").length,
+              outros: votos.filter(v => v.classe === "outro").length,
+              secretas: votos.filter(v => v.secreta).length,
+            },
+            votos, ...camposDePeriodosNaoLidos(falhas),
+          },
+          derivado(prov, "Registros classificados pelo voto individual publicado e contados por classe e sigilo."),
         );
       } catch (e) {
         return errorFrom(e, "Erro ao obter votações do senador");
