@@ -11,7 +11,7 @@ import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { errorFrom, ensureArray, safeInt } from "../utils/validation.js";
-import { digArrayRoot } from "../utils/upstream-parse.js";
+import { colecaoOficial, digArrayRoot } from "../utils/upstream-parse.js";
 import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
 import {
@@ -69,11 +69,10 @@ export function pronunciamentosDaResposta(response: unknown, tipo: string) {
     r?.DiscursosParlamentar?.Parlamentar?.IdentificacaoParlamentar?.NomeParlamentar ??
     r?.ApartesParlamentar?.Parlamentar?.IdentificacaoParlamentar?.NomeParlamentar ??
     null;
-  return ensureArray(
-    tipo === "apartes"
-      ? (r?.ApartesParlamentar?.Parlamentar?.Apartes?.Aparte ?? r?.Apartes?.Aparte)
-      : (r?.DiscursosParlamentar?.Parlamentar?.Pronunciamentos?.Pronunciamento ?? r?.Pronunciamentos?.Pronunciamento),
-  )
+  const caminhos = tipo === "apartes"
+    ? ["ApartesParlamentar.Parlamentar.Apartes.Aparte", "Apartes.Aparte"]
+    : ["DiscursosParlamentar.Parlamentar.Pronunciamentos.Pronunciamento", "Pronunciamentos.Pronunciamento"];
+  return colecaoOficial(response, caminhos, "pronunciamentos do senador")
     .map(parseDiscursoResumo)
     .map((d) => ({ ...d, nomeParlamentar: d.nomeParlamentar ?? nomeParlamentar }));
 }

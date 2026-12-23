@@ -47,14 +47,12 @@ import {
 
 import type { SenadoToolHost } from "../tool-host.js";
 import { cachedFetchWithMeta } from "../cache/manager.js";
-import { upstreamFetch } from "../throttle/upstream.js";
-import { ensureArray } from "../utils/validation.js";
 import { provenanceExtras, provenanceFor, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC } from "../types.js";
-import { extractParlamentares, fetchSenadorDetalhe, parseSenadorResumo, provenanceSenadorDetalhe } from "./senadores.js";
+import { extractParlamentares, lerParlamentares, fetchSenadorDetalhe, parseSenadorResumo, provenanceSenadorDetalhe } from "./senadores.js";
 import { RootNotFoundError } from "../utils/upstream-parse.js";
 import { classifyThrown } from "../call-shape.js";
-import { fetchComissaoColegiado, parseComissaoItem, parseComissaoResumo } from "./comissoes.js";
+import { cadastroColegiados, lerColegiados, fetchComissaoColegiado, parseComissaoItem, parseComissaoResumo } from "./comissoes.js";
 import { UFS } from "./referencia.js";
 
 export { DEEP_RESEARCH_TOOLS };
@@ -146,14 +144,14 @@ async function construirIndice(baseUrl: string): Promise<IndiceCarregado> {
   // quem já listou pelo tool aquece o índice, e vice-versa.
   const [sen, com] = await Promise.all([
     cachedFetchWithMeta("senado_listar_senadores", { path: PATH_SENADORES }, CACHE_SEMI_STATIC, () =>
-      upstreamFetch(PATH_SENADORES, {}, baseUrl),
+      lerParlamentares(PATH_SENADORES, baseUrl),
     ),
     cachedFetchWithMeta("senado_listar_comissoes", {}, CACHE_SEMI_STATIC, () =>
-      upstreamFetch(PATH_COLEGIADOS, {}, baseUrl),
+      lerColegiados(baseUrl),
     ),
   ]);
-  const senadores = extractParlamentares(sen.value).map((p) => parseSenadorResumo(p, true));
-  const comissoes = ensureArray((com.value as any)?.ListaColegiados?.Colegiados?.Colegiado).map(parseComissaoItem);
+  const senadores = extractParlamentares(sen.value, "ListaParlamentarEmExercicio").map((p) => parseSenadorResumo(p, true));
+  const comissoes = cadastroColegiados(com.value).map(parseComissaoItem);
   return {
     index: createIndex([...entradasSenadores(senadores), ...entradasComissoes(comissoes)]),
     extraidoEm: { senadores: sen.fetchedAt, colegiados: com.fetchedAt },
@@ -219,7 +217,7 @@ export function renderizarSenador(d: SenadorDetalhe): string {
     linha("Naturalidade", [d.naturalidade, d.ufNaturalidade].filter(Boolean).join("/")),
     linha("E-mail", d.email),
   ].filter((l): l is string => l !== null);
-  const mandatos = d.mandatos.length
+  const mandatos = d.mandatos === null ? ["", d.aviso!] : d.mandatos.length
     ? [
         "",
         "## Mandatos",
@@ -295,7 +293,7 @@ function handlers(baseUrl: string) {
             codigo,
             partido: detalhe.partido,
             uf: detalhe.uf,
-            mandatos: detalhe.mandatos.length,
+            ...(detalhe.mandatos !== null && { mandatos: detalhe.mandatos.length }),
           },
         },
         extras: provenanceExtras(prov),

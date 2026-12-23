@@ -9,11 +9,14 @@ import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { errorFrom, ensureArray, safeInt } from "../utils/validation.js";
-import { RootNotFoundError, digArrayRoot } from "../utils/upstream-parse.js";
+import { errorFrom, safeInt } from "../utils/validation.js";
+import { extractParlamentares, lerParlamentares } from "./senadores.js";
+import { colecaoOficial, RootNotFoundError, digArrayRoot } from "../utils/upstream-parse.js";
 import { hojeEmBrasilia } from "../utils/janela.js";
 import { NOTA_DERIVACAO_LEGISLATURA, NOTA_DERIVACAO_SOMAS, derivado, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_STATIC } from "../types.js";
+
+export { extractParlamentares };
 
 export const TIPOS_MATERIA = [
   { sigla: "PEC", nome: "Proposta de Emenda à Constituição", descricao: "Altera a Constituição Federal" },
@@ -47,15 +50,8 @@ export const UFS = [
  *  Returns the upstream value + its real extraction timestamp (for provenance). */
 async function fetchSenadoresAtuais(baseUrl: string) {
   return cachedFetchWithMeta("_senadores_atuais", {}, CACHE_STATIC, () =>
-    upstreamFetch("/senador/lista/atual", {}, baseUrl),
+    lerParlamentares("/senador/lista/atual", baseUrl),
   );
-}
-
-export function extractParlamentares(response: any): any[] {
-  const list =
-    response?.ListaParlamentarEmExercicio?.Parlamentares?.Parlamentar ??
-    response?.ListaParlamentarLegislatura?.Parlamentares?.Parlamentar;
-  return ensureArray(list);
 }
 
 /** Upstream path for the legislatura in force on an ISO date (`AAAA-MM-DD` → `/plenario/legislatura/AAAAMMDD`). */
@@ -161,7 +157,7 @@ export function registerReferenciaTools(server: SenadoToolHost, baseUrl: string)
 
           case "partidos": {
             const { value, fetchedAt } = await fetchSenadoresAtuais(baseUrl);
-            const parlamentares = extractParlamentares(value);
+            const parlamentares = extractParlamentares(value, "ListaParlamentarEmExercicio");
             const partidos = tabularPartidos(parlamentares);
             const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/senador/lista/atual", {
               dataset_id: "tabela=partidos", retrieved_at: fetchedAt,
@@ -174,8 +170,11 @@ export function registerReferenciaTools(server: SenadoToolHost, baseUrl: string)
 
           case "ufs": {
             const { value, fetchedAt } = await fetchSenadoresAtuais(baseUrl);
-            const parlamentares = extractParlamentares(value);
+            const parlamentares = extractParlamentares(value, "ListaParlamentarEmExercicio");
             const ufs = tabularUfs(parlamentares);
+            if (ufs.reduce((n, u) => n + u.senadores, 0) !== parlamentares.length) {
+              throw new RootNotFoundError("bancadas", "Estrutura inesperada da fonte. Há registros sem UF identificável.");
+            }
             const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/senador/lista/atual", {
               dataset_id: "tabela=ufs", retrieved_at: fetchedAt,
             });
@@ -226,11 +225,9 @@ export function registerReferenciaTools(server: SenadoToolHost, baseUrl: string)
               "senado_tipos_uso_palavra", {}, CACHE_STATIC,
               () => upstreamFetch("/senador/lista/tiposUsoPalavra", {}, baseUrl),
             );
-            const r = response as any;
-            const tipos = ensureArray(
-              r?.ListaTiposUsoPalavra?.TiposUsoPalavra?.TipoUsoPalavra ??
-              r?.TiposUsoPalavra?.TipoUsoPalavra,
-            ).map((t: any) => ({
+            const tipos = colecaoOficial(response,
+              ["ListaTiposUsoPalavra.TiposUsoPalavra.TipoUsoPalavra", "TiposUsoPalavra.TipoUsoPalavra"],
+              "tipos de uso da palavra").map((t: any) => ({
               codigo: t.Codigo || t.codigo || null,
               descricao: t.Descricao || t.descricao || null,
             }));

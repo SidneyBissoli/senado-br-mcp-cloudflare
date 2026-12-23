@@ -66,7 +66,7 @@ describe("escolherReuniao", () => {
 describe("ehReuniaoInexistente", () => {
   it("reconhece a resposta vazia DESTE endpoint", () => {
     expect(ehReuniaoInexistente(new Error("[/comissao/reuniao/999999] Resposta upstream vazia"))).toBe(true);
-    expect(ehReuniaoInexistente(new Error("[/comissao/reuniao/1] Resposta upstream não é JSON válido"))).toBe(true);
+    expect(ehReuniaoInexistente(new Error("[/comissao/reuniao/1] Resposta upstream não é JSON válido"))).toBe(false);
   });
 
   it("NÃO confunde com o vazio de outro endpoint, que pode ser transitório", () => {

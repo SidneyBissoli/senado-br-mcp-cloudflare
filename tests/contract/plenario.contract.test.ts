@@ -13,6 +13,7 @@
  */
 import { describe, it, expect } from "vitest";
 import {
+  listaDeVetos, sessoesDaAgenda, enxugarResultadoVeto, desfechoDoVeto,
   stripWrapper,
   firstArrayDeep,
   extractSessoesResultado,
@@ -245,6 +246,35 @@ describe("contract: /plenario/lista/legislaturas (reference table)", () => {
     const comSessoes = linhas.find((x: any) => x.SessoesLegislativas);
     if (comSessoes) {
       expect(comSessoes).toHaveProperty("SessoesLegislativas.SessaoLegislativa");
+    }
+  });
+});
+
+describe("C05 — coleção esperada antes de contar", () => {
+  it("preserva os vetos gravados diante de outro vetor e recusa a troca da folha", () => {
+    const r = JSON.parse(vetosRaw);
+    const grupo = r.VetosAposRcnTramitandoCN.Vetos;
+    expect(listaDeVetos({ estranho: [1], ...r })).toHaveLength(grupo.Veto.length);
+    grupo.Outros = grupo.Veto;
+    delete grupo.Veto;
+    expect(() => listaDeVetos(r)).toThrow(/Estrutura inesperada/);
+    grupo.Veto = [];
+    expect(listaDeVetos(r)).toEqual([]);
+  });
+  it("um rótulo novo impede concluir o desfecho mesmo com votos conhecidos", () => {
+    const dados = { Veto: { Dispositivos: { Dispositivo: [{ Situacao: "Mantido" }, { Situacao: "Nova" }] } } };
+    const d = enxugarResultadoVeto(dados).dispositivos;
+    expect(d.outras).toEqual({ Nova: 1 });
+    expect(desfechoDoVeto(d)).toBe("indeterminado");
+  });
+  it("agendas e resultados não aceitam uma lista alheia", () => {
+    const a = JSON.parse(agendaMesRaw);
+    const r = JSON.parse(resultadoMesRaw);
+    expect(sessoesDaAgenda({ estranho: [1], ...a })).toEqual(a.AgendaPlenario.Sessoes.Sessao);
+    expect(extractSessoesResultado({ estranho: [1], ...r })).toEqual(r.ResultadoPlenario.Sessoes.Sessao);
+    for (const ler of [sessoesDaAgenda, extractSessoesResultado]) {
+      expect(() => ler({ Sessoes: { Lista: [] } })).toThrow(/Estrutura inesperada/);
+      expect(ler({ Sessoes: { Sessao: [] } })).toEqual([]);
     }
   });
 });

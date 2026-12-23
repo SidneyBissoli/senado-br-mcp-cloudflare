@@ -293,7 +293,7 @@ describe("decisões 4, 5 e 7 — selo cortado em hoje, em ISO; aviso de corte co
   });
 
   it("resultado do plenário com escopo=mes stamps the month, not the given day", async () => {
-    fonte(() => ({}));
+    fonte(() => ({ ResultadoPlenario: { Sessoes: { Sessao: [] } } }));
     const r = await chamar("senado_resultado_plenario", { data: "20261015", escopo: "mes" });
     expect(vintage(r)).toBe("2026-10");
   });

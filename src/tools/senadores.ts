@@ -13,7 +13,7 @@ import { paginar } from "../utils/paginar.js";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validation.js";
-import { digArrayRoot, digObjectRoot } from "../utils/upstream-parse.js";
+import { colecaoOficial, digObjectRoot } from "../utils/upstream-parse.js";
 import { derivado, leituraDoCache, provenanceFor, resultWithProvenance, toBrasiliaIso, withFieldSources, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
 import { FILIACOES_PARTIDARIAS } from "../data/filiacoes-partidarias.js";
@@ -132,7 +132,14 @@ export function provenanceDaListagem(
     dataset_id: fonte.dataset_id,
     retrieved_at: principal.fetchedAt,
   });
-  if (!atual) return prov;
+  if (!atual && !params.legislatura) return prov;
+  const filiacoes = {
+    fields: ["partidosNaLegislatura", "partidosSemData", "filiacoes"],
+    source_url: `${baseUrl.replace(/\/$/, "")}/senador/{codigo}/filiacoes`,
+    dataset_id: `filiacoes; legislatura=${params.legislatura}`,
+    retrieved_at: FILIACOES_PARTIDARIAS.extraidoEm,
+  };
+  if (!atual) return withFieldSources(prov, [filiacoes]);
   return derivado(
     withFieldSources(prov, [
       {
@@ -141,12 +148,7 @@ export function provenanceDaListagem(
         dataset_id: "lista/atual",
         ...leituraDoCache(atual),
       },
-      {
-        fields: ["partidosNaLegislatura", "partidosSemData", "filiacoes"],
-        source_url: `${baseUrl.replace(/\/$/, "")}/senador/{codigo}/filiacoes`,
-        dataset_id: `filiacoes; legislatura=${params.legislatura}`,
-        retrieved_at: FILIACOES_PARTIDARIAS.extraidoEm,
-      },
+      filiacoes,
     ]),
     NOTA_DERIVACAO_EM_EXERCICIO,
   );
@@ -316,12 +318,19 @@ export function parseVotoSenador(v: any, codigoSenador: number) {
   };
 }
 
-export function extractParlamentares(response: any): any[] {
-  const list =
-    response?.ListaParlamentarEmExercicio?.Parlamentares?.Parlamentar ??
-    response?.ListaParlamentarLegislatura?.Parlamentares?.Parlamentar ??
-    response?.AfastamentoAtual?.Parlamentares?.Parlamentar;
-  return ensureArray(list);
+export function extractParlamentares(response: unknown, raiz?: string): any[] {
+  const raizes = raiz ? [raiz] : ["ListaParlamentarEmExercicio", "ListaParlamentarLegislatura", "AfastamentoAtual"];
+  return colecaoOficial(response, raizes.map(r => r + ".Parlamentares.Parlamentar"), raiz ?? "lista de senadores",
+    p => !!p.IdentificacaoParlamentar && (!raiz || Number(p.IdentificacaoParlamentar.CodigoParlamentar) > 0));
+}
+
+/** Valida antes de gravar no cache compartilhado com o índice de busca. */
+export async function lerParlamentares(path: string, baseUrl: string) {
+  const raiz = path === PATH_SENADORES_ATUAIS ? "ListaParlamentarEmExercicio"
+    : path === PATH_SENADORES_AFASTADOS ? "AfastamentoAtual" : "ListaParlamentarLegislatura";
+  const resposta = await upstreamFetch(path, {}, baseUrl);
+  extractParlamentares(resposta, raiz);
+  return resposta;
 }
 
 /** Parse a senator leave-of-absence (licença) entry. */
@@ -398,7 +407,7 @@ export function matchesNome(s: { nome: string; nomeCompleto: string }, nome: str
 
 /**
  * A leitura de `senado_obter_senador`: detalhe biográfico + mandatos (sub-endpoint,
- * degrada para lista vazia). Exportada porque o `fetch` do Deep Research
+ * se indisponível, mantém a biografia e sinaliza leitura parcial). Exportada porque o `fetch` do Deep Research
  * (`deep-research.ts`) é este mesmo documento, com a mesma proveniência e o
  * mesmo cache — `path` é o que entra em `provenanceFor`.
  */
@@ -427,30 +436,23 @@ export async function fetchSenadorDetalhe(codigoSenador: number, baseUrl: string
     { notFoundMessage: `Senador com código ${codigoSenador} não encontrado.` },
   );
   const detalhe = parseSenadorDetalhe(dados);
-  // The /senador/{codigo} detail carries no Mandatos; fetch the sub-endpoint.
-  // Degrade to an empty list if it fails, keeping the biographical data.
-  // É também o único endpoint que carrega os `Exercicios`, de onde sai o
-  // `emExercicio` — lista vazia (falha do sub-endpoint) vira `null`, não `false`.
+  // Uma lista vazia exige leitura bem-sucedida. Falha não retira a biografia.
   let mandatosBrutos: unknown[] = [];
-  // Leitura dos mandatos, só quando ela de fato deu os campos `mandatos`/`emExercicio`
-  // (falha = lista vazia e `null`, que não vêm de fonte nenhuma).
   let mandatosLeitura: { fetchedAt: string; fromCache: boolean } | undefined;
   try {
     const mandatosPath = `/senador/${codigoSenador}/mandatos`;
-    const { value: mResp, fetchedAt: mFetchedAt, fromCache: mFromCache } = await cachedFetchWithMeta(
+    const leitura = await cachedFetchWithMeta(
       "senado_obter_senador_mandatos",
-      { codigo: codigoSenador },
+      { codigo: codigoSenador, formato: 2 },
       CACHE_ON_DEMAND,
-      () => upstreamFetch(mandatosPath, {}, baseUrl),
+      async () => colecaoOficial(await upstreamFetch(mandatosPath, {}, baseUrl),
+        ["MandatoParlamentar.Parlamentar.Mandatos.Mandato"], "mandatos",
+        m => !!(m.CodigoMandato || m.PrimeiraLegislaturaDoMandato || m.UfParlamentar)),
     );
-    mandatosBrutos = digArrayRoot(
-      mResp,
-      [["MandatoParlamentar", "Parlamentar", "Mandatos", "Mandato"]],
-      "senado_obter_senador:mandatos",
-    );
-    mandatosLeitura = { fetchedAt: mFetchedAt, fromCache: mFromCache };
+    mandatosBrutos = leitura.value;
+    mandatosLeitura = { fetchedAt: leitura.fetchedAt, fromCache: leitura.fromCache };
   } catch {
-    // sub-endpoint unavailable — keep the (empty) mandatos from the detail
+    // A ausência de mandatosLeitura marca a lacuna também na proveniência.
   }
   const hoje = toBrasiliaIso(new Date()).slice(0, 10);
   // The biographical detail omits the UF of whoever is not seated today.
@@ -465,7 +467,8 @@ export async function fetchSenadorDetalhe(codigoSenador: number, baseUrl: string
       ...detalhe,
       uf: detalhe.uf || ufDosMandatos,
       emExercicio: derivarEmExercicio(mandatosBrutos, hoje),
-      mandatos: mandatosBrutos.map(parseMandato),
+      mandatos: mandatosLeitura ? mandatosBrutos.map(parseMandato) : null,
+      ...(!mandatosLeitura && { aviso: "Leitura parcial. Não foi possível consultar os mandatos. O total e a situação de exercício são desconhecidos." }),
     },
   };
 }
@@ -528,8 +531,8 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // entry with `senado_senadores_afastados`.
   const lerListaOficial = (path: string) =>
     path === PATH_SENADORES_AFASTADOS
-      ? cachedFetchWithMeta("senado_senadores_afastados", {}, CACHE_SEMI_STATIC, () => upstreamFetch(path, {}, baseUrl))
-      : cachedFetchWithMeta("senado_listar_senadores", { path }, CACHE_SEMI_STATIC, () => upstreamFetch(path, {}, baseUrl));
+      ? cachedFetchWithMeta("senado_senadores_afastados", {}, CACHE_SEMI_STATIC, () => lerParlamentares(path, baseUrl))
+      : cachedFetchWithMeta("senado_listar_senadores", { path }, CACHE_SEMI_STATIC, () => lerParlamentares(path, baseUrl));
 
   // A1. senado_listar_senadores (filtro `nome` substitui a antiga busca por nome)
   server.tool(
@@ -548,11 +551,24 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
       try {
         const fonte = fonteDaListagem(params);
         const principal = await lerListaOficial(fonte.path);
-        const atual = fonte.cruzaComAtual ? await lerListaOficial(PATH_SENADORES_ATUAIS) : null;
-        const codigosEmExercicio = atual
-          ? new Set(extractParlamentares(atual.value).map((p) => parseSenadorResumo(p).codigo))
-          : null;
-        let senadores = resumosDaListagem(extractParlamentares(principal.value), params, codigosEmExercicio);
+        const raiz = params.legislatura ? "ListaParlamentarLegislatura"
+          : params.emExercicio === false ? "AfastamentoAtual" : "ListaParlamentarEmExercicio";
+        const lista = extractParlamentares(principal.value, raiz);
+        let atual = null;
+        let codigosEmExercicio: Set<number> | null = null;
+        let avisoAtual: string | undefined;
+        if (fonte.cruzaComAtual) {
+          try {
+            const leitura = await lerListaOficial(PATH_SENADORES_ATUAIS);
+            const emExercicio = extractParlamentares(leitura.value, "ListaParlamentarEmExercicio");
+            codigosEmExercicio = new Set(emExercicio.map(p => parseSenadorResumo(p).codigo));
+            atual = leitura;
+          } catch (erro) {
+            if (params.emExercicio !== undefined) throw erro;
+            avisoAtual = "Leitura parcial. A lista atual não pôde ser lida. A situação de exercício hoje é desconhecida.";
+          }
+        }
+        let senadores = resumosDaListagem(lista, params, codigosEmExercicio);
         if (params.nome) {
           senadores = senadores.filter((s) => matchesNome(s, params.nome!));
         }
@@ -573,7 +589,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
           ? paginar(todos, params.limite ?? 50, params.pagina ?? 1, "senadores")
           : undefined;
         const saida = (parte?.itens ?? todos).map(comPartidosDaEpoca);
-        const aviso = [filtro?.aviso, parte?.aviso].filter(Boolean).join(" ");
+        const aviso = [avisoAtual, filtro?.aviso, parte?.aviso].filter(Boolean).join(" ");
         return resultWithProvenance({
           count: saida.length,
           total: todos.length,
@@ -591,7 +607,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A2. senado_obter_senador
   server.tool(
     "senado_obter_senador",
-    "Obtém o detalhe biográfico de um senador específico. Retorna um objeto com `codigo`, `nome`, `nomeCompleto`, `nomeCivil`, `sexo`, `dataNascimento`, `naturalidade`/`ufNaturalidade`, `partido`, `uf`, `foto`, `email`, `emExercicio` e a lista `mandatos` (`legislatura`, `uf`, `participacao`, `dataInicio`, `dataFim`). `emExercicio` é derivado dos exercícios do mandato (aberto = em exercício) e vem `null` — nunca afirmado — quando os mandatos não puderam ser lidos. Código inexistente retorna erro (\"Senador com código N não encontrado\"), nunca um registro vazio. Requer `codigoSenador` — obtenha-o via `senado_listar_senadores` (filtro `nome`). Para filiações, profissões, licenças, comissões ou cargos use `senado_senador_historico` (parâmetro `tipo`).",
+    "Obtém o detalhe biográfico de um senador específico. Retorna um objeto com `codigo`, `nome`, `nomeCompleto`, `nomeCivil`, `sexo`, `dataNascimento`, `naturalidade`/`ufNaturalidade`, `partido`, `uf`, `foto`, `email`, `emExercicio` e a lista `mandatos` (`legislatura`, `uf`, `participacao`, `dataInicio`, `dataFim`). `emExercicio` é derivado dos exercícios do mandato (aberto = em exercício) e pode ser desconhecido. Se a leitura falhar, `mandatos` e `emExercicio` vêm nulos com aviso. Uma lista vazia indica leitura sem mandatos. Código inexistente retorna erro (\"Senador com código N não encontrado\"), nunca um registro vazio. Requer `codigoSenador` — obtenha-o via `senado_listar_senadores` (filtro `nome`). Para filiações, profissões, licenças, comissões ou cargos use `senado_senador_historico` (parâmetro `tipo`).",
     {
       codigoSenador: z.number().int().positive().describe("Código único do senador no sistema do Senado"),
     },
@@ -679,43 +695,29 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
           CACHE_ON_DEMAND,
           () => upstreamFetch(path, {}, baseUrl),
         );
-        const r = response as any;
+        const ler = (...caminhos: string[]) =>
+          colecaoOficial(response, caminhos, "histórico do senador (" + params.tipo + ")");
         let itens: any[];
         switch (params.tipo) {
           case "licencas":
-            itens = digArrayRoot(
-              r,
-              [["LicencaParlamentar", "Parlamentar", "Licencas", "Licenca"]],
-              "senado_senador_historico:licencas",
-            ).map(parseLicenca);
+            itens = ler("LicencaParlamentar.Parlamentar.Licencas.Licenca").map(parseLicenca);
             break;
           case "comissoes":
-            itens = ensureArray(r?.MembroComissaoParlamentar?.Parlamentar?.MembroComissoes?.Comissao).map(parseComissaoMembro);
+            itens = ler("MembroComissaoParlamentar.Parlamentar.MembroComissoes.Comissao").map(parseComissaoMembro);
             break;
           case "cargos":
-            itens = ensureArray(r?.CargoParlamentar?.Parlamentar?.Cargos?.Cargo).map(parseCargoSenador);
+            itens = ler("CargoParlamentar.Parlamentar.Cargos.Cargo").map(parseCargoSenador);
             break;
           case "filiacoes":
-            itens = ensureArray(r?.FiliacaoParlamentar?.Parlamentar?.Filiacoes?.Filiacao ?? r?.Filiacoes?.Filiacao).map(parseFiliacao);
+            itens = ler("FiliacaoParlamentar.Parlamentar.Filiacoes.Filiacao", "Filiacoes.Filiacao").map(parseFiliacao);
             break;
           case "profissoes":
-            // Anomalous root: /profissao responds under HistoricoAcademicoParlamentar
-            // (same wrapper as historico-academico), not ProfissaoParlamentar.
-            itens = digArrayRoot(
-              r,
-              [
-                ["HistoricoAcademicoParlamentar", "Parlamentar", "Profissoes", "Profissao"],
-                ["ProfissaoParlamentar", "Parlamentar", "Profissoes", "Profissao"],
-                ["Profissoes", "Profissao"],
-              ],
-              "senado_senador_historico:profissoes",
-            ).map(parseProfissao);
+            itens = ler("HistoricoAcademicoParlamentar.Parlamentar.Profissoes.Profissao",
+              "ProfissaoParlamentar.Parlamentar.Profissoes.Profissao", "Profissoes.Profissao").map(parseProfissao);
             break;
-          default: {
-            const p = r?.HistoricoAcademicoParlamentar?.Parlamentar;
-            itens = ensureArray(p?.HistoricoAcademico?.Curso ?? p?.Cursos?.Curso);
-            break;
-          }
+          default:
+            itens = ler("HistoricoAcademicoParlamentar.Parlamentar.HistoricoAcademico.Curso",
+              "HistoricoAcademicoParlamentar.Parlamentar.Cursos.Curso");
         }
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `codigoParlamentar=${params.codigoSenador}; tipo=${params.tipo}`,
@@ -739,7 +741,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
     async () => {
       try {
         const { value: response, fetchedAt } = await lerListaOficial(PATH_SENADORES_AFASTADOS);
-        const senadores = extractParlamentares(response).map((p) => parseSenadorResumo(p, false));
+        const senadores = extractParlamentares(response, "AfastamentoAtual").map((p) => parseSenadorResumo(p, false));
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, PATH_SENADORES_AFASTADOS, {
           retrieved_at: fetchedAt,
         });

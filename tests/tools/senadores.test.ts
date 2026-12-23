@@ -323,8 +323,8 @@ describe("extractParlamentares (senadores module)", () => {
     expect(extractParlamentares(response)).toHaveLength(1);
   });
 
-  it("returns empty for missing data", () => {
-    expect(extractParlamentares({})).toEqual([]);
+  it("rejects missing roots", () => {
+    expect(() => extractParlamentares({})).toThrow(/Estrutura inesperada/);
   });
 });
 

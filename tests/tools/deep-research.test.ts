@@ -128,7 +128,7 @@ function mockUpstream() {
     if (path === "/senador/5322") return DETALHE_SENADOR;
     if (path === "/senador/5322/mandatos") return MANDATOS;
     if (path === "/comissao/34") return DETALHE_COMISSAO;
-    if (path === "/comissao/999999") return { ComissoesCongressoNacional: { Colegiados: {} } };
+    if (path === "/comissao/999999") return { ComissoesCongressoNacional: { Colegiados: { Colegiado: [] } } };
     throw new Error(`upstream não mockado: ${path}`);
   });
 }

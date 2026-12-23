@@ -13,6 +13,7 @@
  */
 import { describe, it, expect } from "vitest";
 import {
+  cadastroColegiados, reunioesDaAgenda,
   parseComissaoResumo,
   formatDateYMD,
   buildRequerimentosCpiResult,
@@ -288,4 +289,17 @@ describe("contract: exported comissoes helpers", () => {
     expect(nonEmpty.count).toBe(1);
     expect(nonEmpty).not.toHaveProperty("aviso");
   });
+});
+
+it("C05 — exige a folha de agenda e a identidade do colegiado", () => {
+  const a = JSON.parse(comissaoAgendaRaw);
+  const c = JSON.parse(comissaoListaRaw);
+  expect(reunioesDaAgenda(a).length).toBeGreaterThan(0);
+  expect(cadastroColegiados(c).length).toBeGreaterThan(0);
+  c.ListaColegiados.Colegiados.Colegiado[0].Codigo = null;
+  expect(() => cadastroColegiados(c)).toThrow(/Estrutura inesperada/);
+  a.AgendaReuniao.reunioes = { outra: [] };
+  expect(() => reunioesDaAgenda(a)).toThrow(/Estrutura inesperada/);
+  a.AgendaReuniao.reunioes.reuniao = [];
+  expect(reunioesDaAgenda(a)).toEqual([]);
 });

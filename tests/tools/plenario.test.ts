@@ -215,9 +215,9 @@ describe("apuração dos vetos de um ano (F08)", () => {
       .toEqual({ rejeitados: 1, mantidos: 2, prejudicados: 1, naoApreciados: 2 });
   });
 
-  it("dispositivo sem situação conta como não apreciado; rótulo novo vai para outras", () => {
+  it("situação ausente e rótulo novo deixam o desfecho indeterminado", () => {
     expect(contarDispositivos([{}, { Situacao: "Retirado" }]))
-      .toEqual({ rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 1, outras: { Retirado: 1 } });
+      .toEqual({ rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 0, outras: { "(sem situação)": 1, Retirado: 1 } });
   });
 
   it("classifica o desfecho pelos dispositivos já votados", () => {
@@ -274,7 +274,7 @@ describe("apuração dos vetos de um ano (F08)", () => {
       v("derrubadoEmParte", { rejeitados: 1, mantidos: 1, prejudicados: 0, naoApreciados: 3 }),
       v("naoApreciado", { rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 5, outras: { Retirado: 1 } }),
     ]);
-    expect(t.desfechos).toEqual({ derrubado: 1, derrubadoEmParte: 1, mantido: 0, prejudicado: 0, naoApreciado: 1 });
+    expect(t.desfechos).toEqual({ derrubado: 1, derrubadoEmParte: 1, mantido: 0, prejudicado: 0, naoApreciado: 1, indeterminado: 0 });
     expect(t.comDispositivosNaoApreciados).toBe(1);
     expect(t.dispositivos).toEqual({ total: 13, rejeitados: 3, mantidos: 1, prejudicados: 0, naoApreciados: 8 });
   });

@@ -587,7 +587,7 @@ export const TOOL_CASES: ToolCase[] = [
       const disp = s.dispositivos;
       assert.equal(disp.total, disp.rejeitados + disp.mantidos + disp.prejudicados + disp.naoApreciados);
       // Lido em 01/12/2026; ano encerrado, nenhum dispositivo pendente.
-      assert.deepEqual(s.desfechos, { derrubado: 13, derrubadoEmParte: 8, mantido: 41, prejudicado: 0, naoApreciado: 0 });
+      assert.deepEqual(s.desfechos, { derrubado: 13, derrubadoEmParte: 8, mantido: 41, prejudicado: 0, naoApreciado: 0, indeterminado: 0 });
       assert.equal(disp.total, 640);
       assert.equal(disp.rejeitados, 81);
       const recine = s.vetos.find((v: Json) => v.identificacao === "VET 62/2019");

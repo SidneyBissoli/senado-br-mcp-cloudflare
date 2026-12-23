@@ -80,7 +80,7 @@ export function escolherReuniao(
  */
 export function ehReuniaoInexistente(e: unknown): boolean {
   const m = e instanceof Error ? e.message : String(e);
-  return /\/comissao\/reuniao\/\d+/.test(m) && /vazia|não é JSON|nao e JSON/i.test(m);
+  return /^\[\/comissao\/reuniao\/\d+\] Resposta upstream vazia$/.test(m);
 }
 
 /** A mensagem que o agente recebe quando o código não existe. */
