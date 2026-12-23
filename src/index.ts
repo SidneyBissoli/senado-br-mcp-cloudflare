@@ -184,6 +184,16 @@ export default {
             .json()
             .catch(() => undefined)
         : undefined;
+    const mensagem = corpoMcp && typeof corpoMcp === "object" && !Array.isArray(corpoMcp)
+      ? corpoMcp as { method?: unknown; params?: { name?: unknown } } : undefined;
+    const metodo = mensagem?.method;
+    env.OBSERVAR_MCP?.iniciar(metodo);
+    const catalogo = env.CATALOGOS?.[toolProfile];
+    const preGerado = metodo === "initialize" || metodo === "notifications/initialized" || metodo === "tools/list"
+      ? catalogo : undefined;
+    const nome = mensagem?.params?.name;
+    const grupo = catalogo && metodo === "tools/call" && typeof nome === "string" && Object.hasOwn(catalogo.grupos, nome)
+      ? catalogo.grupos[nome] : undefined;
     // Sessão: o handler é stateless e não emite id; o Worker sorteia no
     // initialize e devolve no cabeçalho, e nas demais requisições lê o que o
     // cliente repetiu. Vai na telemetria (blob9). Ver src/instrument.ts.
@@ -193,7 +203,7 @@ export default {
     // Recibo da instrumentTool: o que ela gravar nesta requisição fica aqui, e é
     // contra ele que recordProtocolMethods reconcilia. Ver src/instrument.ts.
     const gravados = new Map<string, number>();
-    const handler = createMcpHandler(() => createServer(env, ctx, { toolProfile, requestTag, gravados }), {
+    const handler = createMcpHandler(() => createServer(env, ctx, { toolProfile, requestTag, gravados, descoberta: preGerado, grupo }), {
       route,
       corsOptions: {
         origin: env.ALLOWED_ORIGIN || "*",
@@ -258,7 +268,9 @@ export default {
       };
       const { paraCliente, paraLeitura } = teeResposta(response);
       response = paraCliente;
-      if (paraLeitura) {
+      if (paraLeitura && env.OBSERVAR_MCP && !env.SENADO_ANALYTICS) {
+        env.OBSERVAR_MCP.ler(paraLeitura);
+      } else if (paraLeitura) {
         ctx.waitUntil(
           desfechosDoCorpo(paraLeitura)
             .then(grava)

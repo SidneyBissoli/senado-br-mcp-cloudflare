@@ -62,3 +62,7 @@ ROADMAP.md
 
 # Saída do reporter JSON do vitest (rodadas locais)
 .vitest/
+
+# Catálogos gerados para a imagem institucional
+/build/catalogos.json
+/build/catalogos.sha256

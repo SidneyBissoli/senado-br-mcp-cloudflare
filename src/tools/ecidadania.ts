@@ -444,8 +444,8 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
 
   // D3: as listas leem a camada 3 (cópia do dataset no D1); sem ela (tabela ainda não criada, cópia
   // vazia, canal stdio) o caminho de antes: o corpus em D1 / a leitura ao vivo.
-  async function consultasOuCorpus(): Promise<{ items: ConsultaResumo[]; meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"] }> {
-    const c3 = await consultasDaC3(db, corpusStaleMaxMin());
+  async function consultasOuCorpus(pagina?: { status: string; offset: number; limite: number }): Promise<{ items: ConsultaResumo[]; total?: number; meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"] }> {
+    const c3 = await consultasDaC3(db, corpusStaleMaxMin(), pagina);
     if (c3) return c3;
     const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: 100 }), undefined, CORPUS_RESOLVE);
     // Corpus e leitura ao vivo gravam o percentual inteiro; a resposta sai com uma casa, como a camada 3.
@@ -489,15 +489,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     },
     async (params) => {
       try {
-        const { items, meta } = await consultasOuCorpus();
         const status = params.status ?? "aberta";
-        let filtered = items as ConsultaResumo[];
-        if (status !== "todas") filtered = filtered.filter((c) => c.status === status);
         const limite = params.limite ?? 20;
         const offset = ((params.pagina ?? 1) - 1) * limite;
-        const out = filtered.slice(offset, offset + limite);
+        const { items, meta, total } = await consultasOuCorpus({ status, limite, offset });
+        const filtered = total !== undefined || status === "todas" ? items : items.filter(c => c.status === status);
+        const out = total !== undefined ? items : filtered.slice(offset, offset + limite);
         return resultWithProvenance(
-          { ...cabecalhoDaLista(meta, filtered.length, out.length, limite, params.pagina ?? 1, "consultas"), consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
+          { ...cabecalhoDaLista(meta, total ?? filtered.length, out.length, limite, params.pagina ?? 1, "consultas"), consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
           provenanceDasConsultas(provLista("/principalmateria", "consultas", meta)),
         );
       } catch (e) { return ecidadaniaError(e); }
