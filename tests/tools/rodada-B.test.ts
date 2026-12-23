@@ -176,3 +176,30 @@ describe("Leituras adicionais do perfil completo", () => {
     limparIndices();
   });
 });
+
+describe("Histórico oficial sem coleção", () => {
+  const { chamar } = fonteLocal("full");
+  const fichaMinima = { Codigo: String(codigoSenador), Nome: "Exemplo" };
+  const meta = { Versao: "23/12/2026", VersaoServico: "1", DescricaoDataSet: "Histórico" };
+  it.each([
+    ["profissoes", "HistoricoAcademicoParlamentar"], ["historico-academico", "HistoricoAcademicoParlamentar"],
+    ["licencas", "LicencaParlamentar"], ["comissoes", "MembroComissaoParlamentar"],
+    ["cargos", "CargoParlamentar"], ["filiacoes", "FiliacaoParlamentar"],
+  ])("%s aceita a ficha mínima da fonte", async (tipo, raiz) => {
+    const r = await chamar("senador_historico", { codigoSenador, tipo }, () => ({
+      [raiz]: { noNamespaceSchemaLocation: "schema", Metadados: meta, Parlamentar: fichaMinima },
+    }));
+    expect(r).toMatchObject({ codigoSenador, tipo, count: 0, itens: [] });
+  });
+  it.each([
+    { Parlamentar: { ...fichaMinima, Codigo: "999" } },
+    { Parlamentar: { ...fichaMinima, ProfissoesNovas: [] } },
+    { Parlamentar: { ...fichaMinima, Profissoes: {} } },
+    { Parlamentar: { ...fichaMinima, Nome: " " } },
+    { Metadados: {} }, { Erro: "indisponível" },
+  ])("preserva o erro se a ficha não for reconhecida (%#)", async alteracao => {
+    await expect(chamar("senador_historico", { codigoSenador, tipo: "profissoes" }, () => ({
+      HistoricoAcademicoParlamentar: { Metadados: meta, Parlamentar: fichaMinima, ...alteracao },
+    }))).rejects.toThrow(origem);
+  });
+});

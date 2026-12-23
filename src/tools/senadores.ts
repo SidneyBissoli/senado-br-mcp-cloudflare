@@ -400,6 +400,19 @@ export function parseFiliacao(f: any) {
   };
 }
 
+// A API omite o bloco inteiro quando o histórico não tem registros. Só
+// reconhecemos a ficha mínima do parlamentar consultado, sem campos novos.
+function historicoSemRegistros(resposta: unknown, raiz: string, codigo: number): boolean {
+  if (!resposta || typeof resposta !== "object" || Object.keys(resposta).length !== 1) return false;
+  const envelope = (resposta as Record<string, any>)[raiz];
+  const pessoa = envelope?.Parlamentar;
+  const meta = envelope?.Metadados;
+  return !!pessoa && !!meta?.Versao && !!meta.VersaoServico && !!meta.DescricaoDataSet &&
+    Object.keys(envelope).every(k => ["noNamespaceSchemaLocation", "Metadados", "Parlamentar"].includes(k)) &&
+    Object.keys(pessoa).length === 2 && String(pessoa.Codigo) === String(codigo) &&
+    typeof pessoa.Nome === "string" && pessoa.Nome.trim().length > 0;
+}
+
 /** Parse a profession entry from /senador/{codigo}/profissao. */
 export function parseProfissao(p: any) {
   return { nome: p.NomeProfissao || p.DescricaoProfissao || "" };
@@ -711,8 +724,11 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
           CACHE_ON_DEMAND,
           () => upstreamFetch(path, {}, baseUrl),
         );
-        const ler = (...caminhos: string[]) =>
-          colecaoOficial(response, caminhos, "histórico do senador (" + params.tipo + ")");
+        const ler = (...caminhos: string[]) => {
+          const raiz = caminhos[0].split(".")[0];
+          if (historicoSemRegistros(response, raiz, params.codigoSenador)) return [];
+          return colecaoOficial(response, caminhos, "histórico do senador (" + params.tipo + ")");
+        };
         let itens: any[];
         switch (params.tipo) {
           case "licencas":
