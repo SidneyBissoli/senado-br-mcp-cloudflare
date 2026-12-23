@@ -33,7 +33,6 @@ export const modos: Record<string, Modo> = {
   "adm /api/v1/supridos/empenhos/{ano}": modo("senado_suprimento_fundos", { tipo: "empenhos" }),
   "adm /api/v1/supridos/movimentacoes/{ano}": modo("senado_suprimento_fundos", { tipo: "movimentacoes" }),
   "adm /api/v1/supridos/transacoes/{ano}": modo("senado_suprimento_fundos", { tipo: "transacoes" }),
-  "legis /dadosabertos/comissao/agenda/{dataInicio}/{dataFim}": modo("senado_reuniao_comissao", { sigla: "CAE" }),
   "legis /dadosabertos/composicao/comissao/{codigo}": modo("senado_obter_comissao", { secao: "membros" }),
   "legis /dadosabertos/composicao/mesaCN": modo("senado_mesa", { casa: "congresso" }),
   "legis /dadosabertos/legislacao/tiposNorma": modo("senado_tabelas_referencia", { tabela: "tipos-norma" }),

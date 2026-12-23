@@ -20,6 +20,7 @@ import * as tokenBucket from "../src/throttle/token-bucket.js";
 import { fetchPage } from "../src/scraper/ecidadania.js";
 import { errorFrom } from "../src/utils/validation.js";
 import { instrumentTool } from "../src/instrument.js";
+import { _resetStore } from "../src/cache/l0-memory.js";
 import { classeAnexada } from "../src/call-shape.js";
 import { capturarDeepResearchTools } from "../src/tools/deep-research.js";
 import { registerComissoesTools } from "../src/tools/comissoes.js";
@@ -50,6 +51,7 @@ function responder(fn: () => Promise<Response>) {
 }
 
 beforeEach(() => {
+  _resetStore();
   vi.spyOn(upstreamIo, "sleep").mockResolvedValue(undefined);
   vi.spyOn(upstreamIo, "random").mockReturnValue(0);
   vi.spyOn(tokenBucket.globalBucket, "tryConsume").mockReturnValue(true);

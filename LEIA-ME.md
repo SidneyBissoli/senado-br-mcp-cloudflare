@@ -393,8 +393,8 @@ Usados pelos Grupos A, E, F, H, I, J, K, L, M, N. O sufixo `.json` é anexado au
 | `/comissao/lista/colegiados` | `senado_listar_comissoes` (+ resolução sigla→código) |
 | `/comissao/{codigo}` | `senado_obter_comissao` (`secao=resumo`; código numérico, não sigla) |
 | `/composicao/comissao/{codigo}` (+ `?ativas=S`) | `senado_obter_comissao` (`secao=membros`) |
-| `/comissao/agenda/{data}` | `senado_agenda_comissoes`, `senado_reunioes_comissao` (uma leitura por dia) |
-| `/comissao/agenda/{dataInicio}/{dataFim}` | `senado_reuniao_comissao` (por sigla, últimos 14 dias) |
+| `/comissao/agenda/{data}` | `senado_agenda_comissoes`, `senado_reunioes_comissao`, `senado_reuniao_comissao` |
+| `/comissao/agenda/{dataInicio}/{dataFim}` | `senado_reunioes_comissao`, `senado_reuniao_comissao` (até 8 dias por leitura) |
 | `/comissao/reuniao/{codigoReuniao}` | `senado_reuniao_comissao` |
 | `/comissao/cpi/{sigla}/requerimentos` | `senado_requerimentos_cpi` (upstream costuma vir vazio mesmo para CPIs ativas — retorno vazio traz `aviso`) |
 | `/materia/distribuicao/autoria`, `/distribuicao/relatoria/{sigla}` | `senado_distribuicao_materias` |
@@ -631,7 +631,7 @@ O NDJSON congelado **não** é commitado (é construído sob demanda a partir do
 |------|-------------|
 | `senado_listar_comissoes` | Lista comissões (colegiados) ativas, filtráveis por tipo |
 | `senado_obter_comissao` | Dados de uma comissão via `secao` enum: resumo (mesa/totais) ou membros (composição). Resolve sigla para código internamente. |
-| `senado_reunioes_comissao` | Reuniões de uma comissão num período de até 30 dias (lida dia a dia; o que é depois de hoje vem à parte, como agenda prevista) |
+| `senado_reunioes_comissao` | Reuniões de uma comissão num período de até 30 dias (até 8 dias por leitura; o que é depois de hoje vem à parte, como agenda prevista) |
 | `senado_agenda_comissoes` | Agenda de reuniões de todas as comissões numa data |
 | `senado_reuniao_comissao` | Detalhe completo de uma reunião: partes, itens, convidados, resultados, links pauta/ata |
 | `senado_requerimentos_cpi` | Requerimentos protocolados numa CPI em atividade, paginados (upstream costuma vir vazio mesmo para CPIs ativas; retorno vazio traz `aviso`) |

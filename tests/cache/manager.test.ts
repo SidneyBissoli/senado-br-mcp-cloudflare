@@ -173,3 +173,20 @@ it("mantém respostas grandes no L1 sem reter no L0 nem repetir a ida", async ()
   expect(l0.l0Get(key)).toBeUndefined();
   expect(fetcher).toHaveBeenCalledOnce();
 });
+
+describe("leituras simultâneas", () => {
+  it("partilha uma falha, libera a chave e não mistura parâmetros", async () => {
+    l0._resetStore();
+    vi.mocked(l1.l1Get).mockResolvedValue(undefined);
+    const falha = new Error("indisponível");
+    const buscar = vi.fn(async () => {
+      await new Promise(resolve => setTimeout(resolve, 25));
+      throw falha;
+    });
+    const ler = (id: number) => cachedFetch("concorrentes", { id }, CACHE_DYNAMIC, buscar);
+    const resultados = await Promise.allSettled([ler(1), ler(1), ler(2)]);
+    expect(buscar).toHaveBeenCalledTimes(2);
+    for (const r of resultados) expect(r).toEqual({ status: "rejected", reason: falha });
+    expect(await cachedFetch("concorrentes", { id: 1 }, CACHE_DYNAMIC, async () => "ok")).toBe("ok");
+  });
+});

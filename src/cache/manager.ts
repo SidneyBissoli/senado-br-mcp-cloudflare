@@ -54,6 +54,10 @@ export interface CachedMeta<T> {
   fromCache: boolean;
 }
 
+// Compartilha só dados já lidos e desserializados, nunca o Response da requisição.
+// O coletor de rede registra a ida apenas na chamada que iniciou a leitura.
+const emCurso = new Map<string, Promise<CachedMeta<unknown>>>();
+
 /**
  * Multi-layer cache-through fetch, returning the value plus the upstream-fetch timestamp
  * and a cache-hit flag. On a miss, `fetchedAt` is stamped at the moment the fetcher resolves
@@ -90,6 +94,24 @@ async function runCachedFetch<T>(
     return { value: l0 as T, fetchedAt: new Date().toISOString(), fromCache: true };
   }
 
+  const pendente = emCurso.get(cacheKey);
+  if (pendente) return pendente as Promise<CachedMeta<T>>;
+  const leitura = lerOuBuscar(toolName, paramsHash, cacheKey, category, fetcher);
+  emCurso.set(cacheKey, leitura);
+  try {
+    return await leitura;
+  } finally {
+    emCurso.delete(cacheKey);
+  }
+}
+
+async function lerOuBuscar<T>(
+  toolName: string,
+  paramsHash: string,
+  cacheKey: string,
+  category: CacheCategory,
+  fetcher: () => Promise<T>,
+): Promise<CachedMeta<T>> {
   // L1: Cache API
   const l1 = await l1Get(toolName, paramsHash);
   if (l1 !== undefined) {

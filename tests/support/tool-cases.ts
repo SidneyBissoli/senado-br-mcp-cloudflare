@@ -452,6 +452,7 @@ export const TOOL_CASES: ToolCase[] = [
     fontes: ["legis"],
     protege: "a 46ª extraordinária da CCJ (12078) foi em 07/11/2023",
     check: (s) => {
+      assert.equal(s.diasNaoLidos, undefined);
       algum(s.reunioes, (r: Json) => r.codigo === 12078 && r.data === "2023-11-07", "reunioes");
     },
   },
