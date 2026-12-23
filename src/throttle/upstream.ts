@@ -65,8 +65,7 @@ import {
 } from "@sbissoli/mcp-upstream";
 import { currentCall, withCall } from "@sbissoli/mcp-upstream/als";
 import type { RetrievalInput } from "@sbissoli/mcp-provenance";
-import { AsyncLocalStorage } from "node:async_hooks";
-import type { Env } from "../types.js";
+import { transporteSenado } from "./transporte.js";
 import { globalBucket } from "./token-bucket.js";
 import { UPSTREAM_TIMEOUT_MS, MAX_RESPONSE_SIZE, SENADO_BASE_URL_DEFAULT } from "../types.js";
 import { log, logger } from "../utils/logger.js";
@@ -74,11 +73,7 @@ import { incr } from "../metrics.js";
 import { USER_AGENT } from "../version.js";
 import type { ErrorClass } from "../call-shape.js";
 
-// O binding e o cancelamento pertencem à requisição MCP que iniciou a consulta.
-export const transporteSenado = new AsyncLocalStorage<{
-  fila: NonNullable<Env["FILA_SENADO"]>;
-  signal: AbortSignal;
-}>();
+export { transporteSenado };
 
 const MAX_RETRIES = 2;
 const MAX_CONCURRENT = 6;

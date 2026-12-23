@@ -15,6 +15,7 @@ import { l1Get, l1Set } from "./l1-cache-api.js";
 import type { CacheCategory } from "../types.js";
 import { logger } from "../utils/logger.js";
 import { incr } from "../metrics.js";
+import { transporteSenado } from "../throttle/transporte.js";
 import { recordFetch } from "../observability/call-context.js";
 
 /** Compute a stable hash for cache keying. */
@@ -56,7 +57,42 @@ export interface CachedMeta<T> {
 
 // Compartilha só dados já lidos e desserializados, nunca o Response da requisição.
 // O coletor de rede registra a ida apenas na chamada que iniciou a leitura.
-const emCurso = new Map<string, Promise<CachedMeta<unknown>>>();
+interface Consumidor {
+  receber(valor: CachedMeta<unknown>): void;
+  falhar(erro: unknown): void;
+}
+interface Leitura {
+  controle: AbortController;
+  consumidores: Set<Consumidor>;
+}
+const emCurso = new Map<string, Leitura>();
+
+// Cada pedido aguarda a própria promessa. Ao desistir, solta também suas
+// continuações, mesmo que a leitura ainda demore em outro contexto do Worker.
+function aguardar<T>(chave: string, leitura: Leitura, signal?: AbortSignal): Promise<CachedMeta<T>> {
+  return new Promise((resolve, reject) => {
+    const consumidor: Consumidor = {
+      receber(valor) {
+        signal?.removeEventListener("abort", cancelar);
+        resolve(valor as CachedMeta<T>);
+      },
+      falhar(erro) {
+        signal?.removeEventListener("abort", cancelar);
+        reject(erro);
+      },
+    };
+    function cancelar() {
+      leitura.consumidores.delete(consumidor);
+      reject(signal?.reason);
+      if (!leitura.consumidores.size) {
+        emCurso.delete(chave);
+        leitura.controle.abort();
+      }
+    }
+    leitura.consumidores.add(consumidor);
+    signal?.addEventListener("abort", cancelar, { once: true });
+  });
+}
 
 /**
  * Multi-layer cache-through fetch, returning the value plus the upstream-fetch timestamp
@@ -73,15 +109,20 @@ async function runCachedFetch<T>(
   category: CacheCategory,
   fetcher: () => Promise<T>,
 ): Promise<CachedMeta<T>> {
+  const transporte = transporteSenado.getStore();
+  const signal = transporte?.signal;
+  signal?.throwIfAborted();
   let paramsHash: string;
   try {
     paramsHash = await hashParams(params);
   } catch {
+    signal?.throwIfAborted();
     // crypto.subtle failure (unlikely but possible in some runtimes) — skip cache
     const value = await fetcher();
     return { value, fetchedAt: new Date().toISOString(), fromCache: false };
   }
 
+  signal?.throwIfAborted();
   const cacheKey = `${toolName}:${paramsHash}`;
   incr("toolCalls");
 
@@ -95,14 +136,27 @@ async function runCachedFetch<T>(
   }
 
   const pendente = emCurso.get(cacheKey);
-  if (pendente) return pendente as Promise<CachedMeta<T>>;
-  const leitura = lerOuBuscar(toolName, paramsHash, cacheKey, category, fetcher);
+  if (pendente) return aguardar<T>(cacheKey, pendente, signal);
+
+  const leitura: Leitura = { controle: new AbortController(), consumidores: new Set() };
   emCurso.set(cacheKey, leitura);
-  try {
-    return await leitura;
-  } finally {
-    emCurso.delete(cacheKey);
+  const espera = aguardar<T>(cacheKey, leitura, signal);
+  const comum = leitura.controle.signal;
+  const buscar = () => lerOuBuscar(toolName, paramsHash, cacheKey, category, fetcher, comum);
+  const resultado = transporte ? transporteSenado.run({ ...transporte, signal: comum }, buscar) : buscar();
+  function concluir(entregar: (c: Consumidor) => void) {
+    // O último cancelamento pode ter liberado a chave para uma nova leitura.
+    if (emCurso.get(cacheKey) === leitura) emCurso.delete(cacheKey);
+    leitura.consumidores.forEach(entregar);
+    leitura.consumidores.clear();
   }
+  const fim = resultado.then(
+    valor => concluir(c => c.receber(valor)),
+    erro => concluir(c => c.falhar(erro)),
+  );
+  // O contexto que iniciou o I/O precisa sobreviver à saída de seu consumidor.
+  transporte?.waitUntil?.(fim);
+  return espera;
 }
 
 async function lerOuBuscar<T>(
@@ -111,9 +165,11 @@ async function lerOuBuscar<T>(
   cacheKey: string,
   category: CacheCategory,
   fetcher: () => Promise<T>,
+  signal: AbortSignal,
 ): Promise<CachedMeta<T>> {
   // L1: Cache API
   const l1 = await l1Get(toolName, paramsHash);
+  signal.throwIfAborted();
   if (l1 !== undefined) {
     try {
       const parsed = JSON.parse(l1) as unknown;
@@ -133,6 +189,7 @@ async function lerOuBuscar<T>(
   incr("cacheMisses");
   logger.info("cache_miss", { tool: toolName });
   const value = await fetcher();
+  signal.throwIfAborted();
   const fetchedAt = new Date().toISOString();
   const envelope: CacheEnvelope<T> = { _provMeta: { fetchedAt }, v: value };
 

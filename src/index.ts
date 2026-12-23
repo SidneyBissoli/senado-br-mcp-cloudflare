@@ -218,7 +218,11 @@ export default {
     // guarda antes dele responderia -32602 a uma requisição que a checagem de
     // segurança ia recusar com 403.
     const doHandler = await (env.FILA_SENADO
-      ? transporteSenado.run({ fila: env.FILA_SENADO, signal: request.signal }, () => handler(request, env, ctx))
+      ? transporteSenado.run({
+          fila: env.FILA_SENADO,
+          signal: request.signal,
+          waitUntil: p => ctx.waitUntil(p),
+        }, () => handler(request, env, ctx))
       : handler(request, env, ctx));
     const recusaDeCursor =
       doHandler.status === 200 && corpoMcp !== undefined ? unknownCursorError(corpoMcp) : undefined;
