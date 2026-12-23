@@ -176,6 +176,14 @@ describe("parseVotacaoItem", () => {
     expect(r.placarComputado).toBe(true);
   });
 
+  it("não infere zeros de ocorrências sem voto nem revela sigilo", () => {
+    const votos = ["P-NRV", "Votou", "AP", "MIS"].map(siglaVotoParlamentar => ({ siglaVotoParlamentar }));
+    expect(parseVotacaoItem({ votos }).totalSim).toBeNull();
+    expect(parseVotacaoItem({ votacaoSecreta: "S", votos: [{ siglaVotoParlamentar: "Sim" }] }).totalSim).toBeNull();
+    expect(parseVotacaoItem({ votos, totalVotosSim: 0, totalVotosNao: 0, totalVotosAbstencao: 0 }, false, true))
+      .toMatchObject({ totalSim: 0, totalNao: 0, totalAbstencao: 0 });
+  });
+
   it("does not recompute when totals are already present", () => {
     const item = { totalVotosSim: 55, totalVotosNao: 20, totalVotosAbstencao: 2, votos: [{ siglaVotoParlamentar: "Sim" }] };
     const r = parseVotacaoItem(item);
