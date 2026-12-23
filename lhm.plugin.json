@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "4.6.0",
+  "version": "4.6.1",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -3169,7 +3169,7 @@
         "additionalProperties": false,
         "properties": {
           "agruparPor": {
-            "description": "Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = maior gastador), cada grupo com sua mini-distribuição",
+            "description": "Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = maior gastador), cada grupo com sua mini-distribuição. Fornecedores são agrupados por CPF/CNPJ ou, sem documento, pela grafia.",
             "enum": [
               "senador",
               "tipo",
@@ -3664,7 +3664,7 @@
         "readOnlyHint": true,
         "title": "Detalhar contratação"
       },
-      "description": "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, total, count, pagina, aviso?, itens }` com os registros brutos da seção (campos conforme a API administrativa), paginados por `limite` (padrão 100, máx. 300) e `pagina` — `count < total` indica truncagem; seção sem registros retorna `count` 0 e `itens` vazio (o `id` é conferido na lista-pai antes, então `count` 0 significa mesmo seção vazia, não contratação inexistente); `id` que não existe e combinações `secao`×`tipo` inválidas (ex.: `aditivos` fora de contratos) retornam erro. Atenção: a fonte NÃO publica o valor do contrato em nenhuma seção; apenas `aditivos` traz `valor`, referente ao termo aditivo (às vezes nulo) — não procure valor monetário em itens/pagamentos/garantias. Obtenha o `id` via `senado_contratos` ou `senado_contratacoes_lista` — para localizar a contratação (não detalhá-la) use aquelas ferramentas.",
+      "description": "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, total, count, pagina, aviso?, itens }` com os registros brutos da seção (campos conforme a API administrativa), paginados por `limite` (padrão 100, máx. 300) e `pagina` — `count < total` indica truncagem; em seção sem registros, confira `existencia`. Com a contratação confirmada, total zero indica seção vazia. Se a lista não confirmar o ID, a existência fica indeterminada, com total nulo e aviso. Atenção: a fonte NÃO publica o valor do contrato em nenhuma seção; apenas `aditivos` traz `valor`, referente ao termo aditivo (às vezes nulo) — não procure valor monetário em itens/pagamentos/garantias. Para contratos, obtenha o `id` via `senado_contratos`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -4588,7 +4588,7 @@
         "readOnlyHint": true,
         "title": "Contratos do Senado"
       },
-      "description": "Filtre antes de paginar e pare quando encontrar os contratos relevantes. Busca contratos administrativos do Senado por fornecedor, CNPJ, ano, número, objeto ou mão de obra (base completa baixada e filtrada no Worker; busca parcial sem acento em objeto/fornecedor/número). Retorna `{ total, count, pagina, aviso?, contratos }`, onde cada item traz `id`, `numero`, `objeto`, `empresa {nome, cnpj}`, `subEspecie`, `dataAssinatura`, `vigencia` e `unidadeGestora`. Atenção: a fonte NÃO publica o valor do contrato (nenhum campo monetário aqui nem nas seções de detalhe; apenas a seção `aditivos` de `senado_contratacao_detalhe` traz `valor`, referente ao termo aditivo) — não gaste chamadas procurando valor. A lista mistura subespécies (CT = contratos, AC = acordos de cooperação, TD = termos de doação etc.); distinga pelo campo `subEspecie` retornado. Paginado por `limite` (padrão 50, máx. 80) e `pagina`, com `aviso` quando há mais. Use o `id` retornado em `senado_contratacao_detalhe` para itens, pagamentos, garantias ou aditivos.",
+      "description": "Filtre antes de paginar e pare quando encontrar os contratos relevantes. Busca contratos administrativos do Senado por fornecedor, CNPJ, ano, número, objeto ou mão de obra (lista padrão da API, sem garantia de cobertura histórica, filtrada no Worker; busca parcial sem acento em objeto/fornecedor/número). Retorna `{ total, count, pagina, aviso?, contratos }`, onde cada item traz `id`, `numero`, `objeto`, `empresa {nome, cnpj}`, `subEspecie`, `dataAssinatura`, `vigencia` e `unidadeGestora`. Atenção: a fonte NÃO publica o valor do contrato (nenhum campo monetário aqui nem nas seções de detalhe; apenas a seção `aditivos` de `senado_contratacao_detalhe` traz `valor`, referente ao termo aditivo) — não gaste chamadas procurando valor. A lista mistura subespécies (CT = contratos, AC = acordos de cooperação, TD = termos de doação etc.); distinga pelo campo `subEspecie` retornado. Paginado por `limite` (padrão 50, máx. 80) e `pagina`, com `aviso` quando há mais. Use o `id` retornado em `senado_contratacao_detalhe` para itens, pagamentos, garantias ou aditivos.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -6834,7 +6834,7 @@
         "readOnlyHint": true,
         "title": "Análise de consultas públicas"
       },
-      "description": "Analisa o conjunto completo de consultas públicas **abertas** (matérias em tramitação) do e-Cidadania por grau de concordância cidadã, conforme `modo`: `consenso` → consultas com alta concentração de votos numa direção, ordenadas da maior para a menor concentração; usa `percentualMinimo` (padrão 85%). `polarizada` → consultas com votação equilibrada (~50/50), ordenadas da menor para a maior diferença sim/não; usa `margemPolarizacao` (padrão 15 pontos). Analisa por padrão consultas `aberta` (opinião pública atual). Quando a matéria sai de tramitação a consulta passa a `encerrada`, então `status: \"encerrada\"`/`\"todas\"` cobrem o conjunto que foi encerrado desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas. Todos os modos aceitam `minimoVotos` (padrão 1000), `limite` (padrão 10) e `pagina`. Retorna `{ modo, criterio, total, count, pagina, aviso?, consultas }` — `total` é quantas consultas atendem ao critério. É esta a ferramenta para 'consultas mais votadas', ranking ou panorama ATUAL da votação das consultas em tramitação — não confundir com `senado_ecidadania_consultas_votos`, que é o acervo HISTÓRICO (matérias já arquivadas) com quebra por UF. Para o detalhe de uma consulta use `senado_ecidadania_obter_consulta`.",
+      "description": "Analisa as consultas públicas disponíveis no e-Cidadania. Sem acervo, cobre apenas os destaques indicados na resposta. Para as mais votadas use `modo=volume` (total de votos decrescente, desempate por id crescente). `consenso` → consultas com alta concentração de votos numa direção, ordenadas da maior para a menor concentração; usa `percentualMinimo` (padrão 85%). `polarizada` → consultas com votação equilibrada (~50/50), ordenadas da menor para a maior diferença sim/não; usa `margemPolarizacao` (padrão 15 pontos). Analisa por padrão consultas `aberta` (opinião pública atual). Quando a matéria sai de tramitação a consulta passa a `encerrada`, então `status: \"encerrada\"`/`\"todas\"` cobrem o conjunto que foi encerrado desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas. Todos os modos aceitam `minimoVotos` (padrão 0 em volume e 1000 nos demais), `limite` (padrão 10) e `pagina`. Retorna `{ modo, criterio, total, count, pagina, aviso?, consultas }` — `total` é quantas consultas atendem ao critério. O ranking atual não oferece recorte histórico por UF. Para o detalhe de uma consulta use `senado_ecidadania_obter_consulta`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -6854,18 +6854,18 @@
             "type": "integer"
           },
           "minimoVotos": {
-            "default": 1000,
-            "description": "Mínimo de votos para considerar",
+            "description": "Mínimo de votos. Padrão 0 em volume e 1000 nos demais modos",
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
           },
           "modo": {
             "default": "consenso",
-            "description": "consenso (alta concordância) ou polarizada (~50/50)",
+            "description": "volume (mais votadas), consenso (alta concordância) ou polarizada (~50/50)",
             "enum": [
               "consenso",
-              "polarizada"
+              "polarizada",
+              "volume"
             ],
             "type": "string"
           },
@@ -7308,7 +7308,7 @@
         "readOnlyHint": true,
         "title": "Votos em consultas por UF"
       },
-      "description": "Acervo **histórico** de votos das consultas públicas do e-Cidadania, com **quebra por UF** (fonte: CSV Arquimedes; ~15 mil matérias, atualizado semanalmente). Use apenas quando o pedido for pelo acervo/arquivo histórico ou por votos por estado (UF); para 'consultas mais votadas', ranking ou opinião ATUAL das consultas em tramitação use `senado_ecidadania_consultas_analise`. Diferente de `senado_ecidadania_listar_consultas` (consultas em tramitação): aqui o conjunto é o **arquivo** de matérias já consultadas — `status` vem como `Descontinuado` no arquivo de origem, por isso é tratado como acervo, não como opinião atual. Retorna `{ total, count, pagina, aviso?, referencePeriod, consultas }` (`total` = matérias que casam com os filtros), cada item com `id`, `materia`, `ementa`, `autoria`, `votosSim`/`votosNao`/`totalVotos`, `votosPorUf` (`{ UF: { sim, nao } }`) e `url`. Use `ordenarPor` (`total`/`sim`/`nao`, padrão `total`) e `ordem` para ranking; `uf` para recortar e **ranquear por aquele estado** (só matérias com votos na UF, e cada item ganha `recorteUf`); `materia` para filtrar por código (numérico) ou trecho do nome/ementa; `limite` (padrão 20) e `pagina`. Cada matéria traz `origem` (`csv` = versão do CSV guardada no arquivo do projeto; `corpus`) e `coletadoEm` (quando aquela versão foi baixada).",
+      "description": "Acervo **histórico** de votos das consultas públicas do e-Cidadania, com **quebra por UF** (fonte: CSV Arquimedes; ~15 mil matérias, atualizado semanalmente). Use apenas quando o pedido for pelo acervo/arquivo histórico ou por votos por estado (UF); para as consultas em tramitação mais votadas use `senado_ecidadania_consultas_analise` com `modo=volume` e `status=aberta`. Diferente de `senado_ecidadania_listar_consultas` (consultas em tramitação): aqui o conjunto é o **arquivo** de matérias já consultadas — `status` vem como `Descontinuado` no arquivo de origem, por isso é tratado como acervo, não como opinião atual. Retorna `{ total, count, pagina, aviso?, referencePeriod, consultas }` (`total` = matérias que casam com os filtros), cada item com `id`, `materia`, `ementa`, `autoria`, `votosSim`/`votosNao`/`totalVotos`, `votosPorUf` (`{ UF: { sim, nao } }`) e `url`. Use `ordenarPor` (`total`/`sim`/`nao`, padrão `total`) e `ordem` para ranking; `uf` para recortar e **ranquear por aquele estado** (só matérias com votos na UF, e cada item ganha `recorteUf`); `materia` para filtrar por código (numérico) ou trecho do nome/ementa; `limite` (padrão 20) e `pagina`. Cada matéria traz `origem` (`csv` = versão do CSV guardada no arquivo do projeto; `corpus`) e `coletadoEm` (quando aquela versão foi baixada).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -7771,7 +7771,7 @@
         "readOnlyHint": true,
         "title": "Listar consultas públicas"
       },
-      "description": "Comece por esta lista do acervo antes de consultar detalhes individuais. Lista consultas públicas do e-Cidadania (conjunto completo das **abertas** — toda matéria em tramitação, ~7,7 mil), em que cidadãos votam sim/não. Retorna `{ total, count, pagina, aviso?, consultas }` (`total` = consultas no status pedido), cada consulta com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status` e `url`. Toda consulta entra como `aberta`; quando a matéria sai de tramitação ela passa a `encerrada` (o conjunto `encerrada`/`todas` cresce com o tempo). Consultas encerradas antes da 1ª ingestão não são capturadas. Aceita `limite` (padrão 20). Para o detalhe de uma consulta chame `senado_ecidadania_obter_consulta` com o `id`; para recortes analíticos (consenso/polarização) use `senado_ecidadania_consultas_analise`. Percentuais com uma casa decimal. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
+      "description": "Comece por esta lista do acervo antes de consultar detalhes individuais. Lista consultas públicas do e-Cidadania (conjunto completo das **abertas** — toda matéria em tramitação, ~7,7 mil), em que cidadãos votam sim/não. Retorna `{ total, count, pagina, aviso?, consultas }` (`total` = consultas no status pedido), cada consulta com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status` e `url`. Toda consulta entra como `aberta`; quando a matéria sai de tramitação ela passa a `encerrada` (o conjunto `encerrada`/`todas` cresce com o tempo). Consultas encerradas antes da 1ª ingestão não são capturadas. Aceita `limite` (padrão 20). Para o detalhe de uma consulta chame `senado_ecidadania_obter_consulta` com o `id`; para recortes analíticos (volume de votos, consenso ou polarização) use `senado_ecidadania_consultas_analise`. Percentuais com uma casa decimal. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -14488,14 +14488,27 @@
         "readOnlyHint": true,
         "title": "Listar comissões"
       },
-      "description": "Lista comissões (colegiados) ativas do Senado, com filtros por `tipo` (permanente, temporaria, cpi, mista) e `ativa`. Retorna `{ count, comissoes }`, cada item com `codigo`, `sigla`, `nome`, `tipo`, `casa` e `ativa`. O endpoint só traz comissões ativas, logo `ativa=false` resulta em lista vazia. Use para descobrir a `sigla` exigida por `senado_obter_comissao` e `senado_reunioes_comissao`.",
+      "description": "Lista colegiados ativos do Senado (SF) e do Congresso (CN). `count` soma todos os colegiados filtrados e `porCasaETipo` separa as espécies. `tipo` é amplo e inclui subcomissões. Para contar só as comissões permanentes do Senado use casa=SF e especie='Comissão Permanente'. Cada item traz codigo, sigla, nome, tipo, casa e ativa. Use a sigla e a Casa em senado_obter_comissao.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "ativa": {
-            "description": "Apenas comissões ativas",
+            "description": "O cadastro só cobre ativos. Não aceita false.",
             "type": "boolean"
+          },
+          "casa": {
+            "description": "SF para Senado, CN para Congresso",
+            "enum": [
+              "SF",
+              "CN"
+            ],
+            "type": "string"
+          },
+          "especie": {
+            "description": "Descrição exata de tipo, ignorando caixa e acentos. Exemplo: Comissão Temporária Interna",
+            "minLength": 1,
+            "type": "string"
           },
           "tipo": {
             "description": "Tipo: permanente, temporaria, cpi, mista",
@@ -16698,6 +16711,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "casa": {
+            "description": "Casa do colegiado, necessária para siglas ambíguas como PLEN",
+            "enum": [
+              "SF",
+              "CN"
+            ],
+            "type": "string"
+          },
           "secao": {
             "default": "resumo",
             "description": "resumo (mesa/totais) ou membros (composição completa)",
@@ -22983,7 +23004,7 @@
         "readOnlyHint": true,
         "title": "Detalhar reunião de comissão"
       },
-      "description": "Detalha uma reunião de comissão. Aceita DOIS caminhos: o `codigoReuniao` direto, ou `sigla` da comissão mais `data` (YYYYMMDD) — neste segundo caso a ferramenta resolve o código sozinha, e devolve as candidatas quando o dia tem mais de uma reunião. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria`, `resultado`, `codigoMateria`). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): reconstrua a presença pelos votos nominais (`senado_votacao_comissao`), por quem falou na transcrição (`senado_notas_taquigraficas` com `tipo=reuniao`) ou pela ata oficial (`urlAta`, quando publicada). Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_agenda_comissoes` ou `senado_reunioes_comissao`.",
+      "description": "Detalha uma reunião de comissão. Aceita DOIS caminhos: o `codigoReuniao` direto, ou `sigla` da comissão mais `data` (YYYYMMDD) — neste segundo caso a ferramenta resolve o código sozinha, e devolve as candidatas quando o dia tem mais de uma reunião. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria` (proposta), `resultado` (decisão da comissão), `codigoMateria` e `idProcesso`. Use `incluirTextoResultado=true` para ler a deliberação integral disponível). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): consulte a ata oficial (`urlAta`, quando publicada). Votos nominais (`senado_votacao_comissao` no perfil completo) e falas (`senado_notas_taquigraficas` com `tipo=reuniao`) dão indícios de participação. Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_reunioes_comissao` ou, no perfil completo, de `senado_agenda_comissoes`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -22998,6 +23019,10 @@
             "description": "Data da reunião (YYYYMMDD) — usada com `sigla`; sem ela, os últimos 14 dias",
             "pattern": "^\\d{8}$",
             "type": "string"
+          },
+          "incluirTextoResultado": {
+            "description": "Inclui a deliberação integral disponível em cada item. Use codigoMateria para a matéria e idProcesso para o processo.",
+            "type": "boolean"
           },
           "sigla": {
             "description": "Sigla da comissão (ex.: CAE) — alternativa ao código",
@@ -24333,7 +24358,7 @@
         "readOnlyHint": true,
         "title": "Pesquisar votações"
       },
-      "description": "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
+      "description": "Busca e lista votações do plenário combinando critérios opcionais. Janela temporal: informe `dias` (últimos N dias, 1-365) para atividade recente, OU `dataInicio`/`dataFim` (YYYYMMDD) para um período arbitrário — para um ano inteiro use `dataInicio: \"AAAA0101\"` e `dataFim: \"AAAA1231\"`. Demais filtros: `idProcesso`, `codigoMateria`, `sigla`/`numero`/`ano` da matéria, `codigoParlamentar` e `siglaVotoParlamentar`. Retorna `{ total, count, pagina, aviso?, votacoes }` ordenadas da mais recente para a mais antiga — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 50, máx. 100, `pagina`); cada item traz `codigoSessao`, `data`, `materia`, `codigoMateria`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`), sem votos nominais. Com filtro de parlamentar ou voto, só há placar quando a fonte informa os totais coletivos. Use `senado_obter_votacao` com o `codigoSessao` para os votos de cada senador.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -30268,7 +30293,7 @@
         "readOnlyHint": true,
         "title": "Votações de um senador"
       },
-      "description": "Lista as votações nominais de um senador, mostrando como votou em cada matéria. Retorna `{ periodo, count, votos }`, cada voto com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` — os dois códigos são aceitos, e `codigoSessao` resolve direto.",
+      "description": "Lista registros de votação de um senador. `count` inclui voto divulgado, participação sem sentido publicado e outras ocorrências. Sigilo é uma dimensão separada. Nunca atribua o resultado coletivo ao senador. Retorna `{ periodo, count, resumo, votos }`, cada registro com `codigoSessao`, `codigoVotacao`, `data`, `materia`, `descricao`, `voto` e `resultado`, ordenados da mais recente para a mais antiga. Sem período usa o ano corrente; informe `ano` ou o par `dataInicio`/`dataFim` (YYYYMMDD). Requer `codigoSenador` (obtenha via `senado_listar_senadores`); para detalhes de uma votação específica (votos de todos os senadores) use `senado_obter_votacao` — os dois códigos são aceitos, e `codigoSessao` resolve direto.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
