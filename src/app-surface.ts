@@ -45,6 +45,7 @@ const INSTRUCOES_COMUNS = [
   "Prefira lotes de até 3 chamadas simultâneas no total, com até 2 de detalhamento. Aguarde o lote terminar antes de iniciar outro. Reaproveite resultados ainda válidos para a mesma consulta.",
   "Comece por buscas e listas com filtros de período, tema ou pessoa. Consulte só os detalhes necessários. Pare de paginar quando já puder responder. Se faltar um identificador, tente localizá-lo antes de pedir esclarecimentos.",
   "Em caso de sobrecarga, reduza o paralelismo. Só tente novamente se retryable for true. Respeite retryAfterSeconds quando informado e siga a orientação de hint. Repita apenas a chamada que falhou. Se a espera não for possível ou o erro persistir, informe a limitação.",
+  "Quando houver temMais, siga proximaPagina com o mesmo limite e os mesmos filtros até temMais=false para obter a lista inteira. Um mesmo registro pode ter trechos. Se houver fragmento, reúna fragmento.texto por primeiroRegistro em ordem até fim=total e leia o JSON.",
   "Para senadores em exercício, use senado_listar_senadores com emExercicio: true.",
   "Para matérias recentes, use senado_buscar_materias com palavraChave, ano ou período de apresentação, ordenarPor: 'dataApresentacao', ordem: 'desc' e limite baixo. Só use senado_obter_materia se precisar de detalhes.",
   "Para saber o que foi decidido sobre um tema em um período, use senado_buscar_materias com palavraChave, dataInicioDeliberacao e dataFimDeliberacao (até um ano). Confira dataDeliberacao e siglaTipoDeliberacao na lista antes de abrir detalhes.",

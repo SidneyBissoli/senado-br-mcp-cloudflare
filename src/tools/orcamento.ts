@@ -3,6 +3,7 @@
  * senado_orcamento_parlamentar (enum `tipo`: emendas | oficios)
  */
 
+import { paginarPorTamanho } from "../utils/paginar-tamanho.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -146,7 +147,7 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
       "`tipo: emendas` (proposição) → `{ tipo, ano, count, total, pagina, aviso?, emendas }`, cada item (lote de emendas de um autor) com `autor`, `codigoAutor`, `quantidadeEmendas`, `anoExecucao`, `materia` (peça orçamentária, p.ex. `LOA 29/2023`, que é o orçamento de 2024), `tipoPl`, `dataOperacao` e `ativo`; a base tem milhares de lotes de vários anos — filtre pelo `ano` do orçamento (= `anoExecucao`) e pagine com `limite`/`pagina`; `total` é quantos lotes passam no filtro. Para \"quem mais apresentou emendas\" use `agruparPor: \"autor\"` (com `ano`; `topN`, padrão 10): o servidor soma `quantidadeEmendas` por autor e devolve `{ tipo, ano, agrupadoPor, totalLotes, totalEmendas, totalAutores, total, count, ranking }` (`total` = `totalAutores`); a fonte mistura deputados, senadores, comissões e bancadas — para só senadores, cruze os nomes com `senado_listar_senadores`. " +
       "ATENÇÃO: a fonte NÃO publica o VALOR (R$) das emendas — nem nos lotes nem no detalhe dos ofícios; não há como responder \"quanto\" por este servidor (os valores estão no Portal da Transparência do governo federal). " +
       "`tipo: oficios` (execução — indicação de destino de emendas já aprovadas) → `{ tipo, ano, count, total, pagina, aviso?, oficios }`, cada ofício com `id`, `autor`, `protocolo`, `dataInclusao` e `quantidadeEmendas`; filtre pelo `ano` do orçamento da emenda (recomendado — a base cobre vários anos), pagine com `limite`/`pagina` (com `incluirEmendas` a página tem no máximo 15 ofícios), e use `incluirEmendas: true` para o detalhe de cada emenda (favorecido, CNPJ, órgão, nota de empenho). " +
-      "Nota: no modo oficios, o ofício é o documento de execução que indica o destino do recurso de uma emenda já aprovada (posterior à proposição); a data do ofício difere do ano do orçamento. " +
+      "Em ofícios, siga proximaPagina com os mesmos filtros e limite. Um ofício pode ocupar várias páginas. Reúna as emendas por id e trecho.inicio, sem somar quantidadeEmendas repetida. No modo oficios, o ofício é o documento de execução que indica o destino do recurso de uma emenda já aprovada (posterior à proposição); a data do ofício difere do ano do orçamento. " +
       "Para a execução do orçamento interno do próprio Senado (despesas/receitas) use `senado_execucao_orcamentaria`.",
     {
       tipo: z.enum(["emendas", "oficios"]).optional().default("emendas").describe("emendas (lotes de emendas propostas) ou oficios (ofícios de indicação de destino)"),
@@ -177,15 +178,10 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
           if (params.ano) {
             todos = todos.filter((o: any) => ensureArray(o.emendas).some((e: any) => String(e.ano) === String(params.ano)));
           }
-          // Com o detalhe das emendas cada ofício pesa ~3,7 mil caracteres: 50 davam 183 mil, acima do
-          // que o cliente recebe (varredura de lacunas, 30/11/2026). A página fica em 15 e o corte é avisado.
-          const pedido = params.limite ?? 50;
-          const limite = params.incluirEmendas ? Math.min(pedido, LIMITE_OFICIOS_COM_EMENDAS) : pedido;
-          const reduzido = limite < pedido;
-          const offset = ((params.pagina ?? 1) - 1) * limite;
-          const oficios = todos
-            .slice(offset, offset + limite)
-            .map((o) => parseOficio(o, params.ano, params.incluirEmendas ?? false));
+          const limite = params.incluirEmendas ? Math.min(params.limite ?? 50, LIMITE_OFICIOS_COM_EMENDAS) : params.limite ?? 50;
+          const { itens: oficios, ...pagina } = paginarPorTamanho(
+            todos.map(o => parseOficio(o, params.ano, params.incluirEmendas)), limite, params.pagina ?? 1, "ofícios", "emendas",
+          );
           const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/orcamento/oficios", {
             dataset_id: `tipo=oficios${params.ano ? `; ano=${params.ano}` : ""}`,
             reference_period: params.ano ? String(params.ano) : undefined,
@@ -194,16 +190,8 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
           return resultWithProvenance({
             tipo,
             ano: params.ano ?? null,
-            count: oficios.length,
-            total: todos.length,
-            pagina: params.pagina ?? 1,
-            ...(todos.length > offset + limite || reduzido
-              ? {
-                  aviso:
-                    `Exibindo ${oficios.length} de ${todos.length} ofícios${params.ano ? ` com emendas do orçamento de ${params.ano}` : ""}. Use pagina para navegar.` +
-                    (reduzido ? ` Com incluirEmendas a página tem no máximo ${LIMITE_OFICIOS_COM_EMENDAS} ofícios (o limite pedido, ${pedido}, passaria do tamanho que o cliente recebe).` : ""),
-                }
-              : {}),
+            ...pagina,
+            ...(pagina.aviso && params.ano && { aviso: `Ofícios com emendas do orçamento de ${params.ano}. ${pagina.aviso}` }),
             oficios,
           }, prov);
         }

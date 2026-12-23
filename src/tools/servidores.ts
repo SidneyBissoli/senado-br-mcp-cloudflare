@@ -8,6 +8,7 @@
  * size guard and are filtered in-Worker.
  */
 
+import { paginarPorTamanho } from "../utils/paginar-tamanho.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { paginar, type Pagina } from "../utils/paginar.js";
 import { z } from "zod";
@@ -858,7 +859,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
   // P3. senado_horas_extras
   server.tool(
     "senado_horas_extras",
-    "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). **Sem `mes`, responde o ANO inteiro numa chamada só**: `{ ano, modo: 'serie', valorTotal, horas, linhas, servidores, serie[], aviso? }`, uma linha por mês de pagamento com `servidores` (nomes distintos), `linhas`, `valorTotal` e `horas` (soma, HHhMM) — use para 'evolução mensal', 'série do ano', 'total pago no ano'; com `estatisticas=true` e sem `mes`, as estatísticas valem sobre o ano (ex.: `agruparPor='nome'` = quem mais recebeu no ano); `nome` filtra a série a um servidor. O mês é o de PAGAMENTO (a chave da fonte); o mês da prestação é a `competencia`. A fonte às vezes reparte UMA linha de pagamento em várias, repetindo o valor em cada uma: o servidor as funde antes de contar e somar e diz quantas em `linhasRepartidasFundidas`. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
+    "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). **Sem `mes`, responde o ANO inteiro numa chamada só**: `{ ano, modo: 'serie', valorTotal, horas, linhas, servidores, serie[], aviso? }`, uma linha por mês de pagamento com `servidores` (nomes distintos), `linhas`, `valorTotal` e `horas` (soma, HHhMM) — use para 'evolução mensal', 'série do ano', 'total pago no ano'; com `estatisticas=true` e sem `mes`, as estatísticas valem sobre o ano (ex.: `agruparPor='nome'` = quem mais recebeu no ano); `nome` filtra a série a um servidor. O mês é o de PAGAMENTO (a chave da fonte); o mês da prestação é a `competencia`. A fonte às vezes reparte UMA linha de pagamento em várias, repetindo o valor em cada uma: o servidor as funde antes de contar e somar e diz quantas em `linhasRepartidasFundidas`. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Total conta pagamentos. Siga proximaPagina com os mesmos filtros e limite. Reúna o detalhe por primeiroRegistro e trecho.inicio. Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
     {
       ano: z.number().int().min(2013).max(2100).describe("Ano de referência"),
       mes: z.number().int().min(1).max(12).optional().describe("Mês de referência (de pagamento). Omitido = o ano inteiro: série mensal, ou estatísticas sobre o ano com `estatisticas=true`"),
@@ -866,7 +867,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
       agruparPor: z.enum(["nome", "competencia"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = quem mais recebeu): `nome` soma as linhas do mesmo servidor no mês, `competencia` agrupa por mês de prestação. Cada grupo traz sua mini-distribuição"),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true sem agruparPor (padrão: 10, máx: 100)"),
       nome: z.string().optional().describe("Nome do servidor (busca parcial)"),
-      limite: z.number().int().min(1).max(250).optional().default(100).describe("Máximo de servidores por página (padrão: 100, máx. 250; ignorado quando estatisticas=true)"),
+      limite: z.number().int().min(1).max(250).optional().default(100).describe("Máximo de pagamentos por página (padrão: 100, máx. 250; ignorado quando estatisticas=true)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1; ignorado quando estatisticas=true)"),
     },
     async (params) => {
@@ -899,17 +900,21 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
             ...estatisticasHorasExtras(itens, { agruparPor: params.agruparPor, topN: params.topN ?? 10 }),
           }, derivadoDeEstatisticas(prov));
         }
-        const { itens: daPagina, ...pagina } = paginar(itens, limite, params.pagina ?? 1, "servidores", "ou filtre por `nome`");
-        const comDetalhe = Boolean(params.nome);
+        const linhas = itens.map(item => {
+          if (params.nome) return item;
+          const { horasExtras, ...resumo } = item;
+          return { ...resumo, ...resumirDiasDeHoraExtra(horasExtras) };
+        });
+        const { itens: horasExtras, ...pagina } = paginarPorTamanho(
+          linhas, limite, params.pagina ?? 1, "pagamentos", "horasExtras",
+        );
         return resultWithProvenance({
           ano: params.ano,
           mes: params.mes,
           ...pagina,
           valorTotal,
           ...(fundidas ? { linhasRepartidasFundidas: fundidas } : {}),
-          horasExtras: comDetalhe
-            ? daPagina
-            : daPagina.map(({ horasExtras, ...h }) => ({ ...h, ...resumirDiasDeHoraExtra(horasExtras) })),
+          horasExtras,
         }, provenanceDasHorasExtras(prov));
       } catch (e) {
         return errorFrom(e, "Erro ao consultar horas extras");
