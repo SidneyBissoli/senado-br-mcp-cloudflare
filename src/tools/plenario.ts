@@ -16,11 +16,7 @@ import { upstreamFetch } from "../throttle/upstream.js";
 import { toolError, errorFrom, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
 import { derivado, NOTA_DERIVACAO_APURACAO_VETOS, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND, CACHE_STATIC } from "../types.js";
-import { carimboDaJanela, carimboDoDia, carimboDoMes, lerFatias, maisAntigo, paraISO, recusarJanelaInvertida } from "../utils/janela.js";
-
-function formatDateYMD(d: Date): string {
-  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-}
+import { carimboDaJanela, carimboDoDia, carimboDoMes, lerFatias, maisAntigo, hojeEmBrasilia, paraCompacta, paraISO, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
 
 /**
  * Strip legacy response noise: unwrap a single top-level wrapper key and drop
@@ -367,8 +363,14 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
     },
     async (params) => {
       try {
-        const data = params.data || formatDateYMD(new Date());
         const escopo = params.escopo ?? "dia";
+        if (params.dataFim && escopo !== "cn") {
+          return toolError("Informe dataFim apenas com escopo=cn.", "contrato");
+        }
+        const dia = params.data ?? paraCompacta(hojeEmBrasilia());
+        const invalida = recusarDataInvalida(dia, params.dataFim);
+        if (invalida) return invalida;
+        const data = escopo === "mes" ? dia.slice(0, 6) + "01" : dia;
         const invertida = escopo === "cn" ? recusarJanelaInvertida(data, params.dataFim) : null;
         if (invertida) return invertida;
         let path: string;
@@ -421,22 +423,25 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
     async (params) => {
       try {
         const escopo = params.escopo ?? "sf";
+        const invalida = recusarDataInvalida(params.data);
+        if (invalida) return invalida;
+        const data = escopo === "mes" ? params.data.slice(0, 6) + "01" : params.data;
         const path = escopo === "cn"
-          ? `/plenario/resultado/cn/${params.data}`
+          ? `/plenario/resultado/cn/${data}`
           : escopo === "mes"
-            ? `/plenario/resultado/mes/${params.data}`
-            : `/plenario/resultado/${params.data}`;
+            ? `/plenario/resultado/mes/${data}`
+            : `/plenario/resultado/${data}`;
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_resultado_plenario", { path }, CACHE_ON_DEMAND,
           () => upstreamFetch(path, {}, baseUrl),
         );
         const sessoes = extractSessoesResultado(response).map(parseSessaoResultado);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
-          reference_period: escopo === "mes" ? carimboDoMes(params.data) : carimboDoDia(params.data),
+          reference_period: escopo === "mes" ? carimboDoMes(data) : carimboDoDia(data),
           retrieved_at: fetchedAt,
         });
         const { itens, ...pagina } = paginar(sessoes, params.limite ?? 10, params.pagina ?? 1, "sessões");
-        return resultWithProvenance({ data: params.data, escopo, ...pagina, sessoes: itens }, prov);
+        return resultWithProvenance({ data, escopo, ...pagina, sessoes: itens }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter resultado do plenário");
       }
@@ -454,6 +459,11 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
     },
     async (params) => {
       try {
+        if (params.data && (params.dataInicio || params.dataFim)) {
+          return toolError("Informe data ou o par dataInicio e dataFim, sem combinar dia e intervalo.", "contrato");
+        }
+        const invalida = recusarDataInvalida(params.data, params.dataInicio, params.dataFim);
+        if (invalida) return invalida;
         const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
         let path: string;
@@ -500,6 +510,9 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
     },
     async (params) => {
       try {
+        if (params.ano && params.status) {
+          return toolError("Escolha ano ou status. A consulta anual inclui todas as situações e não aceita o filtro status.", "contrato");
+        }
         if (params.apuracao) {
           if (!params.ano) {
             return toolError("A apuração (`apuracao: true`) é feita por ano: informe `ano`.", "contrato", false, "Repita a chamada com `ano` (ex.: 2023).");

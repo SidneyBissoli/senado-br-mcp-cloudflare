@@ -19,7 +19,7 @@ import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
 import { FILIACOES_PARTIDARIAS } from "../data/filiacoes-partidarias.js";
 import { casaPartido, partidosDaEpoca, siglaNaFonte, type Filiacao, type PartidosDaEpoca } from "../senadores/filiacoes.js";
 import {
-  camposDePeriodosNaoLidos, carimboDaJanela, hojeEmBrasilia, lerPorAno, maisAntigo, paraISO, recusarJanelaInvertida,
+  camposDePeriodosNaoLidos, carimboDaJanela, hojeEmBrasilia, lerPorAno, maisAntigo, paraISO, validarPeriodoSenador,
 } from "../utils/janela.js";
 
 /**
@@ -618,7 +618,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
     },
     async (params) => {
       try {
-        const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
+        const invertida = validarPeriodoSenador(params.dataInicio, params.dataFim, params.ano);
         if (invertida) return invertida;
         let di: string;
         let df: string;

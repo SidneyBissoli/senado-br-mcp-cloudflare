@@ -5,6 +5,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { hojeEmBrasilia, paraISO, recusarDataInvalida } from "../utils/janela.js";
 import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -80,6 +81,10 @@ export function registerLegislacaoTools(server: SenadoToolHost, baseUrl: string)
         if (Object.keys(qp).length === 0) {
           return toolError("É obrigatório informar pelo menos um parâmetro de busca.", "contrato");
         }
+        const invalida = recusarDataInvalida(params.data);
+        if (invalida) return invalida;
+        const padrao = !qp.ano && !qp.numero && !qp.data;
+        if (padrao) qp.ano = hojeEmBrasilia().slice(0, 4);
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_buscar_legislacao", qp, CACHE_ON_DEMAND,
           () => upstreamFetch("/legislacao/lista", qp, baseUrl),
@@ -90,10 +95,13 @@ export function registerLegislacaoTools(server: SenadoToolHost, baseUrl: string)
           "senado_buscar_legislacao",
         ).map(parseLegislacaoResumo);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/legislacao/lista", {
-          reference_period: params.ano ? String(params.ano) : undefined,
+          reference_period: params.data ? paraISO(params.data) : qp.ano,
           retrieved_at: fetchedAt,
         });
         const { itens, ...pagina } = paginar(normas, params.limite ?? 50, params.pagina ?? 1, "normas", "ou refine por `numero`/`data`");
+        if (padrao) {
+          pagina.aviso = [`Sem número, ano ou data, o total cobre somente o ano corrente (${qp.ano}).`, pagina.aviso].filter(Boolean).join(" ");
+        }
         return resultWithProvenance({ ...pagina, normas: itens }, prov);
       } catch (e) {
         return errorFrom(e, "Erro na busca de legislação");

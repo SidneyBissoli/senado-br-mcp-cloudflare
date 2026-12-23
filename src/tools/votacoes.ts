@@ -17,7 +17,7 @@ import { computarPlacar } from "../utils/placar.js";
 import { NOTA_DERIVACAO_PLACAR, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND } from "../types.js";
 import {
-  camposDePeriodosNaoLidos, carimboDaJanela, lerPorAno, maisAntigo, recusarJanelaInvertida, relogioJanela,
+  camposDePeriodosNaoLidos, carimboDaJanela, lerPorAno, maisAntigo, recusarJanelaInvertida, recusarDataInvalida, hojeEmBrasilia, somarDias,
 } from "../utils/janela.js";
 
 /** Convert YYYYMMDD → YYYY-MM-DD (required by /votacao endpoint). */
@@ -271,17 +271,21 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
     },
     async (params) => {
       try {
+        const invalida = recusarDataInvalida(params.dataInicio, params.dataFim);
+        if (invalida) return invalida;
         const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
         let di = params.dataInicio ? toISODate(params.dataInicio) : undefined;
         let df = params.dataFim ? toISODate(params.dataFim) : undefined;
         if (params.dias && !di && !df) {
-          const hoje = relogioJanela.agora();
-          const inicio = new Date(hoje);
-          inicio.setDate(inicio.getDate() - params.dias);
-          di = formatISO(inicio);
-          df = formatISO(hoje);
+          df = hojeEmBrasilia();
+          di = somarDias(df, 1 - params.dias);
         }
+        const padrao = !(di && df) && [params.idProcesso, params.codigoMateria, params.numero,
+          params.ano, params.codigoParlamentar].every(v => v === undefined);
+        const recorte = padrao
+          ? `Últimos 12 meses até ${hojeEmBrasilia()} (padrão documentado${di || df ? ", uma única data informada" : ""})`
+          : undefined;
         const ler = (janela: { dataInicio?: string; dataFim?: string }) => {
           const qp = buildParams({
             ...janela,
@@ -301,12 +305,19 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
           .map((v: any) => parseVotacaoItem(v))
           .sort((a, b) => (b.data || "").localeCompare(a.data || ""));
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/votacao", {
-          reference_period: di && df ? carimboDaJanela(di, df) : di || df || undefined,
+          reference_period: di && df ? carimboDaJanela(di, df) : recorte || di || df || undefined,
           retrieved_at: maisAntigo(leituras.map((l) => l.fetchedAt)),
         });
         const { itens, ...pagina } = paginar(votacoes, params.limite ?? 50, params.pagina ?? 1, "votações", "ou reduza o período");
+        const aviso = [
+          recorte && `${recorte}. O total pode ser parcial. Informe dataInicio e dataFim para fixar o período.`,
+          camposDePeriodosNaoLidos(falhas).aviso, pagina.aviso,
+        ].filter(Boolean).join(" ");
         return resultWithProvenance(
-          { ...pagina, votacoes: itens, ...camposDePeriodosNaoLidos(falhas) },
+          {
+            ...pagina, votacoes: itens, ...camposDePeriodosNaoLidos(falhas),
+            ...(aviso ? { aviso } : {}),
+          },
           provenanceDaVotacao(prov, itens),
         );
       } catch (e) {

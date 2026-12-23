@@ -10,7 +10,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { recorteApresentacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -18,7 +18,7 @@ import { upstreamFetch } from "../throttle/upstream.js";
 import { toolError, errorFrom, buildParams, ensureArray, safeInt } from "../utils/validation.js";
 import { derivado, NOTA_DERIVACAO_POR_PARTIDO, provenanceFor, resultWithProvenance, type FieldSource } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND, CACHE_DYNAMIC } from "../types.js";
-import { avisoDeCorte, carimboDaJanela, dataBR, fatiar, hojeEmBrasilia, lerFatias, maisAntigo, recusarJanelaInvertida } from "../utils/janela.js";
+import { avisoDeCorte, carimboDaJanela, dataBR, fatiar, hojeEmBrasilia, lerFatias, maisAntigo, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
 
 /** Convert YYYYMMDD → YYYY-MM-DD when needed (v3 endpoints require ISO dates). */
 export function ensureISODate(d: string | undefined): string | undefined {
@@ -434,6 +434,8 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
           }
           return await materiasPorPartido({ ano: params.ano, sigla: params.sigla, palavraChave: params.palavraChave, autorNome: params.autorNome, tramitando: params.tramitando }, baseUrl);
         }
+        const invalida = recusarDataInvalida(params.dataInicioApresentacao, params.dataFimApresentacao);
+        if (invalida) return invalida;
         const invertida = recusarJanelaInvertida(params.dataInicioApresentacao, params.dataFimApresentacao);
         if (invertida) return invertida;
         const di = ensureISODate(params.dataInicioApresentacao);
@@ -469,11 +471,12 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         const limite = params.limite ?? 50;
         const pagina = params.pagina ?? 1;
         const materias = todos.slice((pagina - 1) * limite, pagina * limite);
+        const recorte = recorteApresentacao(qp, plano);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/processo", {
-          reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined,
+          reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : recorte || di || df || undefined,
           retrieved_at: fetchedAt,
         });
-        const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, (m) => m.dataApresentacao, "resultados", pagina)]
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, (m) => m.dataApresentacao, "resultados", pagina)]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           count: materias.length,

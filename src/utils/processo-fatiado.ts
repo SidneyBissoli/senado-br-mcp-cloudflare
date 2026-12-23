@@ -145,6 +145,23 @@ export function planoDeLeitura(qp: Qp, hoje = hojeEmBrasilia()): PlanoDeLeitura 
   return { tipo: "unica" };
 }
 
+/** /processo com uma data isolada. A leitura por tipo filtra aqui, após juntar os resultados.
+ * Sigla isolada destravou a busca nas medições, mas o contrato exige ainda o ente identificador. */
+export function recorteApresentacao(qp: Qp, plano: PlanoDeLeitura) {
+  const { dataInicioApresentacao: di, dataFimApresentacao: df } = qp;
+  if (plano.tipo === "porTipo" || plano.tipo === "meses" || qp.ano || qp.numero ||
+      qp.codigoParlamentarAutor || qp.tramitando === "S" || (di && df) ||
+      qp.dataInicioDeliberacao || qp.dataFimDeliberacao) return undefined;
+  if (di || df) {
+    const direcao = di ? `após ${di}` : `antes de ${df}`;
+    return `Com uma única data, o total pode cobrir até um ano ${direcao} segundo a documentação. Informe as duas datas de apresentação para delimitar a busca.`;
+  }
+  if (qp.sigla) {
+    return "Sem outro filtro obrigatório, a documentação prevê apenas processos em tramitação. Consultas por sigla também já retornaram encerrados. A cobertura histórica do total é incerta.";
+  }
+  return undefined;
+}
+
 export interface LeituraDeProcessos {
   itens: any[];
   fetchedAt: string;

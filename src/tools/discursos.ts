@@ -16,7 +16,7 @@ import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
 import {
   camposDePeriodosNaoLidos, carimboDaJanela, fatiar, filtrarPeriodo, lerFatias, maisAntigo, paraCompacta,
-  recusarJanelaInvertida, type Fatia,
+  paraISO, recusarDataInvalida, recusarJanelaInvertida, validarPeriodoSenador, type Fatia,
 } from "../utils/janela.js";
 
 /**
@@ -161,7 +161,9 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
     },
     async (params) => {
       try {
-        const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
+        const invertida = params.tipo === "apartes"
+          ? recusarDataInvalida(params.dataInicio, params.dataFim) ?? recusarJanelaInvertida(params.dataInicio, params.dataFim)
+          : validarPeriodoSenador(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
         const tipo = params.tipo ?? "discursos";
         const path = `/senador/${params.codigoSenador}/${tipo}`;
@@ -190,18 +192,16 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           leituras = r.lidas.map((l) => l.valor);
           falhas = r.falhas;
         } else {
-          leituras = [await ler({
-            ...base,
-            ...(params.dataInicio ? { dataInicio: params.dataInicio } : {}),
-            ...(params.dataFim ? { dataFim: params.dataFim } : {}),
-          })];
+          leituras = [await ler(base)];
         }
         let discursos = leituras.flatMap((l) => pronunciamentosDaResposta(l.value, tipo));
         if (tipo === "apartes") discursos = filtrarPeriodo(discursos, (d) => d.data, params.dataInicio, params.dataFim);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `codigoParlamentar=${params.codigoSenador}; tipo=${tipo}`,
           reference_period: params.dataInicio && params.dataFim
-            ? carimboDaJanela(params.dataInicio, params.dataFim) : undefined,
+            ? carimboDaJanela(params.dataInicio, params.dataFim)
+            : params.dataInicio ? `desde ${paraISO(params.dataInicio)}`
+            : params.dataFim ? `até ${paraISO(params.dataFim)}` : undefined,
           retrieved_at: maisAntigo(leituras.map((l) => l.fetchedAt)),
         });
         return resultWithProvenance(

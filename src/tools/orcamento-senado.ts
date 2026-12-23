@@ -15,7 +15,7 @@ import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { errorFrom, ensureArray, safeInt, parseBRL } from "../utils/validation.js";
+import { toolError, errorFrom, ensureArray, safeInt, parseBRL } from "../utils/validation.js";
 import { NOTA_DERIVACAO_SOMAS, derivadoDeEstatisticas, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import {
   computarEstatisticas,
@@ -254,6 +254,17 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
       try {
         const tipo = params.tipo ?? "despesas";
         const modo = params.modo ?? "por-ano";
+        if (tipo === "despesas" && params.ano === 2012) {
+          return toolError("A série de despesas começa em 2013. Informe um exercício a partir desse ano.", "contrato");
+        }
+        if (!params.estatisticas) {
+          if (tipo === "despesas" && modo === "por-origem") {
+            return toolError("O modo por-origem só vale para receitas. Para despesas, informe por-acao, por-grupo, por-fonte, por-ano ou detalhe.", "contrato");
+          }
+          if (tipo === "receitas" && !["por-origem", "por-ano", "detalhe"].includes(modo)) {
+            return toolError("Para receitas, informe o modo por-origem, por-ano ou detalhe.", "contrato");
+          }
+        }
         const limite = params.limite ?? 100;
         const numPagina = params.pagina ?? 1;
         const feedPath = tipo === "despesas" ? PATH_DESPESAS : PATH_RECEITAS;

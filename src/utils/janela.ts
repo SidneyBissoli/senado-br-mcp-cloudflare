@@ -87,10 +87,34 @@ export interface Fatia {
   fim: string;
 }
 
-function somarDias(iso: string, n: number): string {
+export function somarDias(iso: string, n: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
+}
+
+/** Valida também o calendário (Date.parse normaliza 31/02 para março). */
+export function recusarDataInvalida(...datas: Array<string | undefined>) {
+  for (const data of datas) {
+    if (data === undefined) continue;
+    const iso = paraISO(data);
+    const ms = Date.parse(iso + "T00:00:00Z");
+    if (!ISO.test(iso) || !Number.isFinite(ms) || iso < "0001-01-01" ||
+        new Date(ms).toISOString().slice(0, 10) !== iso) {
+      return toolError("Data inválida. Confira o dia, o mês e o ano informados.", "contrato");
+    }
+  }
+  return null;
+}
+
+export function validarPeriodoSenador(inicio?: string, fim?: string, ano?: number) {
+  if (ano !== undefined && (inicio || fim)) {
+    return toolError("Informe ano ou o par dataInicio e dataFim, sem combinar os dois formatos.", "contrato");
+  }
+  if (Boolean(inicio) !== Boolean(fim)) {
+    return toolError("Informe dataInicio e dataFim juntas para delimitar o período.", "contrato");
+  }
+  return recusarDataInvalida(inicio, fim) ?? recusarJanelaInvertida(inicio, fim);
 }
 
 /** Dias corridos entre as duas pontas (fim − início). */

@@ -9,7 +9,7 @@
  */
 
 import { paginar } from "../utils/paginar.js";
-import { avisoDeCobertura, avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { recorteApresentacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -18,7 +18,7 @@ import { toolError, errorFrom, buildParams, ensureArray, safeInt, normalizeText 
 import { digArrayRoot } from "../utils/upstream-parse.js";
 import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND, CACHE_STATIC, CACHE_SEMI_STATIC } from "../types.js";
-import { avisoDeCorte, carimboDaJanela, dataBR, excedeUmAno, recusarJanelaInvertida } from "../utils/janela.js";
+import { avisoDeCorte, carimboDaJanela, dataBR, hojeEmBrasilia, excedeUmAno, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
 
 /** Convert YYYYMMDD → YYYY-MM-DD when needed (v3 endpoints require ISO dates). */
 export function ensureISODate(d: string | undefined): string | undefined {
@@ -262,6 +262,8 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
     },
     async (params) => {
       try {
+        const invalida = recusarDataInvalida(params.dataInicioApresentacao, params.dataFimApresentacao);
+        if (invalida) return invalida;
         const invertida = recusarJanelaInvertida(params.dataInicioApresentacao, params.dataFimApresentacao);
         if (invertida) return invertida;
         const qp = buildParams({
@@ -286,11 +288,12 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         const processos = todos.slice((pagina - 1) * limite, pagina * limite);
         const di = ensureISODate(params.dataInicioApresentacao);
         const df = ensureISODate(params.dataFimApresentacao);
+        const recorte = recorteApresentacao(qp, plano);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/processo", {
-          reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : di || df || undefined,
+          reference_period: di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : recorte || di || df || undefined,
           retrieved_at: fetchedAt,
         });
-        const aviso = [avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, (p) => p.dataApresentacao, "processos", pagina)]
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, (p) => p.dataApresentacao, "processos", pagina)]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           count: processos.length,
@@ -363,6 +366,8 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         if (invertida) return invertida;
         const foraDaSecao = filtroForaDaSecao(params.secao, params);
         if (foraDaSecao) return toolError(foraDaSecao, "contrato");
+        const invalida = recusarDataInvalida(params.dataInicio, params.dataFim, params.dataReferencia);
+        if (invalida) return invalida;
         const di = ensureISODate(params.dataInicio);
         const df = ensureISODate(params.dataFim);
         const dref = ensureISODate(params.dataReferencia);
@@ -417,6 +422,19 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           return toolError("Informe pelo menos um filtro (idProcesso, codigoMateria ou período).", "contrato");
         }
 
+        const padrao = params.secao !== "emendas" && !qp.idProcesso && !qp.codigoMateria &&
+          !qp.codigoParlamentar && !dref && !(di && df);
+        let recorte: string | undefined;
+        if (padrao) {
+          const hoje = hojeEmBrasilia();
+          const escopo = params.secao === "relatorias" ? "relatorias abertas" : "prazos vigentes";
+          // Não sobrepor dataReferencia a uma ponta explícita. A fonte pode aplicar seu padrão.
+          if (!di && !df) qp.dataReferencia = hoje;
+          recorte = di || df
+            ? `Com uma só data o total pode se limitar a ${escopo} em ${hoje}, conforme a documentação. Informe o período completo.`
+            : `O total cobre ${escopo} em ${hoje}, data de referência padrão.`;
+        }
+
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_processo_detalhe",
           { secao: params.secao, ...qp },
@@ -432,10 +450,10 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
             : params.codigoMateria
               ? `codigoMateria=${params.codigoMateria}`
               : undefined,
-          reference_period: di && df ? carimboDaJanela(di, df) : dref || di || df || undefined,
+          reference_period: di && df ? carimboDaJanela(di, df) : qp.dataReferencia || recorte || di || df || undefined,
           retrieved_at: fetchedAt,
         });
-        const aviso = avisoDeCorte(todos, limite, dataDoDetalhe(params.secao), "registros", pagina);
+        const aviso = [recorte, avisoDeCorte(todos, limite, dataDoDetalhe(params.secao), "registros", pagina)].filter(Boolean).join(" ");
         return resultWithProvenance({
           secao: params.secao,
           count: itens.length,

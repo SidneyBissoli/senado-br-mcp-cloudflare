@@ -23,7 +23,7 @@ import { NOTA_DERIVACAO_SOMAS, derivadoSe, provenanceFor, resultWithProvenance, 
 import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND, MAX_RESPONSE_SIZE_LARGE } from "../types.js";
 import {
   avisoDeFatiasNaoLidas, carimboDaJanela, carimboDoDia, dataBR, diasEntre, fatiar, hojeEmBrasilia, lerFatias,
-  paraCompacta, paraISO, recusarJanelaInvertida, relogioJanela, type Fatia,
+  paraCompacta, paraISO, recusarDataInvalida, recusarJanelaInvertida, somarDias, type Fatia,
 } from "../utils/janela.js";
 
 export function formatDateYMD(d: Date): string {
@@ -366,7 +366,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E3. senado_reunioes_comissao
   server.tool(
     "senado_reunioes_comissao",
-    "Lista reuniões de uma comissão (pela `sigla`) num intervalo `dataInicio`/`dataFim` (YYYYMMDD) de até 30 dias; sem datas, usa os últimos 14 dias. A fonte só entrega 30 dias por pedido (e cortava o resto calada), então janelas maiores são recusadas: divida períodos longos em chamadas de até 30 dias. A agenda é lida um dia por vez; um dia que a fonte não entregar aparece em `diasNaoLidos`, com `aviso`. Retorna `{ sigla, periodo, count, reunioes, agendaPrevista?, diasNaoLidos?, aviso? }`, cada reunião com `codigo`, `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. `reunioes` traz só as de até hoje; quando o período chega ao futuro, as marcadas para depois de hoje vêm à parte em `agendaPrevista` (`count`, `reunioes`, `aviso`) — são previsão e podem mudar. Descubra a `sigla` via `senado_listar_comissoes`; use o `codigo` retornado em `senado_reuniao_comissao` para os detalhes da pauta.",
+    "Lista reuniões de uma comissão (pela `sigla`) num intervalo `dataInicio`/`dataFim` (YYYYMMDD) de até 31 datas inclusivas. Sem datas, usa 14 dias até hoje em Brasília. Com uma só ponta, inclui 14 datas a partir do início ou até o fim. A fonte só entrega 30 dias por pedido (e cortava o resto calada), então janelas maiores são recusadas: divida períodos longos em chamadas de até 30 dias. A agenda é lida um dia por vez; um dia que a fonte não entregar aparece em `diasNaoLidos`, com `aviso`. Retorna `{ sigla, periodo, count, reunioes, agendaPrevista?, diasNaoLidos?, aviso? }`, cada reunião com `codigo`, `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. `reunioes` traz só as de até hoje; quando o período chega ao futuro, as marcadas para depois de hoje vêm à parte em `agendaPrevista` (`count`, `reunioes`, `aviso`) — são previsão e podem mudar. Descubra a `sigla` via `senado_listar_comissoes`; use o `codigo` retornado em `senado_reuniao_comissao` para os detalhes da pauta.",
     {
       sigla: z.string().min(2).describe("Sigla da comissão"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Data início (YYYYMMDD)"),
@@ -375,21 +375,20 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
     async (params) => {
       try {
         const sigla = params.sigla.toUpperCase();
-        const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
-        if (invertida) return invertida;
-        // Default to the last 14 days when no dates are given.
-        const agora = relogioJanela.agora();
-        const inicio14 = new Date(agora);
-        inicio14.setDate(inicio14.getDate() - 14);
-        const di = paraISO(params.dataInicio || formatDateYMD(inicio14));
-        const df = paraISO(params.dataFim || formatDateYMD(agora));
+        const invalida = recusarDataInvalida(params.dataInicio, params.dataFim);
+        if (invalida) return invalida;
+        const hoje = hojeEmBrasilia();
+        const df = params.dataFim ? paraISO(params.dataFim)
+          : params.dataInicio ? somarDias(paraISO(params.dataInicio), 13) : hoje;
+        const di = params.dataInicio ? paraISO(params.dataInicio) : somarDias(df, -13);
+        const erro = recusarDataInvalida(di, df) ?? recusarJanelaInvertida(di, df);
+        if (erro) return erro;
         if (diasEntre(di, df) > REUNIOES_JANELA_MAX_DIAS) {
           return toolError(
             `A agenda de comissões aceita até ${REUNIOES_JANELA_MAX_DIAS} dias por consulta (limite da fonte), e o período pedido vai de ${dataBR(di)} a ${dataBR(df)} (${diasEntre(di, df)} dias). Divida em consultas de até ${REUNIOES_JANELA_MAX_DIAS} dias.`,
             "contrato",
           );
         }
-        const hoje = hojeEmBrasilia();
 
         // One day per read: a day of the agenda for ALL committees is the smallest unit the source
         // serves (most days 0.1–1.4 MB, a full day up to ~8 MB — see AGENDA_DIA_MAX_BYTES). The
@@ -435,7 +434,9 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
     },
     async (params) => {
       try {
-        const data = params.data || formatDateYMD(new Date());
+        const invalida = recusarDataInvalida(params.data);
+        if (invalida) return invalida;
+        const data = params.data ?? paraCompacta(hojeEmBrasilia());
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_agenda_comissoes", { data }, CACHE_DYNAMIC,
           () => upstreamFetch(`/comissao/agenda/${data}`, {}, baseUrl, { maxSize: AGENDA_DIA_MAX_BYTES }),
@@ -495,6 +496,11 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         // ferramenta falhou em 74 de 74 chamadas com o código como única
         // entrada — quem pergunta tem uma sigla e uma data, não um inteiro
         // interno. Ver src/tools/resolver-reuniao.ts.
+        if (params.codigoReuniao !== undefined && (params.sigla || params.data)) {
+          return toolError("Informe codigoReuniao sozinho ou use sigla com data opcional.", "contrato");
+        }
+        const invalida = recusarDataInvalida(params.data);
+        if (invalida) return invalida;
         let codigo = params.codigoReuniao;
         if (codigo === undefined) {
           const sigla = (params.sigla || "").toUpperCase();
@@ -505,11 +511,9 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
               "contrato",
             );
           }
-          const hoje = new Date();
-          const inicio = new Date(hoje);
-          inicio.setDate(inicio.getDate() - 14);
-          const di = params.data || formatDateYMD(inicio);
-          const df = params.data || formatDateYMD(hoje);
+          const hoje = hojeEmBrasilia();
+          const di = params.data ?? paraCompacta(somarDias(hoje, -13));
+          const df = params.data ?? paraCompacta(hoje);
           const agenda = await cachedFetchWithMeta(
             "senado_reuniao_comissao_resolve",
             { sigla, di, df },
@@ -657,7 +661,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
     {
       siglaComissao: z.string().min(2).describe("Sigla da comissão (ex: CCJ, CAE)"),
       tipo: z.enum(["autoria", "relatoria"]).optional().default("autoria").describe("autoria = matérias de autoria por parlamentar (padrão); relatoria = matérias relatadas"),
-      codigoParlamentar: z.number().int().optional().describe("Restringe a um parlamentar — efetivo apenas em tipo=autoria (ignorado em relatoria)"),
+      codigoParlamentar: z.number().int().positive().optional().describe("Restringe a um parlamentar — efetivo apenas em tipo=autoria (ignorado em relatoria)"),
     },
     async (params) => {
       try {
