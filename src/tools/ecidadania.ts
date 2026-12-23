@@ -444,8 +444,8 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
 
   // D3: as listas leem a camada 3 (cópia do dataset no D1); sem ela (tabela ainda não criada, cópia
   // vazia, canal stdio) o caminho de antes: o corpus em D1 / a leitura ao vivo.
-  async function consultasOuCorpus(): Promise<{ items: ConsultaResumo[]; meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"] }> {
-    const c3 = await consultasDaC3(db, corpusStaleMaxMin());
+  async function consultasOuCorpus(pagina?: { status: string; offset: number; limite: number }): Promise<{ items: ConsultaResumo[]; total?: number; meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"] }> {
+    const c3 = await consultasDaC3(db, corpusStaleMaxMin(), pagina);
     if (c3) return c3;
     const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: 100 }), undefined, CORPUS_RESOLVE);
     // Corpus e leitura ao vivo gravam o percentual inteiro; a resposta sai com uma casa, como a camada 3.
@@ -489,15 +489,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     },
     async (params) => {
       try {
-        const { items, meta } = await consultasOuCorpus();
         const status = params.status ?? "aberta";
-        let filtered = items as ConsultaResumo[];
-        if (status !== "todas") filtered = filtered.filter((c) => c.status === status);
         const limite = params.limite ?? 20;
         const offset = ((params.pagina ?? 1) - 1) * limite;
-        const out = filtered.slice(offset, offset + limite);
+        const { items, meta, total } = await consultasOuCorpus({ status, limite, offset });
+        const filtered = total !== undefined || status === "todas" ? items : items.filter(c => c.status === status);
+        const out = total !== undefined ? items : filtered.slice(offset, offset + limite);
         return resultWithProvenance(
-          { ...cabecalhoDaLista(meta, filtered.length, out.length, limite, params.pagina ?? 1, "consultas"), consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
+          { ...cabecalhoDaLista(meta, total ?? filtered.length, out.length, limite, params.pagina ?? 1, "consultas"), consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
           provenanceDasConsultas(provLista("/principalmateria", "consultas", meta)),
         );
       } catch (e) { return ecidadaniaError(e); }
@@ -507,8 +506,8 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G2. senado_ecidadania_obter_consulta
   server.tool(
     "senado_ecidadania_obter_consulta",
-    "Obtém o detalhe de uma consulta pública específica do e-Cidadania. Retorna um objeto com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status`, `autor`, `relator`, `url`. O portal não publica o período da consulta: `dataAbertura`/`dataEncerramento` (e `comissao`/`linkMateria`) vêm sempre `null` — a consulta abre quando a matéria entra em tramitação e encerra quando sai, refletido em `status`. O campo `comentarios` vem `null`: a página de consulta não possui recurso de comentários. O campo `relator` vem `null`: a página da consulta publica só autoria e ementa, não a relatoria — o relator da matéria sai de `senado_obter_materia` com o mesmo número (`codigoMateria` = `id`). Lida da cópia diária do dataset do projeto (a consulta que ainda não entrou nela é lida ao vivo): `serieVotos` traz os votos no tempo (`em`, `votosSim`, `votosNao`, `origem`; só quando o par muda, até 60 pontos, os mais recentes — `avisoSeries` diz quando houve corte) e `origemResumo`/`coletadoEmResumo`/`origemDetalhe`/`coletadoEmDetalhe` dizem de onde e de quando veio cada bloco. Percentuais com uma casa decimal. **Matéria oficial:** `materiasOficiais` liga a consulta à matéria no Senado (`casa` SF, `codigo` = codigoMateria) ou na Câmara (CD, id da proposição), com `identificacao` (ex.: \"PL 5905/2026\"), `metodo` (como o vínculo foi feito, nunca por nome), `situacao` da leitura na fonte oficial (`lida`/`sem-processo`/`nao-encontrada`/`pendente` = ainda não lida), `processos`, `resumoAutoria` e `autores` (cada um com `papel` — `iniciativa` = quem apresentou, `texto` = autoria do texto em tramitação, que pode ser outra Casa; `camara` na Câmara —, `codigoParlamentar` para `senado_obter_senador`, `idDeputado`, `uf`, `siglaPartido`). Siga a matéria com `senado_obter_materia`/`senado_obter_processo`. Obtenha o `id` antes via `senado_ecidadania_listar_consultas` ou `senado_ecidadania_consultas_analise`.",
-    { id: z.number().int().positive().describe("ID da consulta pública") },
+    "Use o `id` retornado por `senado_ecidadania_listar_consultas`. Ideias e eventos têm identificadores próprios. Para uma ideia use `senado_ecidadania_obter_ideia`. Obtém o detalhe de uma consulta pública do e-Cidadania. Retorna um objeto com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status`, `autor`, `relator`, `url`. O portal não publica o período da consulta: `dataAbertura`/`dataEncerramento` (e `comissao`/`linkMateria`) vêm sempre `null` — a consulta abre quando a matéria entra em tramitação e encerra quando sai, refletido em `status`. O campo `comentarios` vem `null`: a página de consulta não possui recurso de comentários. O campo `relator` vem `null`: a página da consulta publica só autoria e ementa, não a relatoria — o relator da matéria sai de `senado_obter_materia` com o mesmo número (`codigoMateria` = `id`). Lida da cópia diária do dataset do projeto (a consulta que ainda não entrou nela é lida ao vivo): `serieVotos` traz os votos no tempo (`em`, `votosSim`, `votosNao`, `origem`; só quando o par muda, até 60 pontos, os mais recentes — `avisoSeries` diz quando houve corte) e `origemResumo`/`coletadoEmResumo`/`origemDetalhe`/`coletadoEmDetalhe` dizem de onde e de quando veio cada bloco. Percentuais com uma casa decimal. **Matéria oficial:** `materiasOficiais` liga a consulta à matéria no Senado (`casa` SF, `codigo` = codigoMateria) ou na Câmara (CD, id da proposição), com `identificacao` (ex.: \"PL 5905/2026\"), `metodo` (como o vínculo foi feito, nunca por nome), `situacao` da leitura na fonte oficial (`lida`/`sem-processo`/`nao-encontrada`/`pendente` = ainda não lida), `processos`, `resumoAutoria` e `autores` (cada um com `papel` — `iniciativa` = quem apresentou, `texto` = autoria do texto em tramitação, que pode ser outra Casa; `camara` na Câmara —, `codigoParlamentar` para `senado_obter_senador`, `idDeputado`, `uf`, `siglaPartido`). Siga a matéria com `senado_obter_materia`/`senado_obter_processo`. Obtenha o `id` antes via `senado_ecidadania_listar_consultas` ou `senado_ecidadania_consultas_analise`.",
+    { id: z.number().int().positive().describe("Use o id da consulta pública da lista de consultas.") },
     async (params) => {
       try {
         // D3: a consulta da camada 3, com a série de votos; fora dela, a leitura ao vivo de antes.

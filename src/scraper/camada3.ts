@@ -400,18 +400,37 @@ export interface ListaC3<T> {
 }
 
 /** Todas as consultas: camada 3 + as do corpus que ainda não entraram (origem marcada). */
-export async function consultasDaC3(db: D1Database | undefined, staleMaxMin: number): Promise<ListaC3<ConsultaResumo & OrigensDoBloco> | null> {
+export async function consultasDaC3(db: D1Database | undefined, staleMaxMin: number,
+  pagina?: { status: string; offset: number; limite: number }): Promise<ListaC3<ConsultaResumo & OrigensDoBloco> | null> {
   const meta = await metaDaC3(db, [T.consultas], staleMaxMin);
   if (!meta || !db) return null;
   try {
     return await lerD1ComRetentativa("consultasDaC3", async () => {
-      const rs = await db.prepare(`SELECT ${COLS_CONSULTA} FROM ${T.consultas} ORDER BY id DESC`).all<LinhaConsultaC3>();
-      const extras = await doCorpusForaDaC3(db, "consultas", T.consultas, "id");
-      const items = [
-        ...extras.map((e) => ({ ...(e.payload as unknown as ConsultaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) })),
-        ...(rs.results ?? []).map(consultaDaC3),
-      ];
-      return { items, meta: { ...meta, itensDoCorpus: extras.length } };
+      const extras = (await doCorpusForaDaC3(db, "consultas", T.consultas, "id"))
+        .map((e) => ({ ...(e.payload as unknown as ConsultaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }));
+      const base = `SELECT ${COLS_CONSULTA} FROM ${T.consultas}`;
+      const dados = { ...meta, itensDoCorpus: extras.length };
+      if (!pagina) {
+        const rs = await db.prepare(base + " ORDER BY id DESC").all<LinhaConsultaC3>();
+        return { items: [...extras, ...rs.results.map(consultaDaC3)], meta: dados };
+      }
+      // O corpus complementar precede a projeção. Descontá-lo do deslocamento,
+      // mantendo a mesma ordem e o mesmo valor padrão de status de consultaDaC3.
+      const { status, limite, offset } = pagina;
+      const todos = status === "todas";
+      const antes = todos ? extras : extras.filter(e => e.status === status);
+      const trecho = antes.slice(offset, offset + limite);
+      const onde = todos ? "" : " WHERE COALESCE(status,'aberta') = ?";
+      const args = todos ? [] : [status];
+      const contar = db.prepare(`SELECT COUNT(*) AS n FROM ${T.consultas}${onde}`);
+      const n = (await (todos ? contar : contar.bind(status)).first<{ n: number }>())!.n;
+      const total = n + antes.length;
+      if (trecho.length < limite && offset < total) {
+        const rs = await db.prepare(base + onde + " ORDER BY id DESC LIMIT ? OFFSET ?")
+          .bind(...args, limite - trecho.length, Math.max(0, offset - antes.length)).all<LinhaConsultaC3>();
+        trecho.push(...rs.results.map(consultaDaC3));
+      }
+      return { items: trecho, meta: dados, total };
     });
   } catch (e) {
     avisarFalhaDoD1("consultasDaC3", e);
