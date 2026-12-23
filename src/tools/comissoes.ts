@@ -258,6 +258,22 @@ export function provenanceReunioesComissao(
 export const provenanceDaDistribuicao = (prov: Provenance, tipo: string): Provenance =>
   derivadoSe(prov, tipo === "relatoria", NOTA_DERIVACAO_SOMAS);
 
+/** A decisão e o parecer são campos distintos. As duas chaves também são independentes. */
+export function parseItemPauta(i: any, incluirTextoResultado = false) {
+  const texto = i.resultado?.texto;
+  return {
+    identificacao: i.nome || i.nomeFormatadoComOrdem || i.descricao || null,
+    ementa: i.doma?.ementa || i.ementa || null,
+    autoria: i.doma?.autoria || null,
+    relatoria: i.siglaRelatorio || i.relatorio || null,
+    resultado: (typeof i.resultado === "object" ? i.resultado?.descricao : i.resultado) ||
+      i.descricaoResultado || i.siglaResultado || null,
+    ...(texto && (incluirTextoResultado ? { textoResultado: texto } : { resultadoResumido: true })),
+    codigoMateria: safeInt(i.doma?.codigoMateria) || null,
+    idProcesso: safeInt(i.doma?.idProcesso) || null,
+  };
+}
+
 export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) {
   // E1. senado_listar_comissoes
   server.tool(
@@ -474,7 +490,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E6. senado_reuniao_comissao
   server.tool(
     "senado_reuniao_comissao",
-    "Detalha uma reunião de comissão. Aceita DOIS caminhos: o `codigoReuniao` direto, ou `sigla` da comissão mais `data` (YYYYMMDD) — neste segundo caso a ferramenta resolve o código sozinha, e devolve as candidatas quando o dia tem mais de uma reunião. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria`, `resultado`, `codigoMateria`). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): reconstrua a presença pelos votos nominais (`senado_votacao_comissao`), por quem falou na transcrição (`senado_notas_taquigraficas` com `tipo=reuniao`) ou pela ata oficial (`urlAta`, quando publicada). Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_agenda_comissoes` ou `senado_reunioes_comissao`.",
+    "Detalha uma reunião de comissão. Aceita DOIS caminhos: o `codigoReuniao` direto, ou `sigla` da comissão mais `data` (YYYYMMDD) — neste segundo caso a ferramenta resolve o código sozinha, e devolve as candidatas quando o dia tem mais de uma reunião. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria` (proposta), `resultado` (decisão da comissão), `codigoMateria` e `idProcesso`. Use `incluirTextoResultado=true` para ler a deliberação integral disponível). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): consulte a ata oficial (`urlAta`, quando publicada). Votos nominais (`senado_votacao_comissao` no perfil completo) e falas (`senado_notas_taquigraficas` com `tipo=reuniao`) dão indícios de participação. Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_reunioes_comissao` ou, no perfil completo, de `senado_agenda_comissoes`.",
     {
       codigoReuniao: z
         .number()
@@ -488,6 +504,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         .regex(/^\d{8}$/)
         .optional()
         .describe("Data da reunião (YYYYMMDD) — usada com `sigla`; sem ela, os últimos 14 dias"),
+      incluirTextoResultado: z.boolean().optional().describe("Inclui a deliberação integral disponível em cada item. Use codigoMateria para a matéria e idProcesso para o processo."),
     },
     async (params) => {
       try {
@@ -558,6 +575,8 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
           urlPauta: re.urlUltimaPautaCheiaPublicada || re.urlUltimaPautaSimplesPublicada || null,
           urlResultado: re.urlUltimoResultadoPublicado || null,
           urlAta: re.urlUltimaAtaPublicada || null,
+          avisoResultado: "Relatoria indica a proposta de parecer. Resultado registra a decisão da comissão e não comprova promulgação." +
+            (params.incluirTextoResultado ? "" : " Para itens com resultadoResumido, use incluirTextoResultado=true."),
           partes: ensureArray(re.partes?.parte ?? re.partes).map((p: any) => ({
             parte: p.sequencialFormatado || null,
             titulo: p.nome || p.descricaoTipo || null,
@@ -567,18 +586,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
               resultado: p.evento.resultadoTexto || null,
               convidados: ensureArray(p.evento.convidados).map((c: any) => c.nome).filter(Boolean),
             } : undefined,
-            // Item identification/ementa live under item.doma; relatoria under
-            // item.siglaRelatorio/relatorio; resultado is an object {descricao, texto}.
-            itens: ensureArray(p.itens?.item ?? p.itens).map((i: any) => ({
-              identificacao: i.nome || i.nomeFormatadoComOrdem || i.descricao || null,
-              ementa: i.doma?.ementa || i.ementa || null,
-              autoria: i.doma?.autoria || null,
-              relatoria: i.siglaRelatorio || i.relatorio || null,
-              resultado:
-                (i.resultado && typeof i.resultado === "object" ? i.resultado.descricao : i.resultado) ||
-                i.descricaoResultado || i.siglaResultado || null,
-              codigoMateria: safeInt(i.doma?.idProcesso) || null,
-            })),
+            itens: ensureArray(p.itens?.item ?? p.itens).map(i => parseItemPauta(i, params.incluirTextoResultado)),
           })),
         }, prov);
       } catch (e) {
