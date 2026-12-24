@@ -9,6 +9,7 @@
  * is still the primary input (v3 accepts it as a bridge parameter).
  */
 
+import { lerAutoriaResumo, textoDaAutoria } from "../utils/autoria-resumo.js";
 import { paginar } from "../utils/paginar.js";
 import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
@@ -40,10 +41,11 @@ export function parseProcessoResumo(p: any) {
     identificacao: p.identificacao || null,
     dataApresentacao: p.dataApresentacao || null,
     ementa: p.ementa || null,
-    autor: p.autoria || null,
+    autor: typeof p.autoria === "string" ? p.autoria.trim() || null : null,
     situacao: p.situacaoAtual || null,
     tramitando: p.tramitando === "Sim" || p.tramitando === "S" ? true
       : p.tramitando === "Não" || p.tramitando === "N" ? false : null,
+    situacaoAutoria: textoDaAutoria(p.autoria).situacaoAutoria,
     dataDeliberacao: p.dataDeliberacao || null,
     siglaTipoDeliberacao: p.siglaTipoDeliberacao || null,
     url: p.urlDocumento || null,
@@ -60,21 +62,25 @@ export const PARTIDOS_EQUIVALENTES: Readonly<Record<string, string>> = { PODE: "
 export const SEM_PARTIDO = "Sem partido";
 
 /**
- * Partidos de um texto de autoria do `/processo`, na ordem em que aparecem (o primeiro é o do
- * primeiro autor), sem repetição. O partido vem do parêntese "(PARTIDO/UF)" que a fonte põe depois
+ * Partidos explícitos na ordem publicada, sem repetição. A UF pode estar vazia. O partido vem do parêntese "(PARTIDO/UF)" que a fonte põe depois
  * de cada parlamentar — "Senador X (PL/RJ)", "Líder do PL X (PL/RJ)", "Deputado Federal X (PT/MG)";
  * "(S/Partido/PB)" é sem partido. Comissões, Câmara, Presidência e afins não têm parêntese (e
  * têm vírgula no nome: não se divide a autoria por vírgula). "e outros" = lista cortada pela fonte.
  */
 export function partidosDaAutoria(autoria: string | null | undefined): { partidos: string[]; incompleta: boolean } {
-  const texto = autoria ?? "";
+  const { texto, situacaoAutoria } = textoDaAutoria(autoria);
+  return { partidos: extrairPartidos(texto), incompleta: situacaoAutoria === "parcial" };
+}
+
+function extrairPartidos(texto: string) {
   const partidos: string[] = [];
-  for (const m of texto.matchAll(/\(([^()]+)\/([A-Za-z]{2})\)/g)) {
+  for (const m of texto.matchAll(/\(([^()]+)\/(?:[A-Za-z]{2})?\)/g)) {
     const bruto = m[1].trim();
+    if (!/^(?:[\p{L}][\p{L}\d.-]*|s\/\s*partido)$/iu.test(bruto)) continue;
     const p = /^s\/\s*partido$/i.test(bruto) ? SEM_PARTIDO : (PARTIDOS_EQUIVALENTES[bruto] ?? bruto);
     if (!partidos.includes(p)) partidos.push(p);
   }
-  return { partidos, incompleta: /\be outros\b/i.test(texto) };
+  return partidos;
 }
 
 /** O que a contagem por partido guarda de cada matéria (o cache do mês fica sem ementa nem URL). */
@@ -85,30 +91,35 @@ export interface MateriaPorPartido {
   /** Autoria sem parlamentar com partido (comissão, Câmara, Presidência…), para `outrosAutores`. */
   outroAutor: string | null;
   incompleta: boolean;
+  indisponivel?: boolean;
+  primeiroSemSigla?: boolean;
 }
 
 export function enxugarParaPartidos(p: ReturnType<typeof parseProcessoResumo>): MateriaPorPartido {
-  const { partidos, incompleta } = partidosDaAutoria(p.autor);
+  const { texto, autores, situacaoAutoria } = lerAutoriaResumo(p.autor);
+  const partidos = extrairPartidos(texto);
   return {
     id: p.idProcesso ?? p.codigo ?? p.identificacao,
     sigla: p.sigla,
     partidos,
     outroAutor: partidos.length === 0 ? (p.autor?.trim() || "(autoria não informada)") : null,
-    incompleta,
+    incompleta: situacaoAutoria === "parcial",
+    ...(situacaoAutoria === "indisponivel" && { indisponivel: true }),
+    ...(partidos.length && !extrairPartidos(autores[0]).length ? { primeiroSemSigla: true } : {}),
   };
 }
 
 /**
  * Contagem do ano por partido. Uma matéria conta UMA vez para cada partido que tem ao menos um
  * autor nela (coautoria de dois partidos conta para os dois — a soma das linhas passa do total de
- * matérias); `comoPrimeiroAutor` conta só o partido do primeiro autor listado e soma exatamente
- * `comAutorDePartido`. Matérias repetidas (mesmo `id`) contam uma vez.
+ * matérias); `comoPrimeiroAutor` conta só o partido do primeiro autor listado quando explícito.
+ * Matérias repetidas (mesmo `id`) contam uma vez.
  */
 export function agregarPorPartido(itens: MateriaPorPartido[], topOutros = 10) {
   const vistos = new Set<string>();
   const porPartido = new Map<string, { materias: number; comoPrimeiroAutor: number; porSigla: Record<string, number> }>();
   const outros = new Map<string, number>();
-  let total = 0, comAutorDePartido = 0, emCoautoriaDePartidos = 0, autoriaIncompleta = 0;
+  let total = 0, comAutorDePartido = 0, emCoautoriaDePartidos = 0, autoriaIncompleta = 0, autoriaIndisponivel = 0;
   for (const m of itens) {
     if (m.id != null) {
       const k = String(m.id);
@@ -116,6 +127,7 @@ export function agregarPorPartido(itens: MateriaPorPartido[], topOutros = 10) {
       vistos.add(k);
     }
     total++;
+    if (m.indisponivel) autoriaIndisponivel++;
     if (m.incompleta) autoriaIncompleta++;
     if (m.partidos.length === 0) {
       const o = m.outroAutor ?? "(autoria não informada)";
@@ -127,7 +139,7 @@ export function agregarPorPartido(itens: MateriaPorPartido[], topOutros = 10) {
     m.partidos.forEach((p, i) => {
       const g = porPartido.get(p) ?? { materias: 0, comoPrimeiroAutor: 0, porSigla: {} };
       g.materias++;
-      if (i === 0) g.comoPrimeiroAutor++;
+      if (i === 0 && !m.primeiroSemSigla) g.comoPrimeiroAutor++;
       const s = m.sigla || "?";
       g.porSigla[s] = (g.porSigla[s] ?? 0) + 1;
       porPartido.set(p, g);
@@ -151,6 +163,7 @@ export function agregarPorPartido(itens: MateriaPorPartido[], topOutros = 10) {
     semAutorDePartido: total - comAutorDePartido,
     emCoautoriaDePartidos,
     autoriaIncompleta,
+    autoriaIndisponivel,
     partidos,
     outrosAutores,
   };
@@ -364,7 +377,7 @@ async function materiasPorPartido(
   const { lidas, falhas } = await lerFatias(fatiar(inicio, fim, "mes"), async (f) => {
     const qp = { ...filtros, dataInicioApresentacao: f.inicio, dataFimApresentacao: f.fim };
     const { value, fetchedAt } = await cachedFetchWithMeta(
-      "senado_materias_por_partido_mes", qp, CACHE_ON_DEMAND,
+      "senado_materias_por_partido_mes_v2", { baseUrl, ...qp }, CACHE_ON_DEMAND,
       async () => ensureArray(await upstreamFetch("/processo", qp, baseUrl))
         .map(parseProcessoResumo)
         // A fonte pode devolver fora da janela pedida (ver o filtro local da busca comum).
@@ -380,6 +393,9 @@ async function materiasPorPartido(
       ? `ATENÇÃO: a fonte falhou em ${falhas.length} de ${lidas.length + falhas.length} meses (${falhas.map((x) => x.fatia.inicio.slice(0, 7)).join(", ")}); as contagens estão INCOMPLETAS — repita a chamada.`
       : "",
     fim < fimDoAno ? `Ano em curso: contadas as matérias apresentadas até ${dataBR(fim)}.` : "",
+    resumo.autoriaIndisponivel
+      ? `Autoria indisponível em ${resumo.autoriaIndisponivel} matéria(s). Sem partido identificado não implica ausência de filiação.`
+      : "",
     resumo.autoriaIncompleta
       ? `Em ${resumo.autoriaIncompleta} matéria(s) a fonte corta a lista de autores ("e outros"): só os partidos dos autores listados contam.`
       : "",
@@ -403,7 +419,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
   // B1. senado_buscar_materias
   server.tool(
     "senado_buscar_materias",
-    "Filtre a busca antes de abrir detalhes. Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação, data e tipo de deliberação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
+    "Filtre a busca antes de abrir detalhes. Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação, data e tipo de deliberação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacaoAutoria`, `situacao`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido explícito do primeiro autor. Com autoria parcial ou indisponível, as contagens por partido são mínimas. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
     {
       sigla: z.string().optional().describe("Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc. Para requerimentos use \"requerimentos\": traz TODOS (RQS do Senado, REQ das comissões, RQN do Congresso e as siglas históricas de cada comissão, até 2018)."),
       numero: z.number().int().positive().optional().describe("Número da matéria"),

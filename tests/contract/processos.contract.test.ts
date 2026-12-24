@@ -52,7 +52,7 @@ describe("contract: /processo list (v3)", () => {
       // tramitando must still be a value normalizeTramitando understands
       expect(normalizeTramitando(item.tramitando)).not.toBeNull();
       // autoria must still be a compactAutoria-splittable author string
-      expect(compactAutoria(item.autoria).totalAutores).toBeGreaterThan(0);
+      expect(compactAutoria(item.autoria).autoresIdentificados).toBeGreaterThan(0);
       // optional: tipoDocumento — if present, string
       if (item.tipoDocumento != null) expect(typeof item.tipoDocumento).toBe("string");
     }
@@ -67,7 +67,8 @@ describe("contract: /processo list (v3)", () => {
       expect(typeof parsed.ementa).toBe("string");
       expect(parsed.dataApresentacao).toMatch(ISO_DATE);
       expect(typeof parsed.autoria).toBe("string");
-      expect(parsed.totalAutores).toBeGreaterThan(0);
+      expect(parsed.autoresIdentificados).toBeGreaterThan(0);
+      expect(parsed.totalAutores).toBe(parsed.situacaoAutoria === "completa" ? parsed.autoresIdentificados : null);
       expect(typeof parsed.tramitando).toBe("boolean");
       // dataDeliberacao/normaGerada are absent from list items in the capture → null
       expect(parsed).toHaveProperty("dataDeliberacao");

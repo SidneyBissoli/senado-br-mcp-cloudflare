@@ -8,6 +8,7 @@
  * except /autor/lista/atual which still returns a legacy PascalCase wrapper.
  */
 
+import { lerAutoriaResumo } from "../utils/autoria-resumo.js";
 import { paginar } from "../utils/paginar.js";
 import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
@@ -16,7 +17,7 @@ import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { toolError, errorFrom, buildParams, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
 import { digArrayRoot } from "../utils/upstream-parse.js";
-import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
+import { derivadoSe, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND, CACHE_STATIC, CACHE_SEMI_STATIC } from "../types.js";
 import { avisoDeCorte, carimboDaJanela, dataBR, hojeEmBrasilia, excedeUmAno, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
 
@@ -40,26 +41,17 @@ export function normalizeTramitando(v: any): boolean | null {
   return null;
 }
 
-/**
- * Compact a long authorship string (OBS-2). The search endpoint returns `autoria`
- * as a ~900-char comma-separated list of "Senador Nome (PARTIDO/UF)" — keep the
- * first `keep` authors and summarize the rest, returning the total count too.
- */
-export function compactAutoria(autoria: any, keep = 3): { autoria: string | null; totalAutores: number } {
-  if (typeof autoria !== "string" || !autoria.trim()) {
-    return { autoria: autoria || null, totalAutores: 0 };
-  }
-  // Split on the "), " boundary between authors and re-append the ")".
-  const parts = autoria
-    .split(/\)\s*,\s*/)
-    .map((p, i, arr) => (i < arr.length - 1 ? `${p})` : p))
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const total = parts.length;
-  if (total <= keep) return { autoria: autoria.trim(), totalAutores: total };
+/** O corte local não muda quantos autores a fonte identifica. */
+export function compactAutoria(valor: unknown, keep = 3) {
+  const { texto, autores, situacaoAutoria } = lerAutoriaResumo(valor);
+  const n = autores.length;
+  const totalAutores = situacaoAutoria === "completa" ? n : null;
+  const sufixo = totalAutores === null ? "identificados e outros" : `(${n} no total)`;
   return {
-    autoria: `${parts.slice(0, keep).join(", ")} … e mais ${total - keep} (${total} no total)`,
-    totalAutores: total,
+    autoria: n > keep ? `${autores.slice(0, keep).join(", ")} … e mais ${n - keep} ${sufixo}` : texto || null,
+    situacaoAutoria,
+    autoresIdentificados: n || null,
+    totalAutores,
   };
 }
 
@@ -159,7 +151,6 @@ export const TABELAS_PROCESSO: Record<string, string> = {
 
 /** Parse a process item from the search endpoint (flat camelCase). */
 export function parseProcessoResumo(p: any) {
-  const { autoria, totalAutores } = compactAutoria(p.autoria);
   return {
     id: p.id || null,
     codigoMateria: p.codigoMateria || null,
@@ -169,8 +160,7 @@ export function parseProcessoResumo(p: any) {
     dataApresentacao: p.dataApresentacao || null,
     dataDeliberacao: p.dataDeliberacao || null,
     siglaTipoDeliberacao: p.siglaTipoDeliberacao || null,
-    autoria,
-    totalAutores,
+    ...compactAutoria(p.autoria),
     tramitando: normalizeTramitando(p.tramitando),
     normaGerada: p.normaGerada || null,
   };
@@ -248,7 +238,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
   // C1. senado_search_processos
   server.tool(
     "senado_search_processos",
-    "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `autoria` (compactada: primeiros autores + total), `totalAutores`, `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Use o `id` retornado em `senado_obter_processo` para detalhes. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
+    "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `autoria` (compactada), `situacaoAutoria`, `autoresIdentificados` (mínimo se parcial), `totalAutores` (nulo se parcial ou indisponível), `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Use o `id` retornado em `senado_obter_processo` para detalhes. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
     {
       sigla: z.string().optional().describe("Sigla do tipo de processo (ex: PL, PEC). Para requerimentos use \"requerimentos\": traz TODOS (RQS, REQ, RQN e as siglas históricas de cada comissão, até 2018)."),
       numero: z.number().int().optional().describe("Número do processo"),
@@ -297,7 +287,10 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           reference_period: periodoDeliberacao(qp) ?? (di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : recorte || di || df || undefined),
           retrieved_at: fetchedAt,
         });
-        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, dataDoCorte, "processos", pagina)]
+        const avisoAutoria = processos.some(p => p.totalAutores === null)
+          ? "Autoria parcial ou indisponível nesta página. A contagem de autores identificados, quando presente, é um mínimo."
+          : "";
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, dataDoCorte, "processos", pagina), avisoAutoria]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           count: processos.length,
@@ -305,7 +298,8 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           pagina,
           ...(aviso ? { aviso } : {}),
           processos,
-        }, prov);
+        }, derivadoSe(prov, processos.length > 0,
+          "Contagem pelo texto de autoria publicado, antes da abreviação local. Cada instituição conta como um autor."));
       } catch (e) {
         return errorFrom(e, "Erro na busca de processos");
       }
