@@ -279,10 +279,10 @@ describe("estatisticasHorasExtras", () => {
     expect(out.bottom[0]).toMatchObject({ nome: "CARLA", valor: 200 });
   });
 
-  it("agruparPor=nome sums the lines per servant and ranks by total desc", () => {
-    const out = estatisticasHorasExtras(itens, { agruparPor: "nome", topN: 10 }) as any;
+  it("no ano, agruparPor=nome soma por grafia e ordena por total", () => {
+    const out = estatisticasHorasExtras(itens, { anual: true, agruparPor: "nome", topN: 10 }) as any;
     expect(out.agrupadoPor).toBeUndefined();
-    expect(out.agrupadoPorRotulo).toBe("servidor");
+    expect(out.agrupadoPorRotulo).toBe("nome publicado no ano");
     expect(out.totalGrupos).toBe(3); // ALICE, BRUNO, CARLA
     expect(out.grupos[0]).toMatchObject({ grupo: "ALICE" }); // 1000 = biggest
     const bruno = out.grupos.find((g: any) => g.grupo === "BRUNO");
