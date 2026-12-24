@@ -8,6 +8,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginarComProjecao } from "../utils/paginar-tamanho.js";
 import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -172,6 +173,44 @@ export async function paiExiste(tipo: string, id: number, admBaseUrl: string) {
     if (!(e instanceof UpstreamError) || e.classe === "defeito") throw e;
     return "falha" as const;
   }
+}
+
+/** O ID da empresa e o número impresso nunca substituem a chave da contratação.
+ * Só encaminhar subespécies com rota identificada. */
+export function vinculoDaEmpresa(c: any) {
+  const sigla = c?.sub_especie?.sigla;
+  const subEspecie = typeof sigla === "string" ? sigla.trim().toUpperCase() || null : null;
+  const tipo = subEspecie === "RP" ? "atas_registro_preco"
+    : subEspecie === "NE" ? "notas_empenho" : subEspecie === "CT" ? "contratos" : null;
+  const bruto = c?.id;
+  const id = typeof bruto === "string" && /^\d+$/.test(bruto) ? Number(bruto) : bruto;
+  const numero = c?.numero_formatado || c?.numero;
+  return {
+    idContratacao: typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null,
+    numero: typeof numero === "string" || typeof numero === "number" ? numero : null,
+    subEspecie, tipo,
+  };
+}
+
+/** Na captura, os vetores de atas e notas repetem contratos. Contar apenas as
+ * ocorrências em contratos, sem somar os vetores ou deduzir IDs distintos. */
+export function empresaComVinculos(e: any) {
+  const conhecidos = Array.isArray(e.contratos);
+  const vinculos = conhecidos ? (e.contratos as unknown[]).map(vinculoDaEmpresa) : [];
+  const totais = new Map<string, number>();
+  for (const v of vinculos) {
+    const sigla = v.subEspecie ?? "semSigla";
+    totais.set(sigla, (totais.get(sigla) ?? 0) + 1);
+  }
+  const ct = vinculos.filter(v => v.subEspecie === "CT");
+  return {
+    idEmpresa: e.id ?? null, id: e.id ?? null, nome: e.nome || "", cnpj: e.cpf_cnpj || null,
+    totalVinculos: conhecidos ? vinculos.length : null,
+    porSubEspecie: conhecidos ? Object.fromEntries(totais) : null,
+    totalContratos: conhecidos ? ct.length : null,
+    contratos: ct.slice(0, 30).map(v => v.numero),
+    vinculos,
+  };
 }
 
 const documento = z.string().regex(/^[.\/\s-]*\d[\d.\/\s-]*$/, "Informe dígitos do CNPJ/CPF, com ou sem pontuação.");
@@ -379,7 +418,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q5. senado_empresas_contratadas
   server.tool(
     "senado_empresas_contratadas",
-    "Busca empresas que contratam com o Senado por nome (mín. 3 caracteres) ou CNPJ/CPF (busca parcial). Retorna `{ total, count, pagina, aviso?, empresas }`, cada item com `id`, `nome`, `cnpj`, `contratos` (até 30 números) e `totalContratos`. Exige `nome` ou `cnpj` (a base completa é grande); paginado por `limite` (padrão 20, máx. 100) e `pagina`. Use o `id`/número de contrato em `senado_contratos` ou `senado_contratacao_detalhe` para o detalhamento.",
+    "Busca por nome (mín. 3 caracteres) ou CNPJ/CPF parcial. `idEmpresa` e seu alias `id` identificam a empresa. Em `vinculos`, use apenas o par `tipo` e `idContratacao` preenchido para chamar `senado_contratacao_detalhe` (CT para contratos, RP para atas, NE para notas). Busque por `numero` em `senado_contratos`. `totalVinculos` e `porSubEspecie` contam ocorrências por empresa. `totalContratos` conta só CT e `contratos` resume até 30 números de CT. Consulte todos os vínculos seguindo `proximaPagina` com os mesmos filtros e limite (padrão 20 empresas, máx. 100). Em `trecho`, reúna as partes de uma mesma empresa e conte os totais uma vez.",
     {
       nome: z.string().trim().min(3).optional().describe("Nome da empresa (busca parcial, mín. 3 caracteres)"),
       cnpj: documento
@@ -396,24 +435,17 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           "senado_empresas_contratadas", {}, CACHE_SEMI_STATIC,
           () => admFetchLarge("/contratacoes/empresas", {}, admBaseUrl),
         );
-        let empresas = ensureArray(response);
+        if (!Array.isArray(response)) return toolError("Formato inválido da lista de empresas.", "contrato");
+        let empresas = response;
         if (params.nome) empresas = empresas.filter((e: any) => matchesFiltro(e.nome, params.nome!));
         if (params.cnpj !== undefined) {
           const alvo = params.cnpj.replace(/\D/g, "");
           empresas = empresas.filter((e: any) =>
             typeof e.cpf_cnpj === "string" && e.cpf_cnpj.replace(/\D/g, "").includes(alvo));
         }
-        const { itens: daPagina, ...pagina } = paginar(empresas, params.limite ?? 20, params.pagina ?? 1, "empresas", "ou refine `nome`/`cnpj`");
-        // OBS-19: upstream serves identical lists in contratos/atas_registro_preco/notas_empenho
-        // for every empresa (degenerate data), so totalAtas/totalNotasEmpenho were always equal to
-        // totalContratos and semantically empty — dropped.
-        const resultado = daPagina.map((e: any) => ({
-          id: e.id ?? null,
-          nome: e.nome || "",
-          cnpj: e.cpf_cnpj || null,
-          contratos: ensureArray(e.contratos).map((c: any) => c.numero_formatado || c.numero || c.id).slice(0, 30),
-          totalContratos: ensureArray(e.contratos).length,
-        }));
+        const { itens, ...pagina } = paginarComProjecao(
+          empresas, empresaComVinculos, params.limite ?? 20, params.pagina ?? 1, "empresas", "vinculos",
+        );
         const filtrosEmpresa = [
           params.nome ? `nome=${params.nome}` : null,
           params.cnpj ? `cnpj=${params.cnpj}` : null,
@@ -424,8 +456,10 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         });
         return resultWithProvenance({
           ...pagina,
-          empresas: resultado,
-        }, prov);
+          cobertura: "A ausência na lista não comprova inexistência. Totais nulos indicam coleção indisponível.",
+          orientacao: "idEmpresa e id identificam a empresa. Para o detalhe, use tipo e idContratacao do vínculo quando ambos estiverem preenchidos. contratos resume até 30 números de CT.",
+          empresas: itens,
+        }, derivadoSe(prov, itens.length > 0, "Ocorrências por sigla no vetor contratos de cada empresa. totalContratos conta apenas CT."));
       } catch (e) {
         return errorFrom(e, "Erro ao buscar empresas contratadas");
       }

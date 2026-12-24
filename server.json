@@ -42,7 +42,7 @@
         "spec": "https://github.com/SidneyBissoli/mcp-br-commons/blob/main/packages/mcp-surface/SPEC.md",
         "endpoint": "https://senado.sidneybissoli.com/mcp",
         "declared": {
-          "sha256": "9236227f11665bb175a001336831862b0fdc665409d37fabca978c42baadfca0",
+          "sha256": "7e8894b3ea14a65910ee94e0cf104afb75e66eb24665cf46f7f90611bddbc8bf",
           "lockedAt": "4.8.5"
         },
         "anonymous": {

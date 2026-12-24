@@ -2,7 +2,7 @@
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
     "versao": "4.8.5",
-    "sha256": "53a103bf008dcff00dc5952e74c1cc92cc4a35d4d10dc0b4066f03113c1af29e",
+    "sha256": "f51d1183885025371ac2039b1a93988397fcb001139460418adc9e824907972e",
     "conteudo": {
       "full": {
         "initialize": {
@@ -11020,7 +11020,7 @@
               "readOnlyHint": true,
               "title": "Empresas contratadas"
             },
-            "description": "Busca empresas que contratam com o Senado por nome (mín. 3 caracteres) ou CNPJ/CPF (busca parcial). Retorna `{ total, count, pagina, aviso?, empresas }`, cada item com `id`, `nome`, `cnpj`, `contratos` (até 30 números) e `totalContratos`. Exige `nome` ou `cnpj` (a base completa é grande); paginado por `limite` (padrão 20, máx. 100) e `pagina`. Use o `id`/número de contrato em `senado_contratos` ou `senado_contratacao_detalhe` para o detalhamento.",
+            "description": "Busca por nome (mín. 3 caracteres) ou CNPJ/CPF parcial. `idEmpresa` e seu alias `id` identificam a empresa. Em `vinculos`, use apenas o par `tipo` e `idContratacao` preenchido para chamar `senado_contratacao_detalhe` (CT para contratos, RP para atas, NE para notas). Busque por `numero` em `senado_contratos`. `totalVinculos` e `porSubEspecie` contam ocorrências por empresa. `totalContratos` conta só CT e `contratos` resume até 30 números de CT. Consulte todos os vínculos seguindo `proximaPagina` com os mesmos filtros e limite (padrão 20 empresas, máx. 100). Em `trecho`, reúna as partes de uma mesma empresa e conte os totais uma vez.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
