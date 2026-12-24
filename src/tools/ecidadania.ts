@@ -74,6 +74,7 @@ import {
   obterConsultaInternal,
   listarIdeiasInternal,
   obterIdeiaInternal,
+  daComissao,
   listarEventosInternal,
   ehPaginaRemovida,
   obterEventoInternal,
@@ -809,10 +810,10 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G7. senado_ecidadania_listar_eventos
   server.tool(
     "senado_ecidadania_listar_eventos",
-    "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — conjunto completo (corpus persistido em D1, atualizado semanalmente; ~milhares de eventos, incluindo encerrados). Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos que casam com os filtros), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos) e `url`; aceita filtro por `status` (\"o que está acontecendo agora\" = `em andamento`), por `comissao` (sigla) `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem). A situação, a data e a hora dos eventos em aberto são relidas no portal: `statusLidoEm` diz quando. Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.",
+    "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — acervo disponível ou amostra de destaques quando a cópia está indisponível. Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos filtrados no acervo ou nulo na amostra), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos) e `url`; aceita filtro por `status` (\"o que está acontecendo agora\" = `em andamento`), por `comissao` (sigla inteira, inclusive em lista conjunta, sem distinguir maiúsculas de minúsculas). Empates em data ou comentários usam ID crescente. Aceita `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem). A situação, a data e a hora dos eventos em aberto são relidas no portal: `statusLidoEm` diz quando. Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.",
     {
       status: z.enum([...SITUACOES_DO_EVENTO, EVENTO_REMOVIDO, "todos"]).optional().describe("Filtrar por status, nas palavras do portal (`removido` = retirado do portal). Para o que ainda vai acontecer, some `agendado`, `sem data prevista` e `suspenso`"),
-      comissao: z.string().optional().describe("Sigla da comissão"),
+      comissao: z.string().trim().min(1).optional().describe("Sigla integral da comissão, inclusive em lista conjunta"),
       ordenarPor: z.enum(["data", "comentarios"]).optional().describe("Ordenar por data ou número de comentários"),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Ordem (padrão desc)"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
@@ -834,15 +835,15 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           : await comoEstaAgora(items as Array<EventoResumo & OrigensDoBloco>, params.status === "em andamento");
         let eventos = atuais.filter((e) => {
           if (params.status && params.status !== "todos" && e.status !== params.status) return false;
-          if (params.comissao && !e.comissao?.toUpperCase().includes(params.comissao.toUpperCase())) return false;
+          if (params.comissao !== undefined && !daComissao(e.comissao, params.comissao)) return false;
           return true;
         });
         if (params.ordenarPor === "comentarios") {
-          eventos.sort((a, b) => (ordem === "asc" ? a.comentarios - b.comentarios : b.comentarios - a.comentarios));
+          eventos.sort((a, b) => (ordem === "asc" ? a.comentarios - b.comentarios : b.comentarios - a.comentarios) || a.id - b.id);
         } else if (params.ordenarPor === "data") {
           eventos.sort((a, b) => {
             const da = a.data || "", dbb = b.data || "";
-            return ordem === "asc" ? da.localeCompare(dbb) : dbb.localeCompare(da);
+            return (ordem === "asc" ? da.localeCompare(dbb) : dbb.localeCompare(da)) || a.id - b.id;
           });
         }
         const numPagina = params.pagina ?? 1;
