@@ -172,9 +172,9 @@ describe("contract: /composicao/lideranca", () => {
       expect(typeof parsed.parlamentar!.codigo).toBe("number");
       expect(typeof parsed.parlamentar!.nome).toBe("string");
       expect(typeof parsed.parlamentar!.partido).toBe("string");
-      // The source does not publish the leader's UF — always null today; a non-null
-      // value after a refresh means the upstream started publishing it (doc drift).
-      expect(parsed.parlamentar!.uf).toBeNull();
+      if (l.uf != null) expect(l.uf).toMatch(/^[A-Z]{2}$/);
+      expect(parsed.parlamentar!.uf).toBe(l.uf ?? null);
+      if (l.codigoDeputado != null) expect(parsed.parlamentar!.codigoDeputado).toBe(l.codigoDeputado);
       // bloco/partido are null unless the leadership is of a bloc/party unit.
       if (parsed.partido !== null) expect(typeof parsed.partido.sigla).toBe("string");
       if (parsed.bloco !== null) {

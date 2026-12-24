@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "4.8.2",
-    "sha256": "da0b208effd6dffe7f44f03a6219e7266c31c1a0c442b8edd4da2fcf15714743",
+    "versao": "4.8.5",
+    "sha256": "04dd77926cc380ba4fa8c3a48d3dc6dd7d72ccf70fba125b0514ace911094b9c",
     "conteudo": {
       "full": {
         "initialize": {
@@ -13746,7 +13746,7 @@
               "readOnlyHint": true,
               "title": "Lideranças partidárias"
             },
-            "description": "Lista as lideranças do Senado, da Câmara e do Congresso Nacional (líderes, vice-líderes etc.). Retorna `{ total, count, pagina, aviso?, liderancas }` — `total` é o nº de lideranças que passam nos filtros, `count` o da página (`limite` padrão 50, `pagina`) —, cada item com `tipo`, `descricao`, `unidadeLideranca`, `casa`, `dataDesignacao`, `dataTermino`, `numeroOrdemViceLider`, `bloco` (`codigo`/`nome`/`sigla` — preenchido quando a liderança é de bloco; o `codigo` serve em `senado_obter_bloco`), `partido` (`codigo`/`sigla`/`nome` — a unidade liderada, quando liderança de partido) e `parlamentar` (`codigo`, `nome`, `partido` de filiação, `uf`). A fonte NÃO publica a UF do parlamentar (vem sempre `null`) — obtenha-a via `senado_obter_senador` pelo `codigo`. Filtre por `casa` (SF/CN/CD), `codigoParlamentar`, `vigente` (S/N) ou `siglaTipoLideranca`; sem filtros traz todas as casas (centenas de lideranças, em páginas). Para a composição de blocos use `senado_listar_blocos`.",
+            "description": "Lista lideranças por `casa` (SF, CD ou CN), `codigoParlamentar`, `siglaTipoLideranca` (como L ou V) e `vigente` (S ou N). Retorna `liderancas`, `total` de registros recebidos, `count` na página, `pagina` e eventual `aviso`. Cada item identifica `casa` da liderança, `tipo`, `descricao`, `unidadeLideranca`, `dataDesignacao`, `dataTermino`, `numeroOrdemViceLider`, `bloco` ou `partido` liderado e `parlamentar` com `nome`, `partido` de filiação e `uf` quando publicada (nula se ausente). Use a UF já retornada. `codigo` do parlamentar e `codigoDeputado` da Câmara são identificadores distintos. A presença do segundo não define a Casa. A cobertura histórica depende da fonte. O código do bloco serve em `senado_obter_bloco`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -13776,11 +13776,11 @@
                   "type": "integer"
                 },
                 "siglaTipoLideranca": {
-                  "description": "Tipo de liderança (ex: LIDER, VICE-LIDER)",
+                  "description": "Sigla do tipo de liderança (L para líder, V para vice-líder)",
                   "type": "string"
                 },
                 "vigente": {
-                  "description": "Apenas vigentes (S/N)",
+                  "description": "S para vigentes ou N para encerradas, conforme o filtro da fonte",
                   "type": "string"
                 }
               },

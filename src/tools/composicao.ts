@@ -10,7 +10,7 @@ import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { errorFrom, buildParams, ensureArray } from "../utils/validation.js";
-import { digArrayRoot, digObjectRoot } from "../utils/upstream-parse.js";
+import { colecaoOficial, digArrayRoot, digObjectRoot } from "../utils/upstream-parse.js";
 import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_ON_DEMAND } from "../types.js";
 
@@ -64,16 +64,24 @@ export function parseBlocoDetalhe(bloco: any) {
   };
 }
 
+function ufDaLideranca(l: any): string | null {
+  for (const valor of [l.uf, l.ufParlamentar, l.UfParlamentar, l.Lider?.SiglaUf, l.Lider?.UfParlamentar]) {
+    const uf = typeof valor === "string" ? valor.trim().toUpperCase() : "";
+    if (/^[A-Z]{2}$/.test(uf)) return uf;
+  }
+  return null;
+}
+
 /**
  * Parse a leadership entry from /composicao/lideranca (flat camelCase array).
- * The payload carries the parliamentarian fields flat on the item (no nested Lider,
- * no UF). Bloc leaderships bring codigoBloco/nomeBloco/siglaBloco and party
+ * The payload carries the parliamentarian fields flat on the item, including optional uf.
+ * Bloc leaderships bring codigoBloco/nomeBloco/siglaBloco and party
  * leaderships bring codigoPartido/siglaPartido/nomePartido (the led unit, distinct
  * from the leader's siglaPartidoFiliacao). Legacy PascalCase fallbacks are kept
  * defensively.
  */
 export function parseLideranca(l: any) {
-  const hasParlamentar = l.codigoParlamentar != null || l.Lider != null;
+  const hasParlamentar = l.codigoParlamentar != null || l.codigoDeputado != null || !!l.nomeParlamentar || l.Lider != null;
   const hasBloco = l.codigoBloco != null || l.nomeBloco || l.siglaBloco;
   const hasPartidoUnidade = l.codigoPartido != null || l.siglaPartido || l.nomePartido;
   return {
@@ -105,9 +113,10 @@ export function parseLideranca(l: any) {
     parlamentar: hasParlamentar
       ? {
           codigo: l.codigoParlamentar ?? l.Lider?.CodigoParlamentar ?? null,
+          ...(l.codigoDeputado != null && { codigoDeputado: l.codigoDeputado }),
           nome: l.nomeParlamentar || l.Lider?.NomeParlamentar || null,
           partido: l.siglaPartidoFiliacao || l.Lider?.SiglaPartido || null,
-          uf: l.UfParlamentar || l.Lider?.SiglaUf || null,
+          uf: ufDaLideranca(l),
         }
       : null,
   };
@@ -195,12 +204,12 @@ export function registerComposicaoTools(server: SenadoToolHost, baseUrl: string)
   // J3. senado_liderancas
   server.tool(
     "senado_liderancas",
-    "Lista as lideranças do Senado, da Câmara e do Congresso Nacional (líderes, vice-líderes etc.). Retorna `{ total, count, pagina, aviso?, liderancas }` — `total` é o nº de lideranças que passam nos filtros, `count` o da página (`limite` padrão 50, `pagina`) —, cada item com `tipo`, `descricao`, `unidadeLideranca`, `casa`, `dataDesignacao`, `dataTermino`, `numeroOrdemViceLider`, `bloco` (`codigo`/`nome`/`sigla` — preenchido quando a liderança é de bloco; o `codigo` serve em `senado_obter_bloco`), `partido` (`codigo`/`sigla`/`nome` — a unidade liderada, quando liderança de partido) e `parlamentar` (`codigo`, `nome`, `partido` de filiação, `uf`). A fonte NÃO publica a UF do parlamentar (vem sempre `null`) — obtenha-a via `senado_obter_senador` pelo `codigo`. Filtre por `casa` (SF/CN/CD), `codigoParlamentar`, `vigente` (S/N) ou `siglaTipoLideranca`; sem filtros traz todas as casas (centenas de lideranças, em páginas). Para a composição de blocos use `senado_listar_blocos`.",
+    "Lista lideranças por `casa` (SF, CD ou CN), `codigoParlamentar`, `siglaTipoLideranca` (como L ou V) e `vigente` (S ou N). Retorna `liderancas`, `total` de registros recebidos, `count` na página, `pagina` e eventual `aviso`. Cada item identifica `casa` da liderança, `tipo`, `descricao`, `unidadeLideranca`, `dataDesignacao`, `dataTermino`, `numeroOrdemViceLider`, `bloco` ou `partido` liderado e `parlamentar` com `nome`, `partido` de filiação e `uf` quando publicada (nula se ausente). Use a UF já retornada. `codigo` do parlamentar e `codigoDeputado` da Câmara são identificadores distintos. A presença do segundo não define a Casa. A cobertura histórica depende da fonte. O código do bloco serve em `senado_obter_bloco`.",
     {
       casa: z.string().optional().describe("Casa legislativa (SF=Senado, CN=Congresso, CD=Câmara dos Deputados)"),
       codigoParlamentar: z.number().int().optional().describe("Código do parlamentar"),
-      vigente: z.string().optional().describe("Apenas vigentes (S/N)"),
-      siglaTipoLideranca: z.string().optional().describe("Tipo de liderança (ex: LIDER, VICE-LIDER)"),
+      vigente: z.string().optional().describe("S para vigentes ou N para encerradas, conforme o filtro da fonte"),
+      siglaTipoLideranca: z.string().optional().describe("Sigla do tipo de liderança (L para líder, V para vice-líder)"),
       limite: z.number().int().min(1).max(120).optional().default(50).describe("Máximo de lideranças por página (padrão 50, máx. 120)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
@@ -212,20 +221,25 @@ export function registerComposicaoTools(server: SenadoToolHost, baseUrl: string)
           vigente: params.vigente,
           siglaTipoLideranca: params.siglaTipoLideranca,
         });
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
+        const path = "/composicao/lideranca";
+        const { value: liderancas, fetchedAt } = await cachedFetchWithMeta(
           "senado_liderancas",
-          qp,
+          { baseUrl, ...qp },
           CACHE_SEMI_STATIC,
-          () => upstreamFetch("/composicao/lideranca", qp, baseUrl),
+          async () => colecaoOficial(await upstreamFetch(path, qp, baseUrl), [""], "senado_liderancas",
+            l => !!(l.casa || l.codigoParlamentar || l.codigoDeputado || l.Lider || l.siglaTipoLideranca || l.SiglaTipoLideranca || l.TipoLideranca))
+            .map(parseLideranca),
         );
-        // Upstream serves a flat JSON array at the root and honors the query params
-        // server-side (casa, codigoParlamentar, siglaTipoLideranca, vigente).
-        const liderancas = digArrayRoot(response, [[]], "senado_liderancas").map(parseLideranca);
-        const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/composicao/lideranca", {
+        const filtros = new URLSearchParams(qp);
+        filtros.sort();
+        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json" + (filtros.toString() ? "?" + filtros : ""), {
           retrieved_at: fetchedAt,
         });
         const { itens, ...pagina } = paginar(liderancas, params.limite ?? 50, params.pagina ?? 1, "lideranças", "ou filtre por `casa`/`vigente`");
-        return resultWithProvenance({ ...pagina, liderancas: itens }, prov);
+        return resultWithProvenance({
+          ...pagina, liderancas: itens,
+          criterio: "O total conta lideranças na resposta da fonte. Uma pessoa pode aparecer mais de uma vez. A consulta não assegura cobertura histórica completa.",
+        }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter lideranças");
       }
