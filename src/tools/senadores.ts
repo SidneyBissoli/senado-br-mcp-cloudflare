@@ -13,7 +13,7 @@ import { z } from "zod";
 import { paginar } from "../utils/paginar.js";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validation.js";
+import { codigoPositivo, dig, errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validation.js";
 import { colecaoOficial, digObjectRoot } from "../utils/upstream-parse.js";
 import { derivado, leituraDoCache, provenanceFor, resultWithProvenance, toBrasiliaIso, withFieldSources, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
@@ -262,7 +262,7 @@ export function parseSenadorDetalhe(dados: any) {
   const id = p.IdentificacaoParlamentar || {};
   const db = p.DadosBasicosParlamentar || {};
   return {
-    codigo: parseInt(id.CodigoParlamentar || "0"),
+    codigo: codigoPositivo(id.CodigoParlamentar) ?? 0,
     nome: id.NomeParlamentar || "",
     nomeCompleto: id.NomeCompletoParlamentar || "",
     nomeCivil: db.NomeCivilParlamentar || null,
@@ -326,7 +326,7 @@ export function parseVotoSenador(v: any, codigoSenador: number) {
 export function extractParlamentares(response: unknown, raiz?: string): any[] {
   const raizes = raiz ? [raiz] : ["ListaParlamentarEmExercicio", "ListaParlamentarLegislatura", "AfastamentoAtual"];
   return colecaoOficial(response, raizes.map(r => r + ".Parlamentares.Parlamentar"), raiz ?? "lista de senadores",
-    p => !!p.IdentificacaoParlamentar && (!raiz || Number(p.IdentificacaoParlamentar.CodigoParlamentar) > 0));
+    p => !!p.IdentificacaoParlamentar && (!raiz || codigoPositivo(p.IdentificacaoParlamentar.CodigoParlamentar) !== null));
 }
 
 /** Valida antes de gravar no cache compartilhado com o índice de busca. */
@@ -431,29 +431,24 @@ export function matchesNome(s: { nome: string; nomeCompleto: string }, nome: str
  */
 export async function fetchSenadorDetalhe(codigoSenador: number, baseUrl: string) {
   const path = `/senador/${codigoSenador}`;
-  const { value: response, fetchedAt, fromCache } = await cachedFetchWithMeta(
+  // Valide a identidade antes de guardar a biografia e de combiná-la com os mandatos.
+  const { value: detalhe, fetchedAt, fromCache } = await cachedFetchWithMeta(
     "senado_obter_senador",
-    { codigo: codigoSenador },
+    { baseUrl, codigo: codigoSenador },
     CACHE_ON_DEMAND,
-    () => upstreamFetch(path, {}, baseUrl),
+    async () => {
+      // Para um código inexistente a fonte responde 200 com metadados, sem Parlamentar.
+      const dados = digObjectRoot(
+        await upstreamFetch(path, {}, baseUrl),
+        [["DetalheParlamentar", "Parlamentar"], ["Parlamentar"]],
+        "senado_obter_senador",
+        { notFoundMessage: `Senador com código ${codigoSenador} não encontrado.` },
+      );
+      const ficha = parseSenadorDetalhe(dados);
+      if (ficha.codigo !== codigoSenador) throw new Error("Código divergente ou ausente na ficha da fonte oficial.");
+      return ficha;
+    },
   );
-  // Ausência com HTTP 200: para um código que não existe o upstream devolve
-  // `{"DetalheParlamentar":{...Metadados}}` — envelope e metadados presentes,
-  // SEM o nó `Parlamentar` (medido em 24/09/2026: 200, 304 bytes). O
-  // `?? response` que havia aqui deixava o parser montar um registro inteiro a
-  // partir de nada (`codigo: 0`, `nome: ""`), e quem perguntava recebia uma
-  // afirmação falsa. `digObjectRoot` é a defesa na BORDA: num detalhe por
-  // identificador único, nó ausente é ausência, nunca "vazio legítimo".
-  const dados = digObjectRoot(
-    response,
-    [
-      ["DetalheParlamentar", "Parlamentar"],
-      ["Parlamentar"],
-    ],
-    "senado_obter_senador",
-    { notFoundMessage: `Senador com código ${codigoSenador} não encontrado.` },
-  );
-  const detalhe = parseSenadorDetalhe(dados);
   // Uma lista vazia exige leitura bem-sucedida. Falha não retira a biografia.
   let mandatosBrutos: unknown[] = [];
   let mandatosLeitura: { fetchedAt: string; fromCache: boolean } | undefined;
@@ -461,11 +456,17 @@ export async function fetchSenadorDetalhe(codigoSenador: number, baseUrl: string
     const mandatosPath = `/senador/${codigoSenador}/mandatos`;
     const leitura = await cachedFetchWithMeta(
       "senado_obter_senador_mandatos",
-      { codigo: codigoSenador, formato: 2 },
+      { baseUrl, codigo: codigoSenador, formato: 2 },
       CACHE_ON_DEMAND,
-      async () => colecaoOficial(await upstreamFetch(mandatosPath, {}, baseUrl),
-        ["MandatoParlamentar.Parlamentar.Mandatos.Mandato"], "mandatos",
-        m => !!(m.CodigoMandato || m.PrimeiraLegislaturaDoMandato || m.UfParlamentar)),
+      async () => {
+        const resposta = await upstreamFetch(mandatosPath, {}, baseUrl);
+        const codigo = dig(resposta, "MandatoParlamentar", "Parlamentar", "Codigo");
+        if (codigo !== undefined && codigoPositivo(codigo) !== codigoSenador) {
+          throw new Error("Código divergente nos mandatos da fonte oficial.");
+        }
+        return colecaoOficial(resposta, ["MandatoParlamentar.Parlamentar.Mandatos.Mandato"], "mandatos",
+          m => !!(m.CodigoMandato || m.PrimeiraLegislaturaDoMandato || m.UfParlamentar));
+      },
     );
     mandatosBrutos = leitura.value;
     mandatosLeitura = { fetchedAt: leitura.fetchedAt, fromCache: leitura.fromCache };
@@ -550,7 +551,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   const lerListaOficial = (path: string) =>
     path === PATH_SENADORES_AFASTADOS
       ? cachedFetchWithMeta("senado_senadores_afastados", {}, CACHE_SEMI_STATIC, () => lerParlamentares(path, baseUrl))
-      : cachedFetchWithMeta("senado_listar_senadores", { path }, CACHE_SEMI_STATIC, () => lerParlamentares(path, baseUrl));
+      : cachedFetchWithMeta("senado_listar_senadores", { baseUrl, path }, CACHE_SEMI_STATIC, () => lerParlamentares(path, baseUrl));
 
   // A1. senado_listar_senadores (filtro `nome` substitui a antiga busca por nome)
   server.tool(

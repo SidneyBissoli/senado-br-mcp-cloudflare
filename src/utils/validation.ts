@@ -96,6 +96,14 @@ export function toolResult(data: unknown) {
   };
 }
 
+/** Código decimal positivo sem sinal, zeros à esquerda, sufixos ou perda de precisão. */
+export function codigoPositivo(valor: unknown): number | null {
+  if (typeof valor === "number") return Number.isSafeInteger(valor) && valor > 0 ? valor : null;
+  if (typeof valor !== "string" || !/^[1-9][0-9]{0,15}$/.test(valor)) return null;
+  const codigo = Number(valor);
+  return Number.isSafeInteger(codigo) ? codigo : null;
+}
+
 /** NaN-safe parseInt. Returns `fallback` (default 0) for null/undefined/NaN. */
 export function safeInt(value: unknown, fallback = 0): number {
   if (value === undefined || value === null || value === "") return fallback;
