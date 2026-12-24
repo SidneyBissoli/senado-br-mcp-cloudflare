@@ -134,9 +134,10 @@ export const TOOL_CASES: ToolCase[] = [
     tool: "senado_obter_senador",
     args: { codigoSenador: 5900 },
     fontes: ["legis"],
-    protege: "suplente que não está em exercício sai com a UF do mandato",
+    protege: "o segundo suplente do mandato 524 conserva a UF e o titular",
     check: (s) => {
       assert.equal(s.nome, "Gil Paraibano");
+      algum(s.mandatos, (m: Json) => m.codigoMandato === 524 && m.titular?.codigo === 739, "mandatos");
       assert.equal(s.uf, "PI");
     },
   },

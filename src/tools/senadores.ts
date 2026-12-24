@@ -13,7 +13,7 @@ import { z } from "zod";
 import { paginar } from "../utils/paginar.js";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validation.js";
+import { codigoPositivo, dig, errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validation.js";
 import { colecaoOficial, digObjectRoot } from "../utils/upstream-parse.js";
 import { derivado, leituraDoCache, provenanceFor, resultWithProvenance, toBrasiliaIso, withFieldSources, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
@@ -97,17 +97,21 @@ export function fonteDaListagem(params: { legislatura?: number; emExercicio?: bo
  */
 export function resumosDaListagem(
   parlamentares: any[],
-  params: { legislatura?: number; emExercicio?: boolean },
+  params: { legislatura?: number; emExercicio?: boolean; uf?: string },
   codigosEmExercicio: ReadonlySet<number> | null,
 ) {
-  if (!params.legislatura || !codigosEmExercicio) {
-    const emExercicio = params.legislatura ? null : params.emExercicio !== false;
-    return parlamentares.map((p) => parseSenadorResumo(p, emExercicio));
-  }
   const resumos = parlamentares.map((p) => {
     const r = parseSenadorResumo(p);
-    return { ...r, emExercicio: codigosEmExercicio.has(r.codigo) };
+    const emExercicio = params.legislatura ? codigosEmExercicio?.has(r.codigo) ?? null : params.emExercicio !== false;
+    // Evita expandir a lista nacional. A relação já veio da própria lista da legislatura.
+    if (!params.legislatura || !params.uf || r.uf.toUpperCase() !== params.uf.toUpperCase()) return { ...r, emExercicio };
+    const mandatos = mandatosDaLista(p);
+    return {
+      ...r, emExercicio, mandatos,
+      ...(mandatos === null && { aviso: "A lista não informa os mandatos em formato reconhecido." }),
+    };
   });
+  if (!params.legislatura || !codigosEmExercicio) return resumos;
   return params.emExercicio === undefined
     ? resumos
     : resumos.filter((s) => s.emExercicio === params.emExercicio);
@@ -349,16 +353,49 @@ export function parseLicenca(l: any) {
   };
 }
 
-/** Parse a mandate entry from /senador/{codigo}/mandatos (not in the /senador/{codigo} detail). */
-export function parseMandato(m: any) {
-  const primeira = m.PrimeiraLegislaturaDoMandato || {};
-  const segunda = m.SegundaLegislaturaDoMandato || {};
+const CRITERIO_MANDATOS =
+  "As datas do mandato delimitam legislaturas. O vínculo entre titular e suplentes não comprova posse. Os períodos de exercício são da pessoa consultada. Vínculos e períodos ausentes ficam nulos.";
+
+function participante(p: any) {
   return {
-    legislatura: safeInt(primeira.NumeroLegislatura) || null,
+    codigo: codigoPositivo(p.CodigoParlamentar),
+    nome: p.NomeParlamentar || null,
+    participacao: p.DescricaoParticipacao || null,
+  };
+}
+
+/** Distingue ausência da folha, item único e coleção explicitamente vazia. */
+function itensOpcionais<T>(folha: unknown, converter: (item: any) => T): T[] | null {
+  if (folha == null) return null;
+  const itens = ensureArray(folha);
+  return itens.every(i => i && typeof i === "object" && !Array.isArray(i)) ? itens.map(converter) : null;
+}
+
+function mandatosDaLista(p: unknown) {
+  const folha = dig(p, "Mandatos", "Mandato");
+  const itens = itensOpcionais(folha, parseMandato);
+  return itens?.every(m => m.codigoMandato || m.legislatura || m.uf) ? itens : null;
+}
+
+/** O parlamentar consultado aparece em participacao. Titular e Suplentes descrevem os demais. */
+export function parseMandato(m: any) {
+  const primeira = m.PrimeiraLegislaturaDoMandato;
+  const segunda = m.SegundaLegislaturaDoMandato;
+  return {
+    codigoMandato: codigoPositivo(m.CodigoMandato),
+    legislatura: safeInt(primeira?.NumeroLegislatura) || null,
+    segundaLegislatura: safeInt(segunda?.NumeroLegislatura) || null,
     uf: m.UfParlamentar || null,
     participacao: m.DescricaoParticipacao || null,
-    dataInicio: primeira.DataInicio || null,
-    dataFim: segunda.DataFim || primeira.DataFim || null,
+    dataInicio: primeira?.DataInicio || null,
+    dataFim: (segunda ?? primeira)?.DataFim || null,
+    titular: m.Titular && typeof m.Titular === "object" && !Array.isArray(m.Titular) ? participante(m.Titular) : null,
+    suplentes: itensOpcionais(m.Suplentes?.Suplente, participante),
+    exercicios: itensOpcionais(m.Exercicios?.Exercicio, e => ({
+      codigo: codigoPositivo(e.CodigoExercicio),
+      dataInicio: e.DataInicio || null,
+      dataFim: e.DataFim || null,
+    })),
   };
 }
 
@@ -475,17 +512,21 @@ export async function fetchSenadorDetalhe(codigoSenador: number, baseUrl: string
   const hoje = toBrasiliaIso(new Date()).slice(0, 10);
   // The biographical detail omits the UF of whoever is not seated today.
   const ufDosMandatos = detalhe.uf ? "" : ufDoMandatoMaisRecente(mandatosBrutos);
+  const campos = [...CAMPOS_DOS_MANDATOS];
+  if (ufDosMandatos) campos.push("uf");
+  if (mandatosBrutos.length) campos.push("criterioMandatos");
   return {
     path,
     fetchedAt,
     fromCache,
     mandatosLeitura,
-    camposDosMandatos: ufDosMandatos ? [...CAMPOS_DOS_MANDATOS, "uf"] : CAMPOS_DOS_MANDATOS,
+    camposDosMandatos: campos,
     detalhe: {
       ...detalhe,
       uf: detalhe.uf || ufDosMandatos,
       emExercicio: derivarEmExercicio(mandatosBrutos, hoje),
       mandatos: mandatosLeitura ? mandatosBrutos.map(parseMandato) : null,
+      ...(mandatosBrutos.length > 0 && { criterioMandatos: CRITERIO_MANDATOS }),
       ...(!mandatosLeitura && { aviso: "Leitura parcial. Não foi possível consultar os mandatos. O total e a situação de exercício são desconhecidos." }),
     },
   };
@@ -505,7 +546,7 @@ const CAMPOS_DOS_MANDATOS = ["mandatos", "emExercicio"];
  * 3.18.1 o instante dos mandatos era descartado e o topo era o do detalhe — com os mandatos
  * em cache desde antes, o bloco dizia que `emExercicio` fora lido mais recentemente do que
  * foi. Com as duas como sub-fontes o topo passa a ser o mais antigo (adaptador, contrato §3).
- * Mandatos que falharam não viram sub-fonte: a resposta leva `[]` e `null`, sem fonte.
+ * Mandatos que falharam não viram sub-fonte: a biografia permanece com aviso e mandatos desconhecidos.
  */
 export function provenanceSenadorDetalhe(
   baseUrl: string,
@@ -555,7 +596,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A1. senado_listar_senadores (filtro `nome` substitui a antiga busca por nome)
   server.tool(
     "senado_listar_senadores",
-    "Use para pedidos como 'liste os senadores em exercício', 'senadores atuais', 'lista atual de senadores' ou filtros por UF/partido. Lista senadores em exercício, fora de exercício ou de uma legislatura específica, com filtros opcionais por `nome`, `uf` e `partido`. Retorna a lista inteira por padrão. Use `limite` e `pagina` para reduzir a resposta. `total` conta todos os resultados filtrados e `count` conta os itens de `senadores` na página. Cada item traz `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio`, mais proveniência oficial da lista lida. `emExercicio` é a situação de HOJE: sem `legislatura`, `true` (padrão) lista os em exercício (titulares e suplentes que assumiram a vaga) e `false` lista os fora de exercício (titulares licenciados e suplentes fora da vaga); com `legislatura`, omitido traz a legislatura inteira e `true`/`false` filtra pela situação de hoje. `partido` no item é o atual (ou o último) que a lista da fonte traz. Com `legislatura`, cada item traz também `partidosNaLegislatura` (filiações com data dentro dela) e, quando houver, `partidosSemData` (filiações que a fonte não data: comuns até a 48ª), e o filtro `partido` usa essas filiações, não o partido atual: cada resultado vem com `filiacoes` (`partido`/`dataFiliacao`/`dataDesfiliacao`), `semPartidoNaFonte` diz quantas pessoas ficaram de fora por não terem partido publicado e `aviso` explica as ressalvas. `nome` faz correspondência parcial ignorando acentos/maiúsculas (use quando você só tem o nome e precisa do `codigo`); `uf`/`partido` filtram localmente. Use o `codigo` em `senado_obter_senador` ou `senado_votacoes_senador`.",
+    "Use para pedidos como 'liste os senadores em exercício', 'senadores atuais', 'lista atual de senadores' ou filtros por UF/partido. Lista senadores em exercício, fora de exercício ou de uma legislatura específica, com filtros opcionais por `nome`, `uf` e `partido`. Retorna a lista inteira por padrão. Use `limite` e `pagina` para reduzir a resposta. `total` conta todos os resultados filtrados e `count` conta os itens de `senadores` na página. Cada item traz `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio`, mais proveniência oficial da lista lida. `emExercicio` é a situação de HOJE: sem `legislatura`, `true` (padrão) lista os em exercício (titulares e suplentes que assumiram a vaga) e `false` lista os fora de exercício (titulares licenciados e suplentes fora da vaga); com `legislatura`, omitido traz a legislatura inteira e `true`/`false` filtra pela situação de hoje. `partido` no item é o atual (ou o último) que a lista da fonte traz. Com `legislatura`, cada item traz também `partidosNaLegislatura` (filiações com data dentro dela) e, quando houver, `partidosSemData` (filiações que a fonte não data: comuns até a 48ª), e o filtro `partido` usa essas filiações, não o partido atual: cada resultado vem com `filiacoes` (`partido`/`dataFiliacao`/`dataDesfiliacao`), `semPartidoNaFonte` diz quantas pessoas ficaram de fora por não terem partido publicado e `aviso` explica as ressalvas. `nome` faz correspondência parcial ignorando acentos/maiúsculas (use quando você só tem o nome e precisa do `codigo`); `uf`/`partido` filtram localmente. Com `legislatura` e `uf` juntos, cada pessoa traz `mandatos` da lista, com titular, suplentes e exercícios publicados. Use o `codigo` em `senado_obter_senador` ou `senado_votacoes_senador`.",
     {
       limite: z.number().int().min(1).max(100).optional().describe("Itens por página, de 1 a 100. Sem limite e sem pagina, retorna a lista completa."),
       pagina: z.number().int().min(1).max(1000000).optional().describe("Página a partir de 1. Quando informada sozinha usa 50 itens por página."),
@@ -614,6 +655,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
           pagina: parte?.pagina ?? 1,
           ...(filtro ? { semPartidoNaFonte: filtro.semPartidoNaFonte } : {}),
           ...(aviso ? { aviso } : {}),
+          ...(legislatura && params.uf && saida.length > 0 && { criterioMandatos: CRITERIO_MANDATOS }),
           senadores: saida,
         }, prov);
       } catch (e) {
@@ -625,7 +667,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A2. senado_obter_senador
   server.tool(
     "senado_obter_senador",
-    "Obtém o detalhe biográfico de um senador específico. Retorna um objeto com `codigo`, `nome`, `nomeCompleto`, `nomeCivil`, `sexo`, `dataNascimento`, `naturalidade`/`ufNaturalidade`, `partido`, `uf`, `foto`, `email`, `emExercicio` e a lista `mandatos` (`legislatura`, `uf`, `participacao`, `dataInicio`, `dataFim`). `emExercicio` é derivado dos exercícios do mandato (aberto = em exercício) e pode ser desconhecido. Se a leitura falhar, `mandatos` e `emExercicio` vêm nulos com aviso. Uma lista vazia indica leitura sem mandatos. Código inexistente retorna erro (\"Senador com código N não encontrado\"), nunca um registro vazio. Requer `codigoSenador` — obtenha-o via `senado_listar_senadores` (filtro `nome`)." +
+    "Obtém o detalhe biográfico de um senador específico. Retorna um objeto com `codigo`, `nome`, `nomeCompleto`, `nomeCivil`, `sexo`, `dataNascimento`, `naturalidade`/`ufNaturalidade`, `partido`, `uf`, `foto`, `email`, `emExercicio` e a lista `mandatos` com `codigoMandato`, `uf`, `participacao` da pessoa, `legislatura`, `segundaLegislatura`, `dataInicio` e `dataFim` do mandato. `titular` e `suplentes` identificam os demais vinculados quando publicados. Para saber se a pessoa assumiu a vaga, confira `exercicios`. `emExercicio` deriva desses períodos e pode ser desconhecido. Se a leitura falhar, `mandatos` e `emExercicio` vêm nulos com aviso. Uma lista vazia indica leitura sem mandatos. Código inexistente retorna erro (\"Senador com código N não encontrado\"), nunca um registro vazio. Requer `codigoSenador` — obtenha-o via `senado_listar_senadores` (filtro `nome`)." +
       (server.toolProfile === "openai-app" ? " O histórico funcional exige o perfil completo."
         : " Para filiações, profissões, licenças, comissões ou cargos use `senado_senador_historico` (parâmetro `tipo`)."),
     {
@@ -769,7 +811,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A7. senado_senadores_afastados
   server.tool(
     "senado_senadores_afastados",
-    "Lista os senadores atualmente afastados (fora de exercício). Retorna `{ count, senadores }`, cada item com `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio` (sempre `false`). Não requer parâmetros. Atenção: é a lista BRUTA do upstream, sem recorte de legislatura — pode conter registros históricos (ex.: senadores falecidos) e inconsistências pontuais com o detalhe do parlamentar; também não traz o vínculo titular↔suplente (para saber quem assumiu a vaga, consulte os mandatos em `senado_obter_senador`). Use `codigo` em `senado_obter_senador` para o detalhe; para os senadores em exercício (e busca por nome) use `senado_listar_senadores`.",
+    "Lista os senadores atualmente afastados (fora de exercício). Retorna `{ count, senadores }`, cada item com `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio` (sempre `false`). Não requer parâmetros. Atenção: é a lista BRUTA do upstream, sem recorte de legislatura — pode conter registros históricos (ex.: senadores falecidos) e inconsistências pontuais com o detalhe do parlamentar; o vínculo de suplência não comprova exercício. Consulte os vínculos e os períodos de exercício de cada pessoa em `senado_obter_senador` pelo `codigo`. Para os senadores em exercício (e busca por nome) use `senado_listar_senadores`.",
     {},
     async () => {
       try {

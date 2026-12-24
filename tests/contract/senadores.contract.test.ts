@@ -183,6 +183,12 @@ describe("contract: /senador/{codigo}/mandatos", () => {
     ).map(parseMandato);
     expect(items.length).toBeGreaterThan(0);
     for (const m of items) {
+      expect(m.codigoMandato).toBeGreaterThan(0);
+      for (const pessoa of [...(m.titular ? [m.titular] : []), ...(m.suplentes ?? [])]) {
+        expect(pessoa.codigo).toBeGreaterThan(0);
+        expect(typeof pessoa.participacao).toBe("string");
+        expect(typeof pessoa.nome).toBe("string");
+      }
       expect(typeof m.legislatura).toBe("number");
       expect(m.legislatura).toBeGreaterThan(0);
       expect(m.uf).toMatch(/^[A-Z]{2}$/);
