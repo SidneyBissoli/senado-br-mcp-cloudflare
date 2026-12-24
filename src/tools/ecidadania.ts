@@ -70,6 +70,7 @@ import {
   extractDate,
   extractTime,
   buildConsultaResumo,
+  compararContagem,
   comPercentuaisDeUmaCasa,
   listarConsultasInternal,
   obterConsultaInternal,
@@ -128,7 +129,7 @@ export function formatIntBR(n: number): string {
 export const OBTER_CONSULTA_DATAS_AVISO =
   "O portal e-Cidadania não publica o período da consulta: dataAbertura/dataEncerramento " +
   "(e também comissao/linkMateria) vêm sempre null. A consulta abre quando a matéria entra " +
-  "em tramitação e encerra quando sai — o campo `status` reflete essa situação.";
+  "em tramitação e encerra quando sai — situação ou contagem ausente vem nula. Sem denominador positivo os percentuais ficam nulos.";
 
 /**
  * Monta o payload de resposta de `senado_ecidadania_obter_consulta` a partir do
@@ -246,24 +247,21 @@ export function provenanceDaIdeia(
   return notas.length ? derivado(comFontes, notas.join(" ")) : comFontes;
 }
 
-/**
- * Resposta de `senado_ecidadania_obter_ideia` a partir da leitura do leitor novo (fase A4). Campos que
- * já existiam mantêm tipo e não-nulidade (saída que passa a aceitar null seria MAJOR): `descricao` ""
- * quando ausente, `apoios` 0 quando a página não publica contagem (com aviso), `status` sempre preenchido,
- * `autor` "NOME (UF)". Os novos vêm depois, na ordem da leitura.
- */
+/** Mantém a ordem dos campos. A contagem ausente fica nula, a meta segue independente. */
 export function montarDetalheDaIdeia(id: number, d: IdeiaDetalhe, statusDoCorpus: string | null) {
   const apoios = apoiosPublicados(d);
-  const avisos = [...d.avisos, ...(apoios === null ? ["a página não publica a contagem de apoios desta ideia; apoios saiu 0 por compatibilidade"] : [])];
+  const avisos = [...d.avisos, ...(apoios === null ? ["a página não publica a contagem de apoios desta ideia"] : [])];
+  const status = statusDoCorpus ?? (d.linhaDoTempo.some(t => t.tipo !== "naoReconhecido") ? statusDaLinhaDoTempo(d) : null);
+  if (!status) avisos.push("Situação não identificada na listagem ou na linha do tempo.");
   const autor = d.autorNome ? `${d.autorNome}${d.autorUf ? ` (${d.autorUf})` : ""}` : null;
   return {
     id,
     titulo: d.titulo,
     descricao: d.descricao ?? "",
-    apoios: apoios ?? 0,
+    apoios,
     dataPublicacao: d.prazoApoios,
-    status: statusDoCorpus ?? statusDaLinhaDoTempo(d),
-    origemStatus: statusDoCorpus ? "categoria do portal (listagem)" : "derivado da linha do tempo",
+    status,
+    origemStatus: !status ? null : statusDoCorpus ? "categoria do portal (listagem)" : "derivado da linha do tempo",
     autor,
     url: `${ECIDADANIA_BASE}/visualizacaoideia?id=${id}`,
     problema: null,
@@ -428,7 +426,7 @@ export function cabecalhoDaLista(
 
 /** O ID torna o desempate independente da ordem da projeção e dos destaques. */
 export function porVolume<T extends Pick<ConsultaResumo, "id" | "totalVotos">>(itens: T[], minimo: number): T[] {
-  return itens.filter(c => c.totalVotos >= minimo).sort((a, b) => b.totalVotos - a.totalVotos || a.id - b.id);
+  return itens.filter(c => c.totalVotos != null && c.totalVotos >= minimo).sort((a, b) => compararContagem(a.totalVotos, b.totalVotos, false) || a.id - b.id);
 }
 
 /** Páginas de evento lidas por chamada da lista (as que a listagem não resolve: 2 em 15/12/2026). */
@@ -439,6 +437,16 @@ function viaDoPortal() {
   return transporteSenado.getStore()?.fila ? "fila" : "direta";
 }
 const CAMPOS_DA_PAGINA_DO_EVENTO = ["descricao", "data", "hora", "comissaoNomeCompleto", "local", "pauta", "convidados", "videoUrl"];
+
+function comPercentuais(c: ConsultaResumo): c is ConsultaResumo & { totalVotos: number; percentualSim: number; percentualNao: number } {
+  return c.totalVotos != null && c.totalVotos > 0 && c.percentualSim != null && c.percentualNao != null;
+}
+
+function avisoAdicional(pagina: { aviso?: string }, aviso: string) {
+  pagina.aviso = [pagina.aviso, aviso].filter(Boolean).join(" ");
+}
+
+const AVISO_DESTAQUES = "A coleção de destaques serve de amostra para a busca de abertas. O portal não confirma a situação individual nessa lista.";
 
 function baseDeEnquete(meta: MetaC3 | ReadMeta, analisados: number, qualificados: number) {
   return {
@@ -468,6 +476,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     const c3 = await consultasDaC3(db, corpusStaleMaxMin(), pagina);
     if (c3) return c3;
     const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: Number.MAX_SAFE_INTEGER }), undefined, CORPUS_RESOLVE);
+    if (r.meta.amostraParcial) avisoAdicional(r.meta, AVISO_DESTAQUES);
     // Corpus e leitura ao vivo gravam o percentual inteiro; a resposta sai com uma casa, como a camada 3.
     return { ...r, items: r.items.map(comPercentuaisDeUmaCasa) };
   }
@@ -501,7 +510,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G1. senado_ecidadania_listar_consultas
   server.tool(
     "senado_ecidadania_listar_consultas",
-    "Comece por esta lista do acervo antes de consultar detalhes individuais. Lista consultas públicas do e-Cidadania (conjunto completo das **abertas** — toda matéria em tramitação, ~7,7 mil), em que cidadãos votam sim/não. Retorna `{ total, count, pagina, aviso?, consultas }` (`total` = consultas no status pedido), cada consulta com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status` e `url`. Toda consulta entra como `aberta`; quando a matéria sai de tramitação ela passa a `encerrada` (o conjunto `encerrada`/`todas` cresce com o tempo). Consultas encerradas antes da 1ª ingestão não são capturadas. Aceita `limite` (padrão 20). Para o detalhe de uma consulta chame `senado_ecidadania_obter_consulta` com o `id`; para recortes analíticos (volume de votos, consenso ou polarização) use `senado_ecidadania_consultas_analise`. Percentuais com uma casa decimal. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
+    "Comece por esta lista do acervo antes de consultar detalhes individuais. Lista consultas públicas do e-Cidadania (acervo ou amostra de destaques com situação individual desconhecida), em que cidadãos votam sim/não. Retorna `{ total, count, pagina, aviso?, consultas }` (`total` = consultas no status pedido), cada consulta com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status` e `url`. Campos ausentes ficam nulos. Quando a matéria sai de tramitação ela passa a `encerrada` (o conjunto `encerrada`/`todas` cresce com o tempo). Consultas encerradas antes da 1ª ingestão não são capturadas. Aceita `limite` (padrão 20). Para o detalhe de uma consulta chame `senado_ecidadania_obter_consulta` com o `id`; para recortes analíticos (volume de votos, consenso ou polarização) use `senado_ecidadania_consultas_analise`. Percentuais com uma casa decimal ou nulos sem base de cálculo. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
     {
       status: z.enum(["aberta", "encerrada", "todas"]).optional().default("aberta").describe("Filtrar por status (padrão: aberta). encerrada lista consultas cuja matéria saiu de tramitação desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas."),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
@@ -513,10 +522,13 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const limite = params.limite ?? 20;
         const offset = ((params.pagina ?? 1) - 1) * limite;
         const { items, meta, total } = await consultasOuCorpus({ status, limite, offset });
-        const filtered = total !== undefined || status === "todas" ? items : items.filter(c => c.status === status);
+        const filtered = total !== undefined || status === "todas" || (meta.fonte === "ao-vivo" && status === "aberta") ? items : items.filter(c => c.status === status);
         const out = total !== undefined ? items : filtered.slice(offset, offset + limite);
+        const pagina = cabecalhoDaLista(meta, total ?? filtered.length, out.length, limite, params.pagina ?? 1, "consultas");
+        if (out.some(c => !comPercentuais(c) || c.status == null))
+          avisoAdicional(pagina, "Situação e contagens desconhecidas ficam nulas. Percentuais exigem total positivo.");
         return resultWithProvenance(
-          { ...cabecalhoDaLista(meta, total ?? filtered.length, out.length, limite, params.pagina ?? 1, "consultas"), consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
+          { ...pagina, consultas: tagUntrustedList("consultas", out as unknown as Record<string, unknown>[]), meta },
           provenanceDasConsultas(provLista("/principalmateria", "consultas", meta)),
         );
       } catch (e) { return ecidadaniaError(e); }
@@ -526,7 +538,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G2. senado_ecidadania_obter_consulta
   server.tool(
     "senado_ecidadania_obter_consulta",
-    "Use o `id` retornado por `senado_ecidadania_listar_consultas`. Ideias e eventos têm identificadores próprios. Para uma ideia use `senado_ecidadania_obter_ideia`. Obtém o detalhe de uma consulta pública do e-Cidadania. Retorna um objeto com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status`, `autor`, `relator`, `url`. O portal não publica o período da consulta: `dataAbertura`/`dataEncerramento` (e `comissao`/`linkMateria`) vêm sempre `null` — a consulta abre quando a matéria entra em tramitação e encerra quando sai, refletido em `status`. O campo `comentarios` vem `null`: a página de consulta não possui recurso de comentários. O campo `relator` vem `null`: a página da consulta publica só autoria e ementa, não a relatoria — o relator da matéria sai de `senado_obter_materia` com o mesmo número (`codigoMateria` = `id`). Lida da cópia diária do dataset do projeto (a consulta que ainda não entrou nela é lida ao vivo): `serieVotos` traz os votos no tempo (`em`, `votosSim`, `votosNao`, `origem`; só quando o par muda, até 60 pontos, os mais recentes — `avisoSeries` diz quando houve corte) e `origemResumo`/`coletadoEmResumo`/`origemDetalhe`/`coletadoEmDetalhe` dizem de onde e de quando veio cada bloco. Percentuais com uma casa decimal. **Matéria oficial:** `materiasOficiais` liga a consulta à matéria no Senado (`casa` SF, `codigo` = codigoMateria) ou na Câmara (CD, id da proposição), com `identificacao` (ex.: \"PL 5905/2026\"), `metodo` (como o vínculo foi feito, nunca por nome), `situacao` da leitura na fonte oficial (`lida`/`sem-processo`/`nao-encontrada`/`pendente` = ainda não lida), `processos`, `resumoAutoria` e `autores` (cada um com `papel` — `iniciativa` = quem apresentou, `texto` = autoria do texto em tramitação, que pode ser outra Casa; `camara` na Câmara —, `codigoParlamentar` para `senado_obter_senador`, `idDeputado`, `uf`, `siglaPartido`). Para matéria do Senado use `senado_obter_materia` com o código da matéria. Obtenha o `id` antes via `senado_ecidadania_listar_consultas` ou `senado_ecidadania_consultas_analise`.",
+    "Use o `id` retornado por `senado_ecidadania_listar_consultas`. Ideias e eventos têm identificadores próprios. Para uma ideia use `senado_ecidadania_obter_ideia`. Obtém o detalhe de uma consulta pública do e-Cidadania. Retorna um objeto com `id`, `materia`, `ementa`, `votosSim`/`votosNao`/`totalVotos`, `percentualSim`/`percentualNao`, `status`, `autor`, `relator`, `url`. O portal não publica o período da consulta: `dataAbertura`/`dataEncerramento` (e `comissao`/`linkMateria`) vêm sempre `null` — a consulta abre quando a matéria entra em tramitação e encerra quando sai, refletido em `status`. O campo `comentarios` vem `null`: a página de consulta não possui recurso de comentários. O campo `relator` vem `null`: a página da consulta publica só autoria e ementa, não a relatoria — o relator da matéria sai de `senado_obter_materia` com o mesmo número (`codigoMateria` = `id`). Lida da cópia diária do dataset do projeto (a consulta que ainda não entrou nela é lida ao vivo): `serieVotos` traz os votos no tempo (`em`, `votosSim`, `votosNao`, `origem`; só quando o par muda, até 60 pontos, os mais recentes — `avisoSeries` diz quando houve corte) e `origemResumo`/`coletadoEmResumo`/`origemDetalhe`/`coletadoEmDetalhe` dizem de onde e de quando veio cada bloco. Percentuais com uma casa decimal ou nulos sem base de cálculo. **Matéria oficial:** `materiasOficiais` liga a consulta à matéria no Senado (`casa` SF, `codigo` = codigoMateria) ou na Câmara (CD, id da proposição), com `identificacao` (ex.: \"PL 5905/2026\"), `metodo` (como o vínculo foi feito, nunca por nome), `situacao` da leitura na fonte oficial (`lida`/`sem-processo`/`nao-encontrada`/`pendente` = ainda não lida), `processos`, `resumoAutoria` e `autores` (cada um com `papel` — `iniciativa` = quem apresentou, `texto` = autoria do texto em tramitação, que pode ser outra Casa; `camara` na Câmara —, `codigoParlamentar` para `senado_obter_senador`, `idDeputado`, `uf`, `siglaPartido`). Para matéria do Senado use `senado_obter_materia` com o código da matéria. Obtenha o `id` antes via `senado_ecidadania_listar_consultas` ou `senado_ecidadania_consultas_analise`.",
     { id: z.number().int().positive().describe("Use o id da consulta pública da lista de consultas.") },
     async (params) => {
       try {
@@ -545,10 +557,11 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             }, c3.meta.lastScrapedAt)), oficiais),
           );
         }
-        const { value: r, fetchedAt } = await cachedFetchWithMeta("ecidadania_consulta", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
+        const { value: r, fetchedAt } = await cachedFetchWithMeta("ecidadania_consulta_v2", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
           obterConsultaInternal(params.id),
         );
-        writeDetalheThrough(db, ctx, "consultas", params.id, r as Record<string, unknown>);
+        // Não substituir a última apuração identificada por leitura incompleta.
+        if (r.status && r.totalVotos != null) writeDetalheThrough(db, ctx, "consultas", params.id, r);
         const detalhe = { ...buildConsultaDetalheResult(r as Record<string, unknown>), ...campoDasMateriasOficiais(oficiais) };
         return resultWithProvenance(
           tagUntrustedFields("consultas", detalhe),
@@ -566,7 +579,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
       "`polarizada` → consultas com votação equilibrada (~50/50), ordenadas da menor para a maior diferença sim/não; usa `margemPolarizacao` (padrão 15 pontos). " +
       "Analisa por padrão consultas `aberta` (opinião pública atual). Quando a matéria sai de tramitação a consulta passa a `encerrada`, então `status: \"encerrada\"`/`\"todas\"` cobrem o conjunto que foi encerrado desde a ingestão (cresce com o tempo); fechadas antes da 1ª carga não são capturadas. " +
       "Todos os modos aceitam `minimoVotos` (padrão 0 em volume e 1000 nos demais), `limite` (padrão 10) e `pagina`. Retorna `{ modo, criterio, total, count, pagina, aviso?, consultas }` — `total` é quantas consultas atendem ao critério. " +
-      "O ranking atual não oferece recorte histórico por UF. " +
+      "A análise exige a métrica solicitada. Nos destaques, abertas são candidatas sem confirmação individual. O ranking atual não oferece recorte histórico por UF. " +
       "Para o detalhe de uma consulta use `senado_ecidadania_obter_consulta`.",
     {
       modo: z.enum(["consenso", "polarizada", "volume"]).optional().default("consenso").describe("volume (mais votadas), consenso (alta concordância) ou polarizada (~50/50)"),
@@ -595,25 +608,27 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         async function semProjecao() {
           const { items, meta } = await consultasOuCorpus();
           const all = (items as ConsultaResumo[]).filter(
-            (c) => statusFiltro === "todas" || c.status === statusFiltro,
+            (c) => statusFiltro === "todas" || c.status === statusFiltro || (meta.fonte === "ao-vivo" && statusFiltro === "aberta"),
           );
           let filtered: ConsultaResumo[];
           if (modo === "volume") {
             filtered = porVolume(all, minimoVotos);
           } else if (modo === "polarizada") {
-            filtered = (all as ConsultaResumo[])
+            filtered = all.filter(comPercentuais)
               .filter((c) => c.totalVotos > 0 && c.totalVotos >= minimoVotos && Math.abs(c.percentualSim - c.percentualNao) <= margem)
               .sort((a, b) => Math.abs(a.percentualSim - a.percentualNao) - Math.abs(b.percentualSim - b.percentualNao) || b.id - a.id);
           } else {
-            filtered = (all as ConsultaResumo[])
+            filtered = all.filter(comPercentuais)
               .filter((c) => c.totalVotos >= minimoVotos && Math.max(c.percentualSim, c.percentualNao) >= percentualMinimo)
               .sort((a, b) => Math.max(b.percentualSim, b.percentualNao) - Math.max(a.percentualSim, a.percentualNao) || b.id - a.id);
           }
           return { items: filtered.slice((numPagina - 1) * limite, numPagina * limite),
-            total: filtered.length, universo: items.length, meta };
+            total: filtered.length, universo: items.length, meta,
+            lacunas: items.filter(c => c.status == null || c.totalVotos == null || (modo !== "volume" && !comPercentuais(c))).length };
         }
-        const { items: itens, meta, total, universo } = ranking ?? await semProjecao();
+        const { items: itens, meta, total, universo, lacunas } = ranking ?? await semProjecao();
         const pagina = cabecalhoDaLista(meta, total, itens.length, limite, numPagina, "consultas", "ou aperte o critério");
+        if (lacunas) avisoAdicional(pagina, `${lacunas} registro(s) com dados incompletos antes dos filtros. O ranking exige a métrica solicitada.`);
         const cobertura = "amostraParcial" in meta && meta.amostraParcial
           ? `Amostra parcial de ${universo} destaques do portal antes dos filtros. O ranking vale apenas para essa amostra.`
           : `Acervo disponível (${meta.fonte}) antes dos filtros, com ${universo} consultas.`;
@@ -628,7 +643,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G5. senado_ecidadania_listar_ideias
   server.tool(
     "senado_ecidadania_listar_ideias",
-    "Comece pela lista do acervo e abra apenas as ideias relevantes. Lista ideias legislativas propostas por cidadãos no e-Cidadania — **conjunto completo** (corpus persistido em D1; ideias em andamento atualizadas diariamente; ~118 mil ideias, incluindo encerradas e convertidas em proposição). Retorna `{ total, count, pagina, aviso?, ideias, avisoDatas }` (`total` = ideias no status pedido), cada ideia com `id`, `titulo`, `apoios`, `status` (a categoria da listagem do portal em que a ideia aparece: `aberta` = \"Aberta\", \"Na comissão\" ou \"Aguardando envio à CDH\"; `encerrada` = \"Encerrada – sem apoio suficiente\" ou \"Não acatada\" pela CDH; `convertida` = \"Transformada em proposição\"; `removida` = retirada do portal, que não a publica mais — o corpus guarda o último estado conhecido), `url` e os campos lidos do detalhe quando o backfill já passou por ela (`dataPublicacao`, `autorUf`, `descricao`, `plConvertido`; `null` até lá; `autorUf` traz a sigla da UF ou \"Exterior\", como o portal publica, e `null` quando o portal não publica a localidade; `plConvertido`, apesar do nome, é a Sugestão gerada na CDH, \"SUG N/AAAA\", não o projeto de lei). `proposicoes` (ausente até o backfill ler a ideia; `[]` = lida sem proposição) lista os projetos em que a ideia foi transformada, pela CDH ou adotada por parlamentar: tipo, número, ano, quem transformou, data e link. **Datas:** `dataPublicacao` é a DATA LIMITE para receber os 20.000 apoios — a única data que o corpus guarda; o nome do campo é histórico — e por isso cai no futuro em ideia aberta; `dataCriacaoEstimada` (= data limite − 120 dias, a regra dos 4 meses do portal) é calculada pelo servidor e é estimativa, não dado da fonte; a data REAL da proposição sai em `senado_ecidadania_obter_ideia` (`dataProposta`); `avisoDatas` repete isso na resposta. Aceita filtro por `status` e `limite` (padrão 20). Para um ranking das mais apoiadas, ordene por apoios (`ordenarPor: \"apoios\"`, `ordem: \"desc\"`). Para o detalhe completo de uma ideia (texto, autor, linha do tempo, Sugestão, decisão da CDH, proposições em que virou, apoios e situação no tempo) chame `senado_ecidadania_obter_ideia` com o `id`. Sem `ordenarPor`, as mais novas primeiro. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
+    "Comece pela lista do acervo e abra apenas as ideias relevantes. Lista ideias legislativas propostas por cidadãos no e-Cidadania — acervo disponível ou amostra de destaques (apoios e situação não publicados ficam nulos). Retorna `{ total, count, pagina, aviso?, ideias, avisoDatas }` (`total` = ideias no status pedido), cada ideia com `id`, `titulo`, `apoios`, `status` (a categoria da listagem do portal em que a ideia aparece: `aberta` = \"Aberta\", \"Na comissão\" ou \"Aguardando envio à CDH\"; `encerrada` = \"Encerrada – sem apoio suficiente\" ou \"Não acatada\" pela CDH; `convertida` = \"Transformada em proposição\"; `removida` = retirada do portal, que não a publica mais — o corpus guarda o último estado conhecido), `url` e os campos lidos do detalhe quando o backfill já passou por ela (`dataPublicacao`, `autorUf`, `descricao`, `plConvertido`; `null` até lá; `autorUf` traz a sigla da UF ou \"Exterior\", como o portal publica, e `null` quando o portal não publica a localidade; `plConvertido`, apesar do nome, é a Sugestão gerada na CDH, \"SUG N/AAAA\", não o projeto de lei). `proposicoes` (ausente até o backfill ler a ideia; `[]` = lida sem proposição) lista os projetos em que a ideia foi transformada, pela CDH ou adotada por parlamentar: tipo, número, ano, quem transformou, data e link. **Datas:** `dataPublicacao` é a DATA LIMITE para receber os 20.000 apoios — a única data que o corpus guarda; o nome do campo é histórico — e por isso cai no futuro em ideia aberta; `dataCriacaoEstimada` (= data limite − 120 dias, a regra dos 4 meses do portal) é calculada pelo servidor e é estimativa, não dado da fonte; a data REAL da proposição sai em `senado_ecidadania_obter_ideia` (`dataProposta`); `avisoDatas` repete isso na resposta. Aceita filtro por `status` e `limite` (padrão 20). Para um ranking das mais apoiadas, ordene por apoios (`ordenarPor: \"apoios\"`, `ordem: \"desc\"`). Para o detalhe completo de uma ideia (texto, autor, linha do tempo, Sugestão, decisão da CDH, proposições em que virou, apoios e situação no tempo) chame `senado_ecidadania_obter_ideia` com o `id`. Sem `ordenarPor`, as mais novas primeiro. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
     {
       status: z.enum(["aberta", "encerrada", "convertida", "removida", "todas"]).optional().describe("Filtrar por status (`removida` = retirada do portal)"),
       ordenarPor: z.enum(["apoios", "data", "comentarios"]).optional().describe("Campo para ordenação (apoios é o disponível no corpus; data/comentarios só no detalhe)"),
@@ -660,15 +675,18 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           meta = r.meta;
           arr = r.items as IdeiaResumo[];
           if (status) arr = arr.filter((i) => i.status === status);
-          if (ordenarPorApoios) arr = [...arr].sort((a, b) => (ordenarPorApoios === "asc" ? a.apoios - b.apoios : b.apoios - a.apoios));
+          if (ordenarPorApoios) arr = [...arr].sort((a, b) => compararContagem(a.apoios, b.apoios, ordenarPorApoios === "asc") || b.id - a.id);
           total = arr.length;
           arr = arr.slice(offset, offset + limite);
         }
         // Derivado na SAÍDA, nunca no corpus: `IdeiaResumo` é o payload persistido (hash estável).
         const ideias = arr.map((i) => ({ ...i, dataCriacaoEstimada: estimarCriacaoIdeia(i.dataPublicacao) }));
+        const pagina = cabecalhoDaLista(meta, total, ideias.length, limite, params.pagina ?? 1, "ideias");
+        if (ideias.some(i => i.apoios == null || i.status == null))
+          avisoAdicional(pagina, "Apoios ou situações ausentes ficam nulos. Contagens desconhecidas ficam ao fim da ordenação por apoios.");
         return resultWithProvenance(
           {
-            ...cabecalhoDaLista(meta, total, ideias.length, limite, params.pagina ?? 1, "ideias"),
+            ...pagina,
             ideias: tagUntrustedList("ideias", ideias as unknown as Record<string, unknown>[]),
             avisoDatas: AVISO_DATAS_IDEIA,
             meta,
@@ -710,7 +728,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           }
           const j = juntarDetalhe(c3.detalhe, c3.linha, lida, fetchedAt);
           const base = montarDetalheDaIdeia(params.id, j.detalhe, c3.linha.status);
-          if (lida) writeDetalheThrough(db, ctx, "ideias", params.id, base);
+          if (lida && base.apoios != null && base.status) writeDetalheThrough(db, ctx, "ideias", params.id, base);
           const detalhe = {
             ...base,
             url: c3.linha.url,
@@ -738,7 +756,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         // A situação é a categoria do portal guardada no corpus (bucket da listagem), lida a cada chamada.
         const doCorpus = await readCurrentStatus(db, "ideias", params.id);
         const detalhe = montarDetalheDaIdeia(params.id, lida, doCorpus?.status ?? null);
-        writeDetalheThrough(db, ctx, "ideias", params.id, detalhe);
+        if (detalhe.apoios != null && detalhe.status) writeDetalheThrough(db, ctx, "ideias", params.id, detalhe);
         return resultWithProvenance(
           tagUntrustedFields("ideias", { ...detalhe, ...campoDasMateriasOficiais(oficiais) }),
           provenanceComVinculos(provenanceDaIdeia(
@@ -767,7 +785,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     if (!obrigatoria && !eventos.some((e) => eventoEmAberto(e.status))) return { eventos, fontes: [] };
     let listagem: { value: Array<{ id: number } & EventoDeAgora>; fetchedAt: string; fromCache: boolean };
     try {
-      listagem = await cachedFetchWithMeta("ecidadania_eventos_em_aberto", { via: viaDoPortal() }, CACHE_ON_DEMAND, lerSituacoesDeAgora);
+      listagem = await cachedFetchWithMeta("ecidadania_eventos_em_aberto_v2", { via: viaDoPortal() }, CACHE_ON_DEMAND, lerSituacoesDeAgora);
     } catch (e) {
       if (obrigatoria) throw e;
       return { eventos, fontes: [] };
@@ -777,7 +795,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     const paginas = new Map<number, { value: EventoDeAgora; fetchedAt: string; fromCache: boolean }>();
     await Promise.all(aPagina.map(async (e) => {
       try {
-        paginas.set(e.id, await cachedFetchWithMeta("ecidadania_evento_de_agora", { id: e.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () => lerEventoDeAgora(e.id)));
+        paginas.set(e.id, await cachedFetchWithMeta("ecidadania_evento_de_agora_v2", { id: e.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () => lerEventoDeAgora(e.id)));
       } catch { /* sem leitura: o evento fica como a coleta o viu, sem `statusLidoEm` */ }
     }));
     const fields = ["status", "data", "hora"];
@@ -845,7 +863,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           return true;
         });
         if (params.ordenarPor === "comentarios") {
-          eventos.sort((a, b) => (ordem === "asc" ? a.comentarios - b.comentarios : b.comentarios - a.comentarios) || a.id - b.id);
+          eventos.sort((a, b) => compararContagem(a.comentarios, b.comentarios, ordem === "asc") || a.id - b.id);
         } else if (params.ordenarPor === "data") {
           eventos.sort((a, b) => {
             const da = a.data || "", dbb = b.data || "";
@@ -859,6 +877,8 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         // OBS-10: the corpus carries the detail-enriched fields (descricao, pauta, convidados,
         // local, videoUrl, comissaoNomeCompleto). The listing should stay compact — reserve those
         // for senado_ecidadania_obter_evento.
+        if (eventos.some(e => e.comentarios == null || e.status == null))
+          avisoAdicional(pagina, "Situações ou comentários ausentes ficam nulos. Contagens desconhecidas ficam ao fim da ordenação por comentários.");
         const compactos = eventos.map((e) => ({
           id: e.id,
           titulo: e.titulo,
@@ -900,7 +920,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           const detalhe = {
             id: l.id, titulo: l.titulo ?? "", descricao: d.descricao, data: d.data, hora: d.hora, comissao: l.comissao,
             comissaoNomeCompleto: d.comissaoNomeCompleto, local: d.local, comentarios: l.comentarios,
-            status: removido ? EVENTO_REMOVIDO : lida?.value.status ?? l.status ?? "agendado",
+            status: removido ? EVENTO_REMOVIDO : lida?.value.status ?? l.status,
             ...(lidoEm ? { statusLidoEm: lidoEm } : {}),
             url: l.url, pauta: d.pauta, convidados: d.convidados, videoUrl: d.videoUrl, documentos: [] as string[],
             ...origensDa(lida ? { ...l, origemDetalhe: "ao-vivo", coletadoEmDetalhe: lida.fetchedAt } : l),
@@ -920,16 +940,17 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             }] : []),
           );
         }
-        const leitura = await cachedFetchWithMeta("ecidadania_evento", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
+        const leitura = await cachedFetchWithMeta("ecidadania_evento_v2", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
           obterEventoInternal(params.id),
         );
         const r = leitura.value as Record<string, unknown>;
-        writeDetalheThrough(db, ctx, "eventos", params.id, r);
+        if (r.status) writeDetalheThrough(db, ctx, "eventos", params.id, r);
         // The static detail scrape can't read the AJAX-loaded comentarios count (always 0);
         // the corpus carries the canonical count from the AJAX fragment (estudo A3 — the
         // listing count is spurious, 0 in ~82%). Splice it in, or null when the event is not
         // in the corpus (unknown, not a spurious 0).
         const detalhe = { ...r };
+        if (!r.status) detalhe.aviso = "O portal não informou uma situação reconhecida para o evento.";
         let corpusMeta: unknown;
         try {
           const { items, meta } = await resolveList(
@@ -986,7 +1007,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           undefined, CORPUS_RESOLVE,
         );
         const consultas = (cRes.items as ConsultaResumo[]).filter(
-          (c) => !apenasEmTramitacao || c.status === "aberta",
+          (c) => !apenasEmTramitacao || c.status === "aberta" || cRes.meta.fonte === "ao-vivo",
         );
         // OBS-12(i): apenasEmTramitacao must also gate ideias, else 2017–2020
         // encerradas/convertidas get suggested as current poll topics.
@@ -994,13 +1015,13 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           (i) => !apenasEmTramitacao || i.status === "aberta",
         );
         const ideiasAnalisadas = iC3 ? iC3.analisadas : ideias.length;
-        const ideiasQualificadas = iC3 ? iC3.qualificadas : ideias.filter((i) => i.apoios >= minimo).length;
+        const ideiasQualificadas = iC3 ? iC3.qualificadas : ideias.filter((i) => i.apoios != null && i.apoios >= minimo).length;
         const iMeta = iC3 ? iC3.meta : iRes!.meta;
 
         const sugestoes: any[] = [];
 
         for (const c of consultas) {
-          if (c.totalVotos < minimo) continue;
+          if (!comPercentuais(c) || c.totalVotos < minimo) continue;
           const polarizacao = Math.abs(c.percentualSim - c.percentualNao);
           if (criterios.evitarPolarizacao && polarizacao < 20) continue;
           if (criterios.evitarConsenso && Math.max(c.percentualSim, c.percentualNao) > 85) continue;
@@ -1016,7 +1037,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
 
         const consultasQualificadas = sugestoes.length;
         for (const i of ideias) {
-          if (i.apoios < minimo) continue;
+          if (i.apoios == null || i.apoios < minimo) continue;
           sugestoes.push({
             tipo: "ideia", id: i.id, titulo: neutralizeUntrustedText(i.titulo.substring(0, 200)),
             motivo: `Ideia popular com ${formatIntBR(i.apoios)} apoios`,
@@ -1044,6 +1065,9 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         }
         if (incluiArquivo && !arquivo) avisos.push("Cobertura do arquivo de ideias encerradas desconhecida.");
         if (paginasARevisitar) avisos.push(`Cobertura parcial das ideias encerradas. Páginas puladas ainda a revisitar: ${paginasARevisitar}.`);
+        if (baseDosTotais.consultas.destaques) avisos.push(AVISO_DESTAQUES);
+        if (consultas.some(c => !comPercentuais(c)) || (iC3 ? iC3.semApoios : ideias.some(i => i.apoios == null)))
+          avisos.push("Registros com métricas ausentes ou sem percentual calculável não entram nas sugestões.");
         if (paginaComFalha) avisos.push(`Cobertura parcial das ideias encerradas. Falha registrada na página ${paginaComFalha} do arquivo.`);
         return resultWithProvenance({
           aviso: avisos.join(" "),
@@ -1100,7 +1124,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         }
 
         // Ranking metric: by UF when `uf` is set (and drop matérias without votes there), else aggregate.
-        const valueOf = (v: ConsultaVotoResumo): number => {
+        const valueOf = (v: ConsultaVotoResumo): number | null => {
           if (uf) {
             const u = v.votosPorUf[uf];
             if (!u) return Number.NEGATIVE_INFINITY;
@@ -1109,7 +1133,8 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           return ordenarPor === "sim" ? v.votosSim : ordenarPor === "nao" ? v.votosNao : v.totalVotos;
         };
         if (uf) arr = arr.filter((v) => v.votosPorUf[uf]);
-        arr = [...arr].sort((a, b) => (ordem === "asc" ? valueOf(a) - valueOf(b) : valueOf(b) - valueOf(a)));
+        const semMetrica = arr.filter(v => valueOf(v) == null).length;
+        arr = arr.filter(v => valueOf(v) != null).sort((a, b) => compararContagem(valueOf(a), valueOf(b), ordem === "asc") || a.id - b.id);
 
         const numPagina = params.pagina ?? 1;
         const fatia = arr.slice((numPagina - 1) * limite, numPagina * limite);
@@ -1128,6 +1153,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           consultas: consultasTagged,
           meta,
         };
+        if (semMetrica) avisoAdicional(payload, `${semMetrica} registro(s) com contagem ausente ficaram fora da classificação.`);
         const motivoVotos = (meta as { motivo?: string }).motivo;
         if (out.length === 0 && motivoVotos === "d1-indisponivel") {
           // Canal stdio: o acervo de votos por UF só existe no D1 (vem de um CSV de ~33 MB que o

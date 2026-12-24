@@ -10,9 +10,7 @@
  *      (`origem<Bloco>` / `coletadoEm<Bloco>`, os mesmos nomes do dicionário).
  *
  * Tudo aqui devolve `null` quando a camada 3 não está no banco (tabela ainda não criada, cópia vazia,
- * D1 ausente no canal stdio): quem chama cai no caminho de antes (corpus / leitura ao vivo). Os campos
- * de saída das ferramentas não mudam de nome nem perdem a não-nulidade que tinham; os da camada 3 entram
- * ao lado.
+ * D1 ausente no canal stdio): quem chama cai no caminho de antes (corpus / leitura ao vivo). Situação e contagens ausentes permanecem nulas.
  *
  * As funções de mapeamento são puras e exportadas para os testes; as de leitura só montam SQL estático
  * com parâmetros ligados (`?`).
@@ -21,6 +19,7 @@
 import { avisarFalhaDoD1, lerD1ComRetentativa } from "./store.js";
 import { tabelaC3, TABELA_CONTROLE_C3 } from "./camada3-tabelas.js";
 import {
+  compararContagem,
   type ConsultaResumo,
   type ConsultaVotoResumo,
   type EventoResumo,
@@ -117,15 +116,13 @@ export function origensDoCorpus(scrapedAt: string, blocos: readonly ("Resumo" | 
 
 // ── Mapeamentos puros: camada 3 → campos que as ferramentas já devolvem ───────────────────────────
 
-const pct = (n: Num): number => n ?? 0;
-
 /** Consulta da camada 3 no formato da lista (`ConsultaResumo`) + origens. Percentual com uma casa (dataset). */
 export function consultaDaC3(l: LinhaConsultaC3): ConsultaResumo & OrigensDoBloco {
   return {
     id: l.id, materia: l.materia ?? "", ementa: l.ementa ?? "",
-    votosSim: l.votosSim ?? 0, votosNao: l.votosNao ?? 0, totalVotos: l.totalVotos ?? 0,
-    percentualSim: pct(l.percentualSim), percentualNao: pct(l.percentualNao),
-    autoria: l.autoria, relator: l.relator, status: l.status ?? "aberta", url: l.url,
+    votosSim: l.votosSim, votosNao: l.votosNao, totalVotos: l.totalVotos,
+    percentualSim: l.totalVotos ? l.percentualSim : null, percentualNao: l.totalVotos ? l.percentualNao : null,
+    autoria: l.autoria, relator: l.relator, status: l.status, url: l.url,
     ...origensDa(l),
   };
 }
@@ -161,10 +158,10 @@ export function proposicoesComOrdem(props: readonly LinhaProposicaoC3[], linha: 
 /** Ideia da camada 3 no formato da lista (`IdeiaResumo`) + origens. `proposicoes` ausente = detalhe nunca lido. */
 export function ideiaDaC3(l: LinhaIdeiaC3, proposicoes?: ProposicaoDaIdeia[]): IdeiaResumo & OrigensDoBloco {
   const item: IdeiaResumo & OrigensDoBloco = {
-    id: l.id, titulo: l.titulo ?? "", apoios: l.apoios ?? 0,
+    id: l.id, titulo: l.titulo ?? "", apoios: l.apoios,
     dataPublicacao: l.dataPublicacao, autorUf: l.autorUf, descricao: l.descricao,
     plConvertido: sugestaoComoTexto(l.sugestaoNumero, l.sugestaoAno),
-    status: l.status ?? "aberta", url: l.url,
+    status: l.status, url: l.url,
   };
   if (l.origemDetalhe) item.proposicoes = proposicoes ?? [];
   // `proposicoes` antes do status/url no leitor antigo; a ordem dos campos não é contrato da saída.
@@ -176,7 +173,7 @@ export function eventoDaC3(l: LinhaEventoC3): Omit<EventoResumo, "pauta" | "conv
   return {
     id: l.id, titulo: l.titulo ?? "", data: l.data, hora: l.hora, comissao: l.comissao,
     comissaoNomeCompleto: l.comissaoNomeCompleto, local: l.local, descricao: l.descricao, videoUrl: l.videoUrl,
-    comentarios: l.comentarios ?? 0, status: l.status ?? "agendado", url: l.url,
+    comentarios: l.comentarios, status: l.status, url: l.url,
     ...origensDa(l),
   };
 }
@@ -203,7 +200,7 @@ export function votosPorUfDaC3(linhas: readonly VotosUfC3[], coleta: ReadonlyMap
 export function materiaDaC3(l: LinhaMateriaC3, votosPorUf: VotosPorUf): ConsultaVotoResumo & { origem: string; coletadoEm: string } {
   return {
     id: l.codigo, materia: l.materia ?? "", ementa: l.ementa ?? "", autoria: l.autoria ?? "", status: l.status ?? "",
-    votosSim: l.votosSim ?? 0, votosNao: l.votosNao ?? 0, totalVotos: l.totalVotos ?? 0, votosPorUf, url: l.url,
+    votosSim: l.votosSim, votosNao: l.votosNao, totalVotos: l.totalVotos, votosPorUf, url: l.url,
     referencePeriod: l.referencePeriod, origem: l.origem, coletadoEm: l.coletadoEm,
   };
 }
@@ -410,7 +407,7 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
   if (!db || !meta) return null;
   const { modo, status, minimo, margem, percentual, limite, pagina } = opts;
   const nota = modo === "volume" ? "votos" : modo === "consenso" ? "max(sim, nao)" : "abs(sim - nao)";
-  const corte = modo === "volume" ? "1" : modo === "consenso" ? "nota >= ?" : "votos > 0 AND nota <= ?";
+  const corte = modo === "volume" ? "1" : modo === "consenso" ? "votos > 0 AND nota >= ?" : "votos > 0 AND nota <= ?";
   const ordem = modo === "volume" ? "nota DESC, chave ASC"
     : (modo === "consenso" ? "nota DESC" : "nota ASC") + ", extra DESC, chave DESC";
   const args = [status, status, minimo];
@@ -418,25 +415,25 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
   // Só a classificação estreita é reutilizada pelas contagens e pela página.
   // Sem MATERIALIZED, o SQLite pode reler as duas fontes ao ordenar a página.
   const sql = `WITH origens AS (
-      SELECT id AS chave, 0 AS extra, coalesce(status, 'aberta') AS situacao,
-        coalesce(totalVotos,0) AS votos, coalesce(percentualSim,0) AS sim, coalesce(percentualNao,0) AS nao
+      SELECT id AS chave, 0 AS extra, status AS situacao,
+        totalVotos AS votos, percentualSim AS sim, percentualNao AS nao
       FROM ${T.consultas}
       UNION ALL
-      SELECT entity_id, 1, coalesce(json_extract(payload_json,'$.status'),'aberta'),
-        coalesce(json_extract(payload_json,'$.totalVotos'),0),
-        coalesce(json_extract(payload_json,'$.percentualSim'),0),
-        coalesce(json_extract(payload_json,'$.percentualNao'),0)
+      SELECT entity_id, 1, json_extract(payload_json,'$.status'),
+        json_extract(payload_json,'$.totalVotos'),
+        json_extract(payload_json,'$.percentualSim'),
+        json_extract(payload_json,'$.percentualNao')
       FROM ecidadania_current WHERE entidade='consultas'
         AND entity_id NOT IN (SELECT id FROM ${T.consultas})
     ), notas AS (
       SELECT chave, extra, situacao, votos, ${nota} AS nota FROM origens
     ), classificadas AS MATERIALIZED (
-      SELECT chave, extra, nota, ((?='todas' OR situacao=?) AND votos>=? AND ${corte}) AS elegivel FROM notas
+      SELECT chave, extra, nota, (situacao IS NULL OR votos IS NULL OR nota IS NULL) AS incompleta, ((?='todas' OR situacao=?) AND votos>=? AND ${corte}) AS elegivel FROM notas
     ), pagina AS (
       SELECT chave, extra, nota FROM classificadas WHERE elegivel ORDER BY ${ordem} LIMIT ? OFFSET ?
     ), totais AS (
       SELECT count(*) AS universoTotal, coalesce(sum(extra),0) AS complementos,
-        count(*) FILTER (WHERE elegivel) AS quantidade FROM classificadas
+        count(*) FILTER (WHERE incompleta) AS lacunas, count(*) FILTER (WHERE elegivel) AS quantidade FROM classificadas
     )
     SELECT totais.*, pagina.*, ${COLS_CONSULTA.split(", ").map(k => "c." + k).join(", ")},
       e.payload_json, e.scraped_at
@@ -445,14 +442,14 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
     LEFT JOIN ecidadania_current e ON pagina.extra=1 AND e.entidade='consultas' AND e.entity_id=pagina.chave
     ORDER BY ${ordem.replace(/(chave|nota|extra)/g, "pagina.$1")}`;
   type Linha = LinhaConsultaC3 & { chave: number | null; extra: number; universoTotal: number;
-    complementos: number; quantidade: number; payload_json: string; scraped_at: string };
+    complementos: number; lacunas: number; quantidade: number; payload_json: string; scraped_at: string };
   const { results } = await lerD1ComRetentativa("rankingConsultasDaC3", () =>
     db.prepare(sql).bind(...args, limite, (pagina - 1) * limite).all<Linha>());
   const { universoTotal, quantidade, complementos } = results[0];
   const items = results.filter(r => r.chave !== null).map(r => r.extra
     ? { ...JSON.parse(r.payload_json) as ConsultaResumo, ...origensDoCorpus(r.scraped_at, ["Resumo", "Detalhe"]) }
     : consultaDaC3(r));
-  return { items, total: quantidade, universo: universoTotal, meta: { ...meta, itensDoCorpus: complementos } };
+  return { items, total: quantidade, lacunas: results[0].lacunas, universo: universoTotal, meta: { ...meta, itensDoCorpus: complementos } };
 }
 
 /** Todas as consultas: camada 3 + as do corpus que ainda não entraram (origem marcada). */
@@ -471,12 +468,12 @@ export async function consultasDaC3(db: D1Database | undefined, staleMaxMin: num
         return { items: [...extras, ...rs.results.map(consultaDaC3)], meta: dados };
       }
       // O corpus complementar precede a projeção. Descontá-lo do deslocamento,
-      // mantendo a mesma ordem e o mesmo valor padrão de status de consultaDaC3.
+      // mantendo a mesma ordem e sem inferir situação.
       const { status, limite, offset } = pagina;
       const todos = status === "todas";
       const antes = todos ? extras : extras.filter(e => e.status === status);
       const trecho = antes.slice(offset, offset + limite);
-      const onde = todos ? "" : " WHERE COALESCE(status,'aberta') = ?";
+      const onde = todos ? "" : " WHERE status = ?";
       const args = todos ? [] : [status];
       const contar = db.prepare(`SELECT COUNT(*) AS n FROM ${T.consultas}${onde}`);
       const n = (await (todos ? contar : contar.bind(status)).first<{ n: number }>())!.n;
@@ -620,7 +617,7 @@ export async function paginaDeIdeiasDaC3(
   if (!meta || !db) return null;
   try {
     return await lerD1ComRetentativa("paginaDeIdeiasDaC3", async () => {
-      const ordem = p.ordenarPorApoios ? `apoios ${p.ordenarPorApoios === "asc" ? "ASC" : "DESC"}, id DESC` : "id DESC";
+      const ordem = p.ordenarPorApoios ? `apoios ${p.ordenarPorApoios === "asc" ? "ASC" : "DESC"} NULLS LAST, id DESC` : "id DESC";
       const onde = p.status ? "WHERE status = ?" : "";
       const ate = p.offset + p.limite;
       const stmt = db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ORDER BY ${ordem} LIMIT ?`);
@@ -633,7 +630,7 @@ export async function paginaDeIdeiasDaC3(
       const todas: Candidata[] = [...extras.map((item) => ({ item })), ...(rs.results ?? []).map((linha) => ({ item: ideiaDaC3(linha), linha }))];
       const cmp = (x: Candidata, y: Candidata) => {
         const a = x.item, b = y.item;
-        return p.ordenarPorApoios === "asc" ? a.apoios - b.apoios || b.id - a.id : p.ordenarPorApoios === "desc" ? b.apoios - a.apoios || b.id - a.id : b.id - a.id;
+        return (p.ordenarPorApoios && compararContagem(a.apoios, b.apoios, p.ordenarPorApoios === "asc")) || b.id - a.id;
       };
       const fatia = todas.sort(cmp).slice(p.offset, ate);
       const props = await proposicoesDe(db, fatia.flatMap((c) => (c.linha ? [c.linha] : [])));
@@ -656,7 +653,7 @@ export async function ideiasParaEnqueteDaC3(
   db: D1Database | undefined,
   staleMaxMin: number,
   o: { apenasAbertas: boolean; minimo: number; topo: number },
-): Promise<{ analisadas: number; qualificadas: number; topo: Array<IdeiaResumo & OrigensDoBloco>; meta: MetaC3 } | null> {
+): Promise<{ analisadas: number; semApoios: number; qualificadas: number; topo: Array<IdeiaResumo & OrigensDoBloco>; meta: MetaC3 } | null> {
   const meta = await metaDaC3(db, [T.ideias], staleMaxMin);
   if (!meta || !db) return null;
   try {
@@ -664,16 +661,16 @@ export async function ideiasParaEnqueteDaC3(
       const onde = o.apenasAbertas ? "WHERE status = 'aberta'" : "";
       const e = o.apenasAbertas ? "AND" : "WHERE";
       const [n, q, top] = await Promise.all([
-        db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`).first<{ n: number }>(),
+        db.prepare(`SELECT COUNT(*) AS n, COUNT(*) - COUNT(apoios) AS faltantes FROM ${T.ideias} ${onde}`).first<{ n: number; faltantes: number }>(),
         db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde} ${e} apoios >= ?`).bind(o.minimo).first<{ n: number }>(),
         db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ${e} apoios >= ? ORDER BY apoios DESC, id DESC LIMIT ?`).bind(o.minimo, o.topo).all<LinhaIdeiaC3>(),
       ]);
       const extras = (await doCorpusForaDaC3(db, "ideias", T.ideias, "id"))
         .map((x) => ({ ...(x.payload as unknown as IdeiaResumo), ...origensDoCorpus(x.scrapedAt, ["Resumo", "Detalhe"]) }))
         .filter((i) => !o.apenasAbertas || i.status === "aberta");
-      const extrasQ = extras.filter((i) => i.apoios >= o.minimo);
-      const topo = [...extrasQ, ...(top.results ?? []).map((l) => ideiaDaC3(l))].sort((a, b) => b.apoios - a.apoios || b.id - a.id).slice(0, o.topo);
-      return { analisadas: (n?.n ?? 0) + extras.length, qualificadas: (q?.n ?? 0) + extrasQ.length, topo, meta: { ...meta, itensDoCorpus: extras.length } };
+      const extrasQ = extras.filter((i) => i.apoios != null && i.apoios >= o.minimo);
+      const topo = [...extrasQ, ...(top.results ?? []).map((l) => ideiaDaC3(l))].sort((a, b) => compararContagem(a.apoios, b.apoios, false) || b.id - a.id).slice(0, o.topo);
+      return { semApoios: (n?.faltantes ?? 0) + extras.filter(i => i.apoios == null).length, analisadas: (n?.n ?? 0) + extras.length, qualificadas: (q?.n ?? 0) + extrasQ.length, topo, meta: { ...meta, itensDoCorpus: extras.length } };
     });
   } catch (e) {
     avisarFalhaDoD1("ideiasParaEnqueteDaC3", e);

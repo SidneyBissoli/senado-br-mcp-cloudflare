@@ -1056,7 +1056,8 @@ export const TOOL_CASES: ToolCase[] = [
     fontes: ["ecidadania"],
     protege: "consultas abertas trazem votos coerentes (sim + não = total)",
     check: (s) => {
-      todos(s.consultas, (c: Json) => c.status === "aberta" && c.votosSim + c.votosNao === c.totalVotos, "consultas");
+      todos(s.consultas, (c: Json) => (s.meta?.amostraParcial ? c.status === null && /não confirma a situação/.test(s.aviso) : c.status === "aberta")
+        && Number.isInteger(c.votosSim) && Number.isInteger(c.votosNao) && c.votosSim + c.votosNao === c.totalVotos, "consultas");
       amostraParcialDeclarada(s.meta);
     },
   },

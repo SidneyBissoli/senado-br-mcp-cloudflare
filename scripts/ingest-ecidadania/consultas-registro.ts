@@ -17,7 +17,7 @@ import type { ListingItem } from "./listing.js";
 /**
  * Registro de uma consulta lida na listagem. Campo a campo, vazio lido mantém o guardado
  * (`mesclarCampo`); `detalhe` ausente = não lido neste run (autoria/relator ficam os guardados).
- * Placar ausente em consulta nova (nada guardado) segue 0, o padrão histórico do builder.
+ * Uma leitura parcial não mistura duas apurações. Sem anterior, mantém apenas o lado conhecido.
  */
 export function registroConsultaListada(
   it: ListingItem,
@@ -26,12 +26,14 @@ export function registroConsultaListada(
   detalhe?: ConsultaDetalheCorpus,
 ): ConsultaResumo {
   const p = prev ? (JSON.parse(prev) as Partial<ConsultaResumo>) : undefined;
+  const manter = (it.votosSim == null || it.votosNao == null) && p?.votosSim != null && p.votosNao != null;
   return buildConsultaResumo({
     id: it.codigoMateria,
     materia: mesclarCampo(it.identificacao, p?.materia) ?? undefined,
     ementa: mesclarCampo(it.ementa, p?.ementa) ?? undefined,
-    votosSim: mesclarCampo(it.votosSim, p?.votosSim) ?? 0,
-    votosNao: mesclarCampo(it.votosNao, p?.votosNao) ?? 0,
+    votosSim: manter ? p.votosSim ?? null : it.votosSim,
+    votosNao: manter ? p.votosNao ?? null : it.votosNao,
+    totalVotos: manter ? p.totalVotos : undefined,
     autoria: mesclarCampo(detalhe?.autoria ?? null, p?.autoria ?? null),
     relator: mesclarCampo(detalhe?.relator ?? null, p?.relator ?? null),
     status,
