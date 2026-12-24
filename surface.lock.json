@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "4.8.2",
-    "sha256": "da0b208effd6dffe7f44f03a6219e7266c31c1a0c442b8edd4da2fcf15714743",
+    "versao": "4.8.5",
+    "sha256": "f8d37c1d5c019daf365a39f39004049fe11c0256e2832bf3ed0b3b8f2976c92b",
     "conteudo": {
       "full": {
         "initialize": {
@@ -5606,7 +5606,7 @@
               "readOnlyHint": true,
               "title": "Discursos no plenário"
             },
-            "description": "Lista os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, total, count, pagina, aviso?, discursos }`: `total` é quantos pronunciamentos o período teve (a contagem que responde \"quantos discursos houve\"), `count` quantos vieram nesta página; pagine com `limite` (padrão 20, máx. 35) e `pagina` — um único dia de plenário cheio passa de 100 pronunciamentos. Cada item traz `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
+            "description": "Lista os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, total, count, pagina, aviso?, discursos }`: `total` conta pronunciamentos nos períodos lidos. Se houver falha, confira periodosNaoLidos e periodosLidos, `count` quantos vieram nesta página; pagine com `limite` (padrão 20, máx. 35) e `pagina` — um único dia de plenário cheio passa de 100 pronunciamentos. Cada item traz `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -6054,7 +6054,7 @@
               "readOnlyHint": true,
               "title": "Discursos de um senador"
             },
-            "description": "Lista pronunciamentos de um senador, filtráveis por período e casa. `tipo` (padrão `discursos`) alterna entre `discursos` (falas próprias) e `apartes` (intervenções em falas de outros) — muda a fonte upstream e o conteúdo, mantendo a mesma estrutura. Retorna `{ codigoSenador, tipo, total, count, pagina, aviso?, discursos, periodosNaoLidos? }` — `total` é o nº de itens do período, `count` o da página (`limite` padrão 50, `pagina`); `total` 0 e lista vazia quando não há pronunciamentos no período, cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url` e `nomeParlamentar` — sem o texto integral. ATENÇÃO: para `tipo=discursos`, omitir `dataInicio`/`dataFim` faz a fonte retornar SOMENTE os últimos 30 dias (frequentemente vazio) — para o histórico, informe o período explícito (ex.: desde o início do mandato; períodos de mais de 1 ano são lidos ano a ano por dentro, e um ano que a fonte não entregar aparece em `periodosNaoLidos`); `apartes` traz o histórico completo sem período e, com período, só os apartes dentro dele. Obtenha o `codigoSenador` via `senado_listar_senadores` e o texto completo em `senado_discurso_texto` (campo `codigo`). Para discursos de todos os senadores num período use `senado_discursos_plenario`, não esta.",
+            "description": "Lista pronunciamentos de um senador, filtráveis por período e casa. `tipo` (padrão `discursos`) alterna entre `discursos` (falas próprias) e `apartes` (intervenções em falas de outros) — muda a fonte upstream e o conteúdo, mantendo a mesma estrutura. Retorna `{ codigoSenador, tipo, total, count, pagina, aviso?, discursos, periodosNaoLidos? }` — `total` conta itens dos períodos lidos, `count` o da página (`limite` padrão 50, `pagina`); `total` 0 e lista vazia quando não há pronunciamentos nos períodos lidos, cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url` e `nomeParlamentar` — sem o texto integral. ATENÇÃO: para `tipo=discursos`, omitir `dataInicio`/`dataFim` faz a fonte retornar SOMENTE os últimos 30 dias (frequentemente vazio) — para o histórico, informe o período explícito (ex.: desde o início do mandato; períodos de mais de 1 ano são lidos ano a ano por dentro, e um ano que a fonte não entregar aparece em `periodosNaoLidos`); `apartes` traz o histórico completo sem período e, com período, só os apartes dentro dele. Obtenha o `codigoSenador` via `senado_listar_senadores` e o texto completo em `senado_discurso_texto` (campo `codigo`). Para discursos de todos os senadores num período use `senado_discursos_plenario`, não esta.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
