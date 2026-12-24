@@ -55,6 +55,7 @@ import {
   origensDa,
   paginaDeIdeiasDaC3,
   pontosDeApoios,
+  zeroDeApoiosAmbiguo,
   pontosDeVotos,
   situacoesNoTempo,
   TETO_SERIE,
@@ -317,7 +318,7 @@ export const AVISO_CAMADA3 =
   "Dados da cópia diária do dataset (camada 3): cada bloco diz de onde veio (`origem…`: listagem/detalhe/arquivo = página guardada no arquivo do projeto; corpus = banco do projeto, para o que o arquivo ainda não leu) e quando foi coletado (`coletadoEm…`). Os destaques que o portal atualiza ao longo do dia podem aparecer com até 1 dia de atraso.";
 
 /**
- * Séries no tempo do `obter_ideia` (decisão 2 da D3): apoios e situação, só os pontos de mudança, com
+ * Séries no tempo do `obter_ideia` (decisão 2 da D3): apoios e situação, mudanças de valor ou de ressalva sobre zero, com
  * teto e aviso de corte. Corpus antes de 18/10/2026 com 0 apoios pode ser contagem ausente (ressalva
  * da C3), dita no aviso quando aparece.
  */
@@ -326,7 +327,7 @@ export function seriesDaIdeia(apoios: Parameters<typeof pontosDeApoios>[0], situ
   const s = situacoesNoTempo(situacoes);
   const p = cortar(s.portal, TETO_SERIE, "situação no portal", "ideias/historico-situacao");
   const c = cortar(s.corpus, TETO_SERIE, "status no corpus", "ideias/historico-situacao");
-  const zeroAmbiguo = a.pontos.some((x) => x.origem === "corpus" && x.apoios === 0 && x.desde < "2026-10-18");
+  const zeroAmbiguo = a.pontos.some(zeroDeApoiosAmbiguo);
   const avisos = [
     a.aviso, p.aviso, c.aviso,
     zeroAmbiguo ? "apoios 0 de origem corpus antes de 18/10/2026 pode ser contagem AUSENTE lida como 0 (não necessariamente zero apoios)." : null,

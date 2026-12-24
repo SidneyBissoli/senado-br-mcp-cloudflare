@@ -224,15 +224,21 @@ const porDesde = <T extends { desde: string; ate: string }>(a: T, b: T) => (a.de
 
 export interface PontoDeApoios { apoios: number | null; desde: string; ate: string; origem: string }
 
+/** O corpus antigo registrava ausência de contagem como zero. Não fundir esse
+ * ponto com um zero publicado e perder a origem que justifica a ressalva. */
+export function zeroDeApoiosAmbiguo(p: Pick<PontoDeApoios, "origem" | "apoios" | "desde">) {
+  return p.origem === "corpus" && p.apoios === 0 && p.desde < "2026-10-18";
+}
+
 /**
  * Apoios no tempo, das séries do arquivo (listagem de cada situação, detalhe) e do corpus, juntas em
- * ordem de `desde`: um ponto novo só quando o valor muda; enquanto não muda, o ponto estende o `ate`.
+ * ordem de `desde`: um ponto novo quando muda o valor ou a ressalva sobre o zero.
  */
 export function pontosDeApoios(linhas: readonly PontoApoiosC3[]): PontoDeApoios[] {
   const out: PontoDeApoios[] = [];
   for (const l of [...linhas].sort(porDesde)) {
     const u = out[out.length - 1];
-    if (u && u.apoios === l.apoios) {
+    if (u && u.apoios === l.apoios && zeroDeApoiosAmbiguo(u) === zeroDeApoiosAmbiguo(l)) {
       if (l.ate > u.ate) u.ate = l.ate;
       continue;
     }
