@@ -88,47 +88,47 @@ describe("estatisticasSuprimento", () => {
   });
 
   const atos = [
-    { codigo_suprido: "S1", codigoAtoConcessao: "00012024", data: "2024-01-10", elementoDespesa: "E1", regimeEspecial: "N", valorTotalTransacoes: 100, valorTotalEmpenhos: 120 },
-    { codigo_suprido: "S2", codigoAtoConcessao: "00022024", data: "2024-02-10", elementoDespesa: "E1", regimeEspecial: "N", valorTotalTransacoes: 300, valorTotalEmpenhos: 310 },
-    { codigo_suprido: "S3", codigoAtoConcessao: "00032024", data: "2024-03-10", elementoDespesa: "E2", regimeEspecial: "S", valorTotalTransacoes: 50, valorTotalEmpenhos: 60 },
+    { codigo_suprido: "1", codigoAtoConcessao: "00012024", data: "2024-01-10", elementoDespesa: "E1", regimeEspecial: "N", valorTotalTransacoes: 100, valorTotalEmpenhos: 120 },
+    { codigo_suprido: "2", codigoAtoConcessao: "00022024", data: "2024-02-10", elementoDespesa: "E1", regimeEspecial: "N", valorTotalTransacoes: 300, valorTotalEmpenhos: 310 },
+    { codigo_suprido: "3", codigoAtoConcessao: "00032024", data: "2024-03-10", elementoDespesa: "E2", regimeEspecial: "S", valorTotalTransacoes: 50, valorTotalEmpenhos: 60 },
   ];
 
   it("identifies ranking entries by the citable act code; regime is plain text, not a raw flag", () => {
     const out = estatisticasSuprimento(atos, { tipo: "atos-concessao", topN: 10 }) as any;
-    // Top by valorTotalTransacoes = S2 (300).
-    expect(out.top[0]).toMatchObject({ codigoAtoConcessao: "00022024", codigoInternoSuprido: "S2", valor: 300 });
+    // Top by valorTotalTransacoes = 2 (300).
+    expect(out.top[0]).toMatchObject({ codigoAtoConcessao: "00022024", codigoInternoSuprido: "2", valor: 300 });
     // Renamed away from the raw internal snake_case field.
     expect(out.top[0].codigo_suprido).toBeUndefined();
     // `regimeEspecial: "N"` becomes plain words; the raw flag key is gone.
     expect(out.top[0].regime).toBe("regime comum");
     expect(out.top[0].regimeEspecial).toBeUndefined();
-    expect(out.campoAnalisado).toBe("total gasto no cartão");
+    expect(out.campoAnalisado).toBe("total de transações informado nos atos");
     // Without a name map, `suprido` is present but null (graceful).
     expect(out.top[0].suprido).toBeNull();
   });
 
   it("enriches atos-concessao entries with the beneficiary NAME from the registry map", () => {
-    const nomePorCodigo = new Map([["S1", "ANA MEIRELLES"], ["S2", "BRUNO COSTA"]]);
+    const nomePorCodigo = new Map([["1", "ANA MEIRELLES"], ["2", "BRUNO COSTA"]]);
     const out = estatisticasSuprimento(atos, { tipo: "atos-concessao", topN: 10, nomePorCodigo }) as any;
-    // Top is S2 (300) → now identifiable by name, not just the internal code.
+    // Top is 2 (300) → now identifiable by name, not just the internal code.
     expect(out.top[0].suprido).toBe("BRUNO COSTA");
-    expect(out.top[0].codigoInternoSuprido).toBe("S2");
+    expect(out.top[0].codigoInternoSuprido).toBe("2");
   });
 
-  it("agruparPor=suprido ranks beneficiaries by name (atos-concessao only)", () => {
-    const nomePorCodigo = new Map([["S1", "ANA MEIRELLES"], ["S2", "BRUNO COSTA"], ["S3", "ANA MEIRELLES"]]);
-    // S1 (100) + S3 (50) are the same person "ANA MEIRELLES" (150); S2 "BRUNO COSTA" (300).
+  it("agruparPor=suprido separa códigos homônimos", () => {
+    const nomePorCodigo = new Map([["1", "ANA MEIRELLES"], ["2", "BRUNO COSTA"], ["3", "ANA MEIRELLES"]]);
+    // Um mesmo nome em dois códigos não comprova identidade.
     const out = estatisticasSuprimento(atos, { tipo: "atos-concessao", agruparPor: "suprido", topN: 10, nomePorCodigo }) as any;
     expect(out.agrupadoPorRotulo).toBe("suprido");
     expect(out.grupos[0].grupo).toBe("BRUNO COSTA"); // 300 = biggest
     expect(out.grupos[0].soma).toBe(300);
-    const ana = out.grupos.find((g: any) => g.grupo === "ANA MEIRELLES");
-    expect(ana.soma).toBe(150); // 100 + 50 merged by name
+    const homonimos = out.grupos.filter((g: any) => g.grupo.startsWith("ANA MEIRELLES"));
+    expect(homonimos.map((g: any) => g.soma)).toEqual([100, 50]);
   });
 
   it("atos-concessao default campo is valorTotalTransacoes; agruparPor=elementoDespesa", () => {
     const out = estatisticasSuprimento(atos, { tipo: "atos-concessao", agruparPor: "elementoDespesa", topN: 10 }) as any;
-    expect(out.campoAnalisado).toBe("total gasto no cartão");
+    expect(out.campoAnalisado).toBe("total de transações informado nos atos");
     expect(out.agrupadoPor).toBeUndefined();
     expect(out.agrupadoPorRotulo).toBe("elemento de despesa");
     expect(out.grupos[0].grupo).toBe("E1");

@@ -2,7 +2,7 @@
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
     "versao": "4.8.5",
-    "sha256": "858fd085082dea3aa45fafd22754499282ebe203174ba034d85f7c92e06d2c9d",
+    "sha256": "cf9d02edf87eb8fbc516bdca2150573522fedbf86fc3ca50e3f22c37052598d5",
     "conteudo": {
       "full": {
         "initialize": {
@@ -26824,13 +26824,13 @@
               "readOnlyHint": true,
               "title": "Suprimento de fundos"
             },
-            "description": "Suprimento de fundos do Senado (adiantamentos a supridos): relação anual de supridos, atos de concessão, empenhos, movimentações ou transações de cartão corporativo, conforme `tipo`. Retorna `{ ano, tipo, total, count, pagina, aviso?, registros }` (snake_case da API administrativa), filtrável por `filtro` textual e paginado por `limite` (padrão 50, máx. 90) e `pagina`; o tamanho pode reduzir a página. Siga proximaPagina com o mesmo limite. Total conta linhas, mesmo quando o código se repete. Reúna atosConcessao por primeiroRegistro e trecho.inicio. Para maior/menor/média/mediana/distribuição/ranking ('quem mais recebeu', 'fornecedor com maior gasto', 'valor mediano') use `estatisticas=true` (só nos tipos `transacoes`, `empenhos`, `atos-concessao` — os demais não têm coluna de valor): SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Registros sem valor são excluídos das estatísticas. Em atos de concessão, cada beneficiário é identificado pelo NOME (cruzado com o cadastro de supridos) e pode-se usar `agruparPor='suprido'` para ranquear por beneficiário. Informe o `ano` (a fonte publica de 2013 em diante); use os mesmos códigos administrativos vistos em `senado_contratacoes_lista` ou `senado_execucao_orcamentaria` para cruzar gastos.",
+            "description": "Suprimento de fundos do Senado (adiantamentos a supridos): relação anual de supridos, atos de concessão, empenhos, movimentações ou transações de cartão corporativo, conforme `tipo`. Retorna `{ ano, tipo, total, count, pagina, aviso?, registros }` (snake_case da API administrativa), filtrável por `filtro` textual e paginado por `limite` (padrão 50, máx. 90) e `pagina`; o tamanho pode reduzir a página. Siga proximaPagina com o mesmo limite. Total conta linhas, mesmo quando o código se repete. Reúna atosConcessao por primeiroRegistro e trecho.inicio. Para maior/menor/média/mediana/distribuição/ranking ('quem mais recebeu', 'fornecedor com maior gasto', 'valor mediano') use `estatisticas=true` (só nos tipos `transacoes`, `empenhos`, `atos-concessao`): SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Registros sem valor são excluídos das estatísticas. Em atos de concessão, `agruparPor='suprido'` separa códigos mesmo com nomes iguais. Sem código, cada ato fica separado. O cadastro pode ser parcial. Um ato por si só não comprova gasto. Informe o `ano` (a fonte publica de 2013 em diante); consulte transações para verificar gastos de cartão.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
               "properties": {
                 "agruparPor": {
-                  "description": "Opcional: agrupa e ranqueia os resultados por esta dimensão (as opções válidas dependem do tipo; em atos de concessão, `suprido` agrupa por beneficiário, com o nome).",
+                  "description": "Opcional: agrupa e ranqueia os resultados por esta dimensão (as opções válidas dependem do tipo; em atos de concessão, `suprido` agrupa por código e informa o nome quando confirmado).",
                   "enum": [
                     "fornecedor",
                     "tipo",

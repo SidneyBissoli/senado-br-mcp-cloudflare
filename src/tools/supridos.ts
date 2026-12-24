@@ -6,12 +6,13 @@
  * with concession acts, commitments, movements and card transactions.
  */
 
+import { codigoPositivo, rankingRegistros } from "../utils/ranking-registros.js";
 import { paginarPorTamanho } from "../utils/paginar-tamanho.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { admFetch } from "../throttle/adm.js";
-import { errorFrom, ensureArray } from "../utils/validation.js";
+import { errorFrom } from "../utils/validation.js";
 import { derivadoDeEstatisticas, leituraDoCache, provenanceFor, resultWithProvenance, withFieldSources, type Provenance } from "../utils/provenance.js";
 import {
   computarEstatisticas,
@@ -65,7 +66,7 @@ const CHAVES_POR_TIPO: Record<string, Record<string, (r: any) => string>> = {
     descricao: (r) => String(r.descricao ?? "(sem descrição)"),
   },
   "atos-concessao": {
-    elementoDespesa: (r) => String(r.elementoDespesa ?? "(sem elemento)"),
+    elementoDespesa: (r) => rotuloElemento(r.elementoDespesa),
     regimeEspecial: (r) => rotuloRegime(r.regimeEspecial),
   },
 };
@@ -75,7 +76,7 @@ const CAMPO_ROTULO: Record<string, string> = {
   valor: "valor da transação",
   valorExecutado: "valor executado (gasto)",
   valorConcedido: "valor concedido (autorizado)",
-  valorTotalTransacoes: "total gasto no cartão",
+  valorTotalTransacoes: "total de transações informado nos atos",
   valorTotalEmpenhos: "total empenhado (autorizado)",
   valorTotalElementosDespesa: "total dos elementos de despesa",
   valorTotalMovimentacoes: "total movimentado",
@@ -101,6 +102,13 @@ function rotuloRegime(v: unknown): string {
   return "regime não informado";
 }
 
+// Um ato tem um total. Uma lista sem valores por elemento não permite rateio.
+function rotuloElemento(v: unknown): string {
+  if (Array.isArray(v) && v.length > 1) return "(vários elementos, sem rateio)";
+  const unico = Array.isArray(v) ? v[0] : v;
+  return typeof unico === "string" && unico.trim() ? unico.trim() : "(sem elemento identificável)";
+}
+
 /** Identifier fields carried into argMax/top per tipo. */
 const IDENTIFICAR_POR_TIPO: Record<string, (r: any) => Record<string, unknown>> = {
   transacoes: (r) => ({ fornecedor: r.fornecedor ?? null, data: r.data ?? null, rubricas: r.rubricas ?? null, tipo: r.tipo ?? null }),
@@ -114,7 +122,7 @@ const IDENTIFICAR_POR_TIPO: Record<string, (r: any) => Record<string, unknown>> 
 /** Read the numeric value of a suprimento record for `campo`. Null/non-numeric → NaN (excluded). */
 export function suprimentoValor(r: any, campo: string): number {
   const v = r?.[campo];
-  if (v == null) return NaN;
+  if (typeof v !== "number" && (typeof v !== "string" || !/^-?\d+(?:\.\d+)?$/.test(v.trim()))) return NaN;
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : NaN;
 }
@@ -129,16 +137,17 @@ export function suprimentoValor(r: any, campo: string): number {
  */
 export function estatisticasSuprimento(
   lista: any[],
-  opts: { tipo: string; campo?: string; agruparPor?: string; topN: number; nomePorCodigo?: Map<string, string> },
+  opts: { tipo: string; campo?: string; agruparPor?: string; topN: number; nomePorCodigo?: Map<string, string>; avisoCadastro?: string },
 ) {
   const cfg = CAMPOS_POR_TIPO[opts.tipo];
   const campoInvalido = opts.campo != null && !cfg.campos.includes(opts.campo);
   const campo = opts.campo && cfg.campos.includes(opts.campo) ? opts.campo : cfg.default;
 
-  // atos-concessao: the beneficiary's name (joined from the supridos registry) is the public
-  // identifier; the internal code is kept only for disambiguation. Enables agruparPor=suprido too.
-  const nomeSuprido = (r: any): string | null =>
-    opts.nomePorCodigo?.get(String(r.codigo_suprido)) ?? null;
+  const codigo = (r: any) => codigoPositivo(r.codigo_suprido);
+  const nomeSuprido = (r: any) => {
+    const id = codigo(r);
+    return id ? opts.nomePorCodigo?.get(id) ?? null : null;
+  };
   const identificar =
     opts.tipo === "atos-concessao"
       ? (r: any) => ({
@@ -146,16 +155,13 @@ export function estatisticasSuprimento(
           data: r.data ?? null,
           regime: rotuloRegime(r.regimeEspecial),
           suprido: nomeSuprido(r),
-          codigoInternoSuprido: r.codigo_suprido ?? null,
+          codigoInternoSuprido: codigo(r) ? r.codigo_suprido : null,
         })
       : IDENTIFICAR_POR_TIPO[opts.tipo];
 
-  const chaves =
-    opts.tipo === "atos-concessao"
-      ? { ...CHAVES_POR_TIPO[opts.tipo], suprido: (r: any) => nomeSuprido(r) ?? "(suprido não identificado)" }
-      : CHAVES_POR_TIPO[opts.tipo];
-  const agrupar = opts.agruparPor && chaves[opts.agruparPor] ? chaves[opts.agruparPor] : undefined;
-  const agruparInvalido = opts.agruparPor != null && !agrupar;
+  const porSuprido = opts.tipo === "atos-concessao" && opts.agruparPor === "suprido";
+  const agrupar = opts.agruparPor ? CHAVES_POR_TIPO[opts.tipo][opts.agruparPor] : undefined;
+  const agruparInvalido = opts.agruparPor != null && !agrupar && !porSuprido;
 
   // Exclude rows without a numeric value from the distribution.
   const validos = lista.filter((r) => Number.isFinite(suprimentoValor(r, campo)));
@@ -168,6 +174,42 @@ export function estatisticasSuprimento(
   if (excluidos > 0) avisos.push(`${excluidos} de ${lista.length} registros sem valor informado foram excluídos das estatísticas.`);
 
   const acessor = (r: any) => suprimentoValor(r, campo);
+
+  let cobertura: { atosSemCodigo: number; atosSemNome: number; codigosSemNome: number } | undefined;
+  if (opts.tipo === "atos-concessao") {
+    avisos.push("Um ato de concessão por si só não comprova gasto realizado. Confira a medida e as transações.");
+    if (camposComNomeDeSuprido(opts.agruparPor).length) {
+      const semNome = validos.filter(r => !nomeSuprido(r));
+      const atosSemCodigo = validos.filter(r => !codigo(r)).length;
+      const codigosSemNome = new Set(semNome.map(codigo).filter(Boolean)).size;
+      cobertura = { atosSemCodigo, atosSemNome: semNome.length, codigosSemNome };
+      if (opts.avisoCadastro) avisos.push(opts.avisoCadastro);
+      if (semNome.length) avisos.push(`${semNome.length} de ${validos.length} atos com valor estão sem nome confirmado. Códigos sem nome: ${codigosSemNome}.`);
+      if (atosSemCodigo) avisos.push(`Atos sem código válido mantidos separados: ${atosSemCodigo}.`);
+    }
+    if (opts.agruparPor === "elementoDespesa") {
+      const sem = validos.filter(r => rotuloElemento(r.elementoDespesa) === "(sem elemento identificável)").length;
+      const varios = validos.filter(r => Array.isArray(r.elementoDespesa) && r.elementoDespesa.length > 1).length;
+      if (sem || varios) avisos.push(`Atos sem elemento identificável: ${sem}. Atos com vários elementos: ${varios}. Cada ato entra uma vez, sem rateio.`);
+    }
+    if (porSuprido || agrupar) {
+      const { avisos: notas, ...ranking } = rankingRegistros(validos.map(r => ({
+        chave: agrupar ? agrupar(r) : codigo(r),
+        rotulo: agrupar ? agrupar(r) : nomeSuprido(r) ?? "(suprido sem nome confirmado)",
+        valor: acessor(r),
+      })));
+      if (porSuprido) avisos.push("A soma usa o código do suprido no ano. Nomes iguais podem identificar registros distintos.");
+      return {
+        campoAnalisado: CAMPO_ROTULO[campo],
+        agrupadoPorRotulo: AGRUPAR_ROTULO[opts.agruparPor!],
+        ...cobertura, ...ranking, aviso: [...notas, ...avisos].join(" "),
+      };
+    }
+    // Empates do ranking individual seguem o ato e o código, não a ordem do cadastro.
+    validos.sort((a, b) => String(a.codigoAtoConcessao).localeCompare(String(b.codigoAtoConcessao)) ||
+      String(codigo(a)).localeCompare(String(codigo(b))) || String(a.data).localeCompare(String(b.data)) ||
+      rotuloRegime(a.regimeEspecial).localeCompare(rotuloRegime(b.regimeEspecial)));
+  }
 
   if (agrupar) {
     const resultado = computarEstatisticas(validos, acessor, {
@@ -192,38 +234,50 @@ export function estatisticasSuprimento(
   return {
     campoAnalisado: CAMPO_ROTULO[campo] ?? campo,
     ...(avisos.length ? { aviso: avisos.join(" ") } : {}),
+    ...cobertura,
     distribuicao: arredondarEstatisticas(e),
     top: arredondarEntradas(e.top),
     bottom: arredondarEntradas(e.bottom),
   };
 }
 
-/**
- * Build a `codigo -> nome` map of supridos for a year, from the registry (tipo=supridos, ~1 MB),
- * so `atos-concessao` statistics can identify the beneficiary by NAME instead of the internal code.
- * Cached by year; a fetch failure degrades to an empty map (entries fall back to name = null)
- * and no `leitura` — the names then come from nowhere, so there is no sub-source to declare.
- */
+/** A lista e o cruzamento consultam a mesma relação, isolada por origem e ano. */
+function lerRelacao(tipo: string, ano: number, admBaseUrl: string) {
+  return cachedFetchWithMeta("senado_suprimento_fundos", { admBaseUrl, ano, tipo }, CACHE_STATIC, async () => {
+    const dados = await admFetch(PATHS[tipo](ano), {}, admBaseUrl);
+    if (!Array.isArray(dados) || dados.some(r => !r || typeof r !== "object" || Array.isArray(r))) {
+      throw new Error("Estrutura inesperada da fonte de suprimento de fundos.");
+    }
+    if (tipo === "atos-concessao" && dados.some(r =>
+      !["codigoAtoConcessao", "codigo_suprido", ...CAMPOS_POR_TIPO[tipo].campos].some(k => k in r))) {
+      throw new Error("Estrutura inesperada dos atos de concessão.");
+    }
+    return dados;
+  });
+}
+
 export async function nomesSupridos(
   ano: number,
   admBaseUrl: string,
-): Promise<{ nomes: Map<string, string>; leitura?: { fetchedAt: string; fromCache: boolean } }> {
+): Promise<{ nomes: Map<string, string>; aviso?: string; leitura?: { fetchedAt: string; fromCache: boolean } }> {
   const nomes = new Map<string, string>();
+  const conflitos = new Set<string>();
   try {
-    const { value, fetchedAt, fromCache } = await cachedFetchWithMeta(
-      "senado_suprimento_fundos_nomes",
-      { ano },
-      CACHE_STATIC,
-      () => admFetch(PATHS["supridos"](ano), {}, admBaseUrl),
-    );
-    for (const s of ensureArray(value) as any[]) {
-      const cod = s?.codigo != null ? String(s.codigo) : null;
-      if (cod && s?.nome) nomes.set(cod, String(s.nome));
+    const { value, fetchedAt, fromCache } = await lerRelacao("supridos", ano, admBaseUrl);
+    for (const s of value) {
+      const cod = codigoPositivo(s.codigo);
+      const nome = typeof s.nome === "string" ? s.nome.trim() : "";
+      if (!cod || !nome || conflitos.has(cod)) continue;
+      if (nomes.has(cod) && nomes.get(cod) !== nome) {
+        nomes.delete(cod);
+        conflitos.add(cod);
+      } else nomes.set(cod, nome);
     }
-    return { nomes, leitura: { fetchedAt, fromCache } };
+    const aviso = !value.length ? "Cadastro de supridos vazio." : conflitos.size
+      ? "O cadastro contém nomes divergentes para o mesmo código." : undefined;
+    return { nomes, leitura: { fetchedAt, fromCache }, aviso };
   } catch {
-    // best-effort enrichment; the ranking still works without names
-    return { nomes };
+    return { nomes: new Map(), aviso: "Cadastro de supridos indisponível ou em formato inválido." };
   }
 }
 
@@ -279,7 +333,7 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
   // R1. senado_suprimento_fundos
   server.tool(
     "senado_suprimento_fundos",
-    "Suprimento de fundos do Senado (adiantamentos a supridos): relação anual de supridos, atos de concessão, empenhos, movimentações ou transações de cartão corporativo, conforme `tipo`. Retorna `{ ano, tipo, total, count, pagina, aviso?, registros }` (snake_case da API administrativa), filtrável por `filtro` textual e paginado por `limite` (padrão 50, máx. 90) e `pagina`; o tamanho pode reduzir a página. Siga proximaPagina com o mesmo limite. Total conta linhas, mesmo quando o código se repete. Reúna atosConcessao por primeiroRegistro e trecho.inicio. Para maior/menor/média/mediana/distribuição/ranking ('quem mais recebeu', 'fornecedor com maior gasto', 'valor mediano') use `estatisticas=true` (só nos tipos `transacoes`, `empenhos`, `atos-concessao` — os demais não têm coluna de valor): SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Registros sem valor são excluídos das estatísticas. Em atos de concessão, cada beneficiário é identificado pelo NOME (cruzado com o cadastro de supridos) e pode-se usar `agruparPor='suprido'` para ranquear por beneficiário. Informe o `ano` (a fonte publica de 2013 em diante); use os mesmos códigos administrativos vistos em `senado_contratacoes_lista` ou `senado_execucao_orcamentaria` para cruzar gastos.",
+    "Suprimento de fundos do Senado (adiantamentos a supridos): relação anual de supridos, atos de concessão, empenhos, movimentações ou transações de cartão corporativo, conforme `tipo`. Retorna `{ ano, tipo, total, count, pagina, aviso?, registros }` (snake_case da API administrativa), filtrável por `filtro` textual e paginado por `limite` (padrão 50, máx. 90) e `pagina`; o tamanho pode reduzir a página. Siga proximaPagina com o mesmo limite. Total conta linhas, mesmo quando o código se repete. Reúna atosConcessao por primeiroRegistro e trecho.inicio. Para maior/menor/média/mediana/distribuição/ranking ('quem mais recebeu', 'fornecedor com maior gasto', 'valor mediano') use `estatisticas=true` (só nos tipos `transacoes`, `empenhos`, `atos-concessao`): SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Registros sem valor são excluídos das estatísticas. Em atos de concessão, `agruparPor='suprido'` separa códigos mesmo com nomes iguais. Sem código, cada ato fica separado. O cadastro pode ser parcial. Um ato por si só não comprova gasto. Informe o `ano` (a fonte publica de 2013 em diante); consulte transações para verificar gastos de cartão.",
     {
       // 2013, e não o 2010 que estava aqui: medido em 24/09/2026, `/supridos/`
       // de 2009 a 2012 responde 404 e 2013 responde 200. Com o
@@ -291,7 +345,7 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
       filtro: z.string().optional().describe("Filtro textual (nome, unidade...)"),
       estatisticas: z.boolean().optional().default(false).describe("Distribuição/ranking sobre as linhas: min/máx/média/mediana/percentis + top/bottom, ou grupos ranqueados por soma via agruparPor. Só para tipo transacoes/empenhos/atos-concessao"),
       campo: z.enum(["valor", "valorExecutado", "valorConcedido", "valorTotalTransacoes", "valorTotalEmpenhos", "valorTotalElementosDespesa", "valorTotalMovimentacoes"]).optional().describe("Opcional: força a coluna de valor analisada; por padrão ela é escolhida conforme o tipo. Se a opção não se aplicar ao tipo, o padrão é usado automaticamente."),
-      agruparPor: z.enum(["fornecedor", "tipo", "tipoInscricao", "rubricas", "rubrica", "descricao", "elementoDespesa", "regimeEspecial", "suprido"]).optional().describe("Opcional: agrupa e ranqueia os resultados por esta dimensão (as opções válidas dependem do tipo; em atos de concessão, `suprido` agrupa por beneficiário, com o nome)."),
+      agruparPor: z.enum(["fornecedor", "tipo", "tipoInscricao", "rubricas", "rubrica", "descricao", "elementoDespesa", "regimeEspecial", "suprido"]).optional().describe("Opcional: agrupa e ranqueia os resultados por esta dimensão (as opções válidas dependem do tipo; em atos de concessão, `suprido` agrupa por código e informa o nome quando confirmado)."),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho do top/bottom nas estatísticas (padrão: 10)"),
       limite: z.number().int().min(1).max(90).optional().default(50).describe("Máximo de registros por página (padrão 50, máx. 90 — uma transação de cartão ocupa ~850 caracteres)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1; ignorado quando estatisticas=true)"),
@@ -300,13 +354,8 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
       try {
         const tipo = params.tipo ?? "supridos";
         const path = PATHS[tipo](params.ano);
-        const { value: response, fetchedAt, fromCache } = await cachedFetchWithMeta(
-          "senado_suprimento_fundos",
-          { ano: params.ano, tipo },
-          CACHE_STATIC,
-          () => admFetch(path, {}, admBaseUrl),
-        );
-        let lista = ensureArray(response);
+        const { value, fetchedAt, fromCache } = await lerRelacao(tipo, params.ano, admBaseUrl);
+        let lista = value;
         if (params.filtro) {
           const f = params.filtro;
           lista = lista.filter((item: any) => matchesFiltro(JSON.stringify(item), f));
@@ -320,21 +369,23 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
 
         if (params.estatisticas) {
           if (!(TIPOS_COM_VALOR as readonly string[]).includes(tipo)) {
-            // supridos/movimentacoes têm cadastro/sem coluna de valor: devolve a listagem normal com aviso.
+            // Não estimar valores em relações sem medida validada.
             const { itens: registros, ...pag } = listar();
             return resultWithProvenance({
               ano: params.ano, tipo, ...pag, registros,
-              aviso: `Esta relação não possui valores monetários; estatísticas indisponíveis. Peça as transações de cartão, os empenhos ou os atos de concessão.${pag.aviso ? ` ${pag.aviso}` : ""}`,
+              aviso: `Nesta relação, estatísticas indisponíveis. Peça as transações de cartão, os empenhos ou os atos de concessão.${pag.aviso ? ` ${pag.aviso}` : ""}`,
             }, prov);
           }
-          // atos-concessao: join the supridos registry so entries carry the beneficiary's NAME.
-          const nomes = tipo === "atos-concessao" ? await nomesSupridos(params.ano, admBaseUrl) : undefined;
+          // Regime e elemento dispensam o cadastro, inclusive com cache frio.
+          const nomes = tipo === "atos-concessao" && camposComNomeDeSuprido(params.agruparPor).length > 0 &&
+            lista.some(r => codigoPositivo(r.codigo_suprido))
+            ? await nomesSupridos(params.ano, admBaseUrl) : undefined;
           return resultWithProvenance({
             ano: params.ano,
             tipo,
             modo: "estatisticas",
             total: lista.length,
-            ...estatisticasSuprimento(lista, { tipo, campo: params.campo, agruparPor: params.agruparPor, topN: params.topN ?? 10, nomePorCodigo: nomes?.nomes }),
+            ...estatisticasSuprimento(lista, { tipo, campo: params.campo, agruparPor: params.agruparPor, topN: params.topN ?? 10, nomePorCodigo: nomes?.nomes, avisoCadastro: nomes?.aviso }),
           }, derivadoDeEstatisticas(nomes ? provenanceSuprimentoComNomes(prov, { fromCache }, params.ano, admBaseUrl, nomes, params.agruparPor) : prov));
         }
 
