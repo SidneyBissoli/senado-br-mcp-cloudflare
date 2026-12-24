@@ -426,10 +426,10 @@ export const IDEIA_PRAZO_APOIOS_DIAS = 120;
  * aberta cai no futuro — sem o aviso o leitor conclui que o servidor errou.
  */
 export const AVISO_DATAS_IDEIA =
-  "dataPublicacao é a data limite para receber os 20.000 apoios, a única data que o corpus guarda (o nome do campo é histórico); " +
-  "por isso cai no futuro em ideia aberta. dataCriacaoEstimada = data limite menos 120 dias, calculada pelo servidor " +
+  "dataPublicacao é a data limite para receber os 20.000 apoios, com nome histórico. " +
+  "Pode cair no futuro em ideia aberta. dataCriacaoEstimada = data limite menos 120 dias, calculada pelo servidor " +
   "(regra dos 4 meses do portal, medida em 4 ideias de 2017-2020): é estimativa, não dado da fonte. " +
-  "A data real em que a ideia foi proposta sai em senado_ecidadania_obter_ideia (dataProposta).";
+  "dataProposta é a data real quando disponível. Para conferir, use senado_ecidadania_obter_ideia.";
 
 /**
  * Aviso de datas do DETALHE: desde o redesenho de 12/10/2026 a página publica a data de proposição

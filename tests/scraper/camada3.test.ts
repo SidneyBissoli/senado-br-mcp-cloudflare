@@ -157,7 +157,7 @@ describe("camada 3 — leitura no D1 (SQLite com o SQL da projeção)", () => {
       { entidade: "ideias", id: 999, scrapedAt: "2026-11-22T11:00:00.000Z", payload: { id: 999, titulo: "Nova", apoios: 50, status: "aberta", url: "u" } },
       { entidade: "ideias", id: 100, scrapedAt: "2026-11-22T11:00:00.000Z", payload: { id: 100, titulo: "já na camada 3", apoios: 1, status: "aberta", url: "u" } },
     ]));
-    const r = (await paginaDeIdeiasDaC3(db, DIAS10, { ordenarPorApoios: "desc", limite: 3, offset: 0 }))!;
+    const r = (await paginaDeIdeiasDaC3(db, DIAS10, { ordenacao: { campo: "apoios", ordem: "desc" }, limite: 3, offset: 0 }))!;
     expect(r.items.map((i) => [i.id, i.apoios])).toEqual([[100, 25000], [999, 50], [200, 40]]);
     expect(r.meta.itensDoCorpus).toBe(1);
     const nova = r.items.find((i) => i.id === 999)!;

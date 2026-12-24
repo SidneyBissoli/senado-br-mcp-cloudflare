@@ -17,6 +17,7 @@
  */
 
 import { avisarFalhaDoD1, lerD1ComRetentativa } from "./store.js";
+import { ordenarIdeias, type IdeiaDaLista, type OrdemIdeias } from "./ordem-ideias.js";
 import { tabelaC3, TABELA_CONTROLE_C3 } from "./camada3-tabelas.js";
 import {
   compararContagem,
@@ -598,46 +599,48 @@ async function proposicoesDe(db: D1Database, linhas: readonly LinhaIdeiaC3[]): P
 
 export interface PaginaDeIdeias {
   status?: string;
-  ordenarPorApoios?: "asc" | "desc";
+  ordenacao?: OrdemIdeias;
   limite: number;
   offset: number;
 }
 
-/**
- * Uma página de ideias, filtrada e ordenada no banco (índices em status e apoios). As do corpus que
- * ainda não entraram na camada 3 (poucas: as novas desde a última projeção) entram na mesma ordenação.
- * Sem ordenação pedida: id decrescente (as mais novas primeiro).
- */
+type IdeiaComOrigem = IdeiaDaLista & OrigensDoBloco;
+
+function ideiaParaLista(linha: LinhaIdeiaC3, props?: ProposicaoDaIdeia[]): IdeiaComOrigem {
+  return { ...ideiaDaC3(linha, props), dataProposta: linha.dataProposta, apoios: linha.apoios };
+}
+
+/** O prefixo da projeção e as ideias novas do corpus usam a mesma ordem antes do recorte. */
 export async function paginaDeIdeiasDaC3(
   db: D1Database | undefined,
   staleMaxMin: number,
   p: PaginaDeIdeias,
-): Promise<ListaC3<IdeiaResumo & OrigensDoBloco> | null> {
+): Promise<(ListaC3<IdeiaComOrigem> & { temValor: boolean }) | null> {
   const meta = await metaDaC3(db, [T.ideias, T.proposicoes, T.linhaDoTempo], staleMaxMin);
   if (!meta || !db) return null;
   try {
     return await lerD1ComRetentativa("paginaDeIdeiasDaC3", async () => {
-      const ordem = p.ordenarPorApoios ? `apoios ${p.ordenarPorApoios === "asc" ? "ASC" : "DESC"} NULLS LAST, id DESC` : "id DESC";
+      const ordenacao = p.ordenacao ?? { campo: "id", ordem: "desc" };
+      const { sql, comparar } = ordenarIdeias(ordenacao);
       const onde = p.status ? "WHERE status = ?" : "";
       const ate = p.offset + p.limite;
-      const stmt = db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ORDER BY ${ordem} LIMIT ?`);
+      const stmt = db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ORDER BY ${sql} LIMIT ?`);
       const rs = await (p.status ? stmt.bind(p.status, ate) : stmt.bind(ate)).all<LinhaIdeiaC3>();
       const extras = (await doCorpusForaDaC3(db, "ideias", T.ideias, "id"))
-        .map((e) => ({ ...(e.payload as unknown as IdeiaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }))
+        .map((e) => ({ ...(e.payload as unknown as IdeiaDaLista), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }))
         .filter((i) => !p.status || i.status === p.status);
       // Ordena e corta ANTES das proposições: elas são lidas só para a fatia (≤ 100 ids ligados no IN).
-      type Candidata = { item: IdeiaResumo & OrigensDoBloco; linha?: LinhaIdeiaC3 };
-      const todas: Candidata[] = [...extras.map((item) => ({ item })), ...(rs.results ?? []).map((linha) => ({ item: ideiaDaC3(linha), linha }))];
-      const cmp = (x: Candidata, y: Candidata) => {
-        const a = x.item, b = y.item;
-        return (p.ordenarPorApoios && compararContagem(a.apoios, b.apoios, p.ordenarPorApoios === "asc")) || b.id - a.id;
-      };
-      const fatia = todas.sort(cmp).slice(p.offset, ate);
+      type Candidata = { item: IdeiaComOrigem; linha?: LinhaIdeiaC3 };
+      const todas: Candidata[] = [...extras.map((item) => ({ item })), ...(rs.results ?? []).map((linha) => ({ item: ideiaParaLista(linha), linha }))];
+      todas.sort((x, y) => comparar(x.item, y.item));
+      // Os ausentes ficam por último, logo o primeiro valor basta mesmo em páginas profundas.
+      const temValor = todas[0]?.item[ordenacao.campo] != null;
+      const fatia = todas.slice(p.offset, ate);
       const props = await proposicoesDe(db, fatia.flatMap((c) => (c.linha ? [c.linha] : [])));
-      const items = fatia.map((c) => (c.linha ? ideiaDaC3(c.linha, props.get(c.linha.id)) : c.item));
+      const items = fatia.map((c) => (c.linha ? ideiaParaLista(c.linha, props.get(c.linha.id)) : c.item));
       const contagem = db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`);
       const n = (await (p.status ? contagem.bind(p.status) : contagem).first<{ n: number }>())?.n ?? 0;
-      return { items, total: Number(n) + extras.length, meta: { ...meta, itensDoCorpus: extras.length } };
+      return { items, temValor, total: Number(n) + extras.length, meta: { ...meta, itensDoCorpus: extras.length } };
     });
   } catch (e) {
     avisarFalhaDoD1("paginaDeIdeiasDaC3", e);

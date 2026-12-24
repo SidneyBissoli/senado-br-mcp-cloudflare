@@ -61,6 +61,7 @@ import {
   type MetaC3,
   type OrigensDoBloco,
 } from "../scraper/camada3.js";
+import { ordenarIdeias, ordemDasIdeias, type IdeiaDaLista } from "../scraper/ordem-ideias.js";
 import {
   ECIDADANIA_BASE,
   parseBrNum,
@@ -643,11 +644,11 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G5. senado_ecidadania_listar_ideias
   server.tool(
     "senado_ecidadania_listar_ideias",
-    "Comece pela lista do acervo e abra apenas as ideias relevantes. Lista ideias legislativas propostas por cidadãos no e-Cidadania — acervo disponível ou amostra de destaques (apoios e situação não publicados ficam nulos). Retorna `{ total, count, pagina, aviso?, ideias, avisoDatas }` (`total` = ideias no status pedido), cada ideia com `id`, `titulo`, `apoios`, `status` (a categoria da listagem do portal em que a ideia aparece: `aberta` = \"Aberta\", \"Na comissão\" ou \"Aguardando envio à CDH\"; `encerrada` = \"Encerrada – sem apoio suficiente\" ou \"Não acatada\" pela CDH; `convertida` = \"Transformada em proposição\"; `removida` = retirada do portal, que não a publica mais — o corpus guarda o último estado conhecido), `url` e os campos lidos do detalhe quando o backfill já passou por ela (`dataPublicacao`, `autorUf`, `descricao`, `plConvertido`; `null` até lá; `autorUf` traz a sigla da UF ou \"Exterior\", como o portal publica, e `null` quando o portal não publica a localidade; `plConvertido`, apesar do nome, é a Sugestão gerada na CDH, \"SUG N/AAAA\", não o projeto de lei). `proposicoes` (ausente até o backfill ler a ideia; `[]` = lida sem proposição) lista os projetos em que a ideia foi transformada, pela CDH ou adotada por parlamentar: tipo, número, ano, quem transformou, data e link. **Datas:** `dataPublicacao` é a DATA LIMITE para receber os 20.000 apoios — a única data que o corpus guarda; o nome do campo é histórico — e por isso cai no futuro em ideia aberta; `dataCriacaoEstimada` (= data limite − 120 dias, a regra dos 4 meses do portal) é calculada pelo servidor e é estimativa, não dado da fonte; a data REAL da proposição sai em `senado_ecidadania_obter_ideia` (`dataProposta`); `avisoDatas` repete isso na resposta. Aceita filtro por `status` e `limite` (padrão 20). Para um ranking das mais apoiadas, ordene por apoios (`ordenarPor: \"apoios\"`, `ordem: \"desc\"`). Para o detalhe completo de uma ideia (texto, autor, linha do tempo, Sugestão, decisão da CDH, proposições em que virou, apoios e situação no tempo) chame `senado_ecidadania_obter_ideia` com o `id`. Sem `ordenarPor`, as mais novas primeiro. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`; `corpus` = banco do projeto, para o que a cópia ainda não tem).",
+    "Lista ideias legislativas do e-Cidadania no acervo disponível ou na amostra de destaques. Filtre por status. O total vale para o recorte disponível e fica nulo na amostra. Use ordenarPor=data para a data real da proposta (dataProposta) ou apoios para a contagem. Apoios ausentes ficam nulos. Valores ausentes ficam no fim. Empates usam ID decrescente. Sem critério, ordena por ID. Confira ordenacao e aviso, pois comentários não estão disponíveis e pode faltar a data. dataPublicacao é o prazo para os 20.000 apoios, dataCriacaoEstimada é uma estimativa. A lista traz id, título, apoios, status, url e, quando disponíveis, descrição, autorUf e proposicoes. plConvertido identifica a Sugestão da CDH. Para o detalhe e a linha do tempo use senado_ecidadania_obter_ideia com o id.",
     {
-      status: z.enum(["aberta", "encerrada", "convertida", "removida", "todas"]).optional().describe("Filtrar por status (`removida` = retirada do portal)"),
-      ordenarPor: z.enum(["apoios", "data", "comentarios"]).optional().describe("Campo para ordenação (apoios é o disponível no corpus; data/comentarios só no detalhe)"),
-      ordem: z.enum(["asc", "desc"]).optional().describe("Ordem de ordenação"),
+      status: z.enum(["aberta", "encerrada", "convertida", "removida", "todas"]).optional().describe("Aberta inclui Na comissão e Aguardando envio à CDH. Encerrada inclui as sem apoio suficiente e não acatadas. Convertida indica transformação em proposição e removida indica retirada do portal."),
+      ordenarPor: z.enum(["apoios", "data", "comentarios"]).optional().describe("Apoios ou data da proposta. Comentários indisponíveis, opção mantida por compatibilidade."),
+      ordem: z.enum(["asc", "desc"]).optional().describe("Direção do critério escolhido ou do ID. Padrão desc."),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de resultados"),
     },
@@ -656,37 +657,54 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const limite = params.limite ?? 20;
         const offset = ((params.pagina ?? 1) - 1) * limite;
         const status = params.status && params.status !== "todas" ? params.status : undefined;
-        const ordenarPorApoios = params.ordenarPor === "apoios" ? (params.ordem === "asc" ? "asc" : "desc") : undefined;
-        // D3: filtro, ordem e página no banco (camada 3); sem ela, o corpus inteiro filtrado aqui.
-        const c3 = await paginaDeIdeiasDaC3(db, corpusStaleMaxMin(), { status, ordenarPorApoios, limite, offset });
-        let arr: IdeiaResumo[];
+        const pedido = ordemDasIdeias(params.ordenarPor, params.ordem);
+        const c3 = await paginaDeIdeiasDaC3(db, corpusStaleMaxMin(), { status, ordenacao: pedido, limite, offset });
+        let arr: IdeiaDaLista[];
+        let temValor: boolean;
         let total: number;
         let meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"];
         if (c3) {
           arr = c3.items;
+          temValor = c3.temValor;
           total = c3.total ?? c3.items.length;
           meta = c3.meta;
         } else {
           const r = await resolveList(
             db, "ideias", corpusStaleMaxMin(),
-            () => listarIdeiasInternal({ limite: 100 }),
+            () => listarIdeiasInternal({ limite: Number.MAX_SAFE_INTEGER }),
             undefined, CORPUS_RESOLVE,
           );
           meta = r.meta;
-          arr = r.items as IdeiaResumo[];
-          if (status) arr = arr.filter((i) => i.status === status);
-          if (ordenarPorApoios) arr = [...arr].sort((a, b) => compararContagem(a.apoios, b.apoios, ordenarPorApoios === "asc") || b.id - a.id);
+          arr = r.items as IdeiaDaLista[];
+          if (status) arr = arr.filter(i => i.status === status);
+          arr = [...arr].sort(ordenarIdeias(pedido).comparar);
+          temValor = arr[0]?.[pedido.campo] != null;
           total = arr.length;
           arr = arr.slice(offset, offset + limite);
         }
-        // Derivado na SAÍDA, nunca no corpus: `IdeiaResumo` é o payload persistido (hash estável).
-        const ideias = arr.map((i) => ({ ...i, dataCriacaoEstimada: estimarCriacaoIdeia(i.dataPublicacao) }));
-        const pagina = cabecalhoDaLista(meta, total, ideias.length, limite, params.pagina ?? 1, "ideias");
-        if (ideias.some(i => i.apoios == null || i.status == null))
-          avisoAdicional(pagina, "Apoios ou situações ausentes ficam nulos. Contagens desconhecidas ficam ao fim da ordenação por apoios.");
+        const ideias = arr.map(i => ({
+          ...i, apoios: i.apoios ?? null, dataProposta: i.dataProposta ?? null,
+          dataCriacaoEstimada: estimarCriacaoIdeia(i.dataPublicacao),
+        }));
+        const num = params.pagina ?? 1;
+        const pagina = cabecalhoDaLista(meta, total, ideias.length, limite, num, "ideias");
+        const avisos = [pagina.aviso];
+        if (pagina.total == null && offset + limite < total) avisos.push(`Use pagina=${num + 1} para continuar na amostra.`);
+        let ordenacao = pedido;
+        if (params.ordenarPor === "comentarios") {
+          avisos.push("A fonte não publica comentários de ideias. Critério sem efeito, lista em ID decrescente.");
+        } else if (pedido.campo !== "id" && total && !temValor) {
+          ordenacao = ordemDasIdeias();
+          avisos.push(`Sem ${pedido.campo} neste recorte. Critério sem efeito, lista em ID decrescente.`);
+        } else if (pedido.campo !== "id") {
+          avisos.push(`Ordem por ${pedido.campo}. Valores ausentes ficam no fim e empates seguem ID decrescente.`);
+        }
+        if (ideias.some(i => i.apoios == null || i.status == null)) avisos.push("Apoios ou situações ausentes ficam nulos.");
+        if (meta.possivelDesatualizacao) avisos.push("A cópia do acervo pode estar desatualizada.");
+        const aviso = avisos.filter(Boolean).join(" ");
         return resultWithProvenance(
           {
-            ...pagina,
+            ...pagina, ordenacao, ...(aviso ? { aviso } : {}),
             ideias: tagUntrustedList("ideias", ideias as unknown as Record<string, unknown>[]),
             avisoDatas: AVISO_DATAS_IDEIA,
             meta,
