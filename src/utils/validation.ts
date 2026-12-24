@@ -1,6 +1,5 @@
 /** Shared validation helpers and response builders. */
 
-import { incr } from "../metrics.js";
 import { logger } from "./logger.js";
 import { anexarClasse, CLASSE_DO_ERRO, type ErrorClass } from "../call-shape.js";
 
@@ -22,7 +21,6 @@ function defaultHint(isRetryable: boolean): string {
  * pelo tipo da exceção). Não exportado de propósito — ver `toolError`.
  */
 function envelopeDeErro(message: string, isRetryable: boolean, hint?: string, retryAfterSeconds?: number) {
-  incr("toolErrors");
   const payload = {
     error: message, retryable: isRetryable, hint: hint ?? defaultHint(isRetryable),
     ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),

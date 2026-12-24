@@ -142,7 +142,10 @@ async function runCachedFetch<T>(
     return lerOuBuscar(toolName, paramsHash, cacheKey, category, fetcher, signal);
   }
   const pendente = emCurso.get(cacheKey);
-  if (pendente) return aguardar<T>(cacheKey, pendente, signal);
+  if (pendente) {
+    incr("cacheShared");
+    return aguardar<T>(cacheKey, pendente, signal);
+  }
 
   const leitura: Leitura = { controle: new AbortController(), consumidores: new Set() };
   emCurso.set(cacheKey, leitura);

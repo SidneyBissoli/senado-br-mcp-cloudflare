@@ -1,21 +1,16 @@
 # Observabilidade — consultas de uso por tool (Vetor B)
 
-Desenho da camada de **consumo** das métricas de uso do servidor. A coleta já existe
-(`src/instrument.ts` grava em Analytics Engine, dataset `senado_mcp_tool_calls`, bindado em
-`wrangler.toml` como `SENADO_ANALYTICS`); o que falta é consultar/expor essa série. Este doc
-define o modelo de dados, o mecanismo para incluir a dimensão **cache-vs-live** (`fromCache`)
-sem PII, e as consultas SQL.
-
-Origem: guia §2 (`docs/_local/guia_melhorias_mcps.md`, planejamento local). Privacidade (LGPD) é bloqueante: só nome da
-tool, desfecho ok/erro, classe de cache e contadores — nunca parâmetros, conteúdo de consulta
-ou qualquer dado pessoal (ver `src/instrument.ts:18-20`).
+O Worker grava no dataset `senado_mcp_tool_calls` quando existe o binding
+`SENADO_ANALYTICS`. Os relatórios agregam essas linhas por ferramenta e por
+classe de cache. O contêiner institucional também pode operar sem esse binding.
 
 ## Modelo de dados
 
-**Hoje** (`instrument.ts` → `writeDataPoint`): `indexes:[name]` · `blobs:[name, ok|error]` ·
-`doubles:[isError]`.
-
-**Proposta** (acrescenta a dimensão de cache — só contadores e rótulos, zero PII):
+O resumo abaixo cobre as colunas de contagem. Para os demais campos e as regras
+de privacidade, consulte `src/instrument.ts`. A instrumentação grava uma linha
+por execução de ferramenta. Na camada HTTP há também linhas de protocolo e
+recusas anteriores ao callback, com classe de cache vazia e `double2` a
+`double5` zerados.
 
 | Coluna AE | Conteúdo | Cardinalidade |
 |---|---|---|
@@ -23,17 +18,51 @@ ou qualquer dado pessoal (ver `src/instrument.ts:18-20`).
 | `blob2` | desfecho: `ok` \| `error` | 2 |
 | `blob3` | classe de cache do call: `cached` \| `live` \| `partial` \| `none` | 4 |
 | `double1` | flag de erro (0/1) | — |
-| `double2` | nº de fetches upstream no call | — |
+| `double2` | leituras via cache concluídas para este consumidor | — |
 | `double3` | nº servidos do cache (`fromCache===true`) | — |
+| `double4` | idas lógicas no coletor desta chamada | — |
+| `double5` | tentativas do Worker, incluindo repetições do próprio Worker | — |
+| `blob11` | anomalias do coletor | — |
 
-Classe de cache por chamada (uma tool pode fazer N fetches — ex.: `obter_materia/detalhe` faz 3):
+Uma chamada pode consultar várias chaves. A classe resume as leituras concluídas.
 
-- `none` — 0 fetches via cache (ex.: tools e-Cidadania que leem D1 direto)
-- `cached` — todos os fetches vieram do cache
-- `live` — nenhum veio do cache
+- `none` — nenhuma leitura concluída via cache (ex.: tools e-Cidadania que leem D1 direto)
+- `cached` — todas vieram do cache
+- `live` — nenhuma veio do cache
 - `partial` — misto
 
-`double2`/`double3` permitem a razão **fetch-level** agregável (mais robusta que a categórica).
+O alias histórico `upstream_fetches` nos relatórios representa `double2`.
+Uma falha antes do retorno de `cachedFetchWithMeta` não o incrementa. Numa
+agenda compartilhada sem acerto, cada consumidor que recebe a resposta grava
+`live` e uma leitura. Só quem iniciou a ida tem a medição de rede. Se o
+iniciador desiste, seu ponto pode sair antes do fim da leitura. A classe
+`shared` e uma sexta coluna numérica ficam fora deste contrato.
+
+## Contadores de /metrics por instância
+
+- `toolCalls` conta entradas nos callbacks. `toolErrors` e `perTool` contam o
+  resultado final uma vez, inclusive exceção ou retorno com `isError`.
+  Construir um envelope descartado não gera erro. Recusas anteriores ao
+  callback ficam fora desses contadores.
+- `cacheLookups` soma acertos L0, acertos L1, faltas e `cacheShared`. A adesão
+  à leitura pendente da agenda conta no instante da espera, mesmo com
+  desistência posterior. A falta conta mesmo se a busca falhar.
+- `upstreamTrips` conta idas iniciadas pelas APIs e pelo portal no transporte
+  comum. `upstreamInvocations` conta invocações desse transporte, inclusive
+  falhas e recusas da fila. A diferença em uma janela sem trabalho pendente
+  mede as repetições do Worker nesse caminho.
+- `upstreamQueueRetries` conta respostas da fila com `X-MCP-Repetiu: 1`,
+  inclusive em falhas. `upstreamRetries` conserva a soma das repetições de
+  `upstreamFetch` com esses reenvios informados. Evite somar os dois contadores.
+  Uma invocação da fila pode gerar zero, um ou vários despachos. Sem o
+  cabeçalho, só os registros da fila permitem verificar o reenvio.
+- `upstreamCalls` preserva o recorte anterior das APIs, com leitura concluída
+  antes do parse e os 404 tratados. `upstreamErrors` cobre as falhas já
+  classificadas no adaptador. Não use a soma para estimar idas.
+
+Os contadores reiniciam com a instância. Tarefas fora de uma ferramenta podem
+usar o transporte. Compare os valores com o coletor em um intervalo isolado e
+leve em conta a mudança na cobertura de erros e reenvios ao comparar versões.
 
 ## Captura de `fromCache` (sem poluir a resposta)
 
@@ -94,7 +123,7 @@ ORDER BY calls DESC
 LIMIT 25
 ```
 
-### C) Cache-vs-live por tool — requer a captura de `fromCache`
+### C) Cache por ferramenta
 
 ```sql
 SELECT blob1                                            AS tool,
@@ -109,7 +138,7 @@ GROUP BY tool
 ORDER BY calls DESC
 ```
 
-### D) Distribuição de classe de cache — requer a captura de `fromCache`
+### D) Distribuição de classe de cache
 
 ```sql
 SELECT blob1 AS tool, blob3 AS cache_class, SUM(_sample_interval) AS calls

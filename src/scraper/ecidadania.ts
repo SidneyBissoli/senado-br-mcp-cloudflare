@@ -13,7 +13,7 @@
 import { UpstreamError as PkgUpstreamError } from "@sbissoli/mcp-upstream";
 import { UPSTREAM_TIMEOUT_MS } from "../types.js";
 import { USER_AGENT } from "../version.js";
-import { CorpoForaDoPrazoError, PrazoDoCorpo, upstreamCall, upstreamIo } from "../throttle/upstream.js";
+import { CorpoForaDoPrazoError, PrazoDoCorpo, upstreamResponse, upstreamIo } from "../throttle/upstream.js";
 import type { ErrorClass } from "../call-shape.js";
 import { eventoEmAberto, situacaoDaClasse, situacaoDoId } from "./evento-situacao.js";
 import { apagarComMotivo, lerBrNum, mesclarCampo } from "./mesclar.js";
@@ -134,7 +134,7 @@ async function idaEcidadania(path: string, headers: Record<string, string>, rotu
     ecidadaniaFetchError(`${rotulo}: timeout (${(prazoMs ?? UPSTREAM_TIMEOUT_MS) / 1000}s) ao acessar ${path}`, true, "fonte");
   let resp: Response;
   try {
-    resp = await upstreamCall().response(url, {
+    resp = await upstreamResponse(url, {
       headers, signal: prazo.signal,
       // Com prazo curto, uma tentativa por ida: quem repete é `fetchPage`, e o corpo ainda cabe no prazo.
       ...(prazoMs === undefined ? {} : { timeoutMs: prazoMs, retries: 0 }),
