@@ -4144,7 +4144,7 @@
         "readOnlyHint": true,
         "title": "Listar contratações"
       },
-      "description": "Lista, conforme `tipo`, atas de registro de preço, notas de empenho ou menores aprendizes do Senado, com filtro textual opcional aplicado no Worker sobre todos os campos. Retorna `{ tipo, count, total, registros }`; para `atas_registro_preco`/`notas_empenho` cada registro segue o formato de contrato (`id`, `numero`, `objeto`, `empresa`, `subEspecie`, `vigencia`...), enquanto `menores_aprendizes` vêm como registros brutos da API (campos não normalizados). Ordenação por `ordem` sobre a sequência de id do upstream: `desc` (padrão) = mais recentes primeiro, `asc` = mais antigos primeiro; `offset` pula registros para paginar a cauda. Limitado a `limite` (padrão 50, máx. 100), com `aviso` ao truncar; `tipo` sem registros retorna lista vazia. Para aprofundar uma ata/empenho, use o `id` em `senado_contratacao_detalhe`.",
+      "description": "Lista, conforme `tipo`, atas de registro de preço, notas de empenho ou menores aprendizes do Senado, com filtro textual opcional aplicado no Worker sobre todos os campos. Retorna `{ tipo, count, total, registros }`; para `atas_registro_preco`/`notas_empenho` cada registro segue o formato de contrato (`id`, `numero`, `objeto`, `empresa`, `subEspecie`, `vigencia`...), enquanto `menores_aprendizes` vêm como registros brutos da API (campos não normalizados). Por padrão, `ordenarPor=registro` segue a sequência da fonte (asc) ou a inverte (desc, padrão), sem inferir datas. Para atas e notas, use `ordenarPor=assinatura` e `ordem=asc` para a assinatura mais antiga ou `desc` para a mais recente. Datas ausentes ou inválidas ficam no fim, com desempate por ID crescente. `offset` pula registros após ordenar. Limitado a `limite` (padrão 50, máx. 100), com `aviso` ao truncar; `tipo` sem registros retorna lista vazia. Para aprofundar uma ata/empenho, use o `id` em `senado_contratacao_detalhe`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -4169,10 +4169,19 @@
           },
           "ordem": {
             "default": "desc",
-            "description": "desc = mais recentes primeiro (padrão); asc = mais antigos primeiro (ordem de id do upstream)",
+            "description": "asc = crescente, desc = decrescente (padrão)",
             "enum": [
               "asc",
               "desc"
+            ],
+            "type": "string"
+          },
+          "ordenarPor": {
+            "default": "registro",
+            "description": "Sequência da fonte ou data de assinatura (apenas atas e notas)",
+            "enum": [
+              "registro",
+              "assinatura"
             ],
             "type": "string"
           },

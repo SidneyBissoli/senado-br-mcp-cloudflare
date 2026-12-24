@@ -128,10 +128,9 @@ describe("matchesFiltroCampo (BUG-004/035)", () => {
 });
 
 describe("ordenarEPaginar (achado #2 / P63)", () => {
-  // Upstream lists come id-ascending (oldest first); desc must put the most recent first.
   const lista = [1, 2, 3, 4, 5];
 
-  it("desc reverses so the most recent (last upstream) come first", () => {
+  it("desc reverses the upstream sequence", () => {
     expect(ordenarEPaginar(lista, "desc", 0, 3)).toEqual([5, 4, 3]);
   });
 

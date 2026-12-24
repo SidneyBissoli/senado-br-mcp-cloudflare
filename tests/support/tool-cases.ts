@@ -1000,7 +1000,7 @@ export const TOOL_CASES: ToolCase[] = [
     tool: "senado_contratacoes_lista",
     args: { tipo: "notas_empenho", ordem: "asc", limite: 2 },
     fontes: ["adm"],
-    protege: "a nota de empenho mais antiga é a de id 1 (2016)",
+    protege: "o primeiro registro da sequência da fonte tem id 1 (2016)",
     check: (s) => {
       assert.equal(s.registros[0].id, 1);
       assert.equal(s.registros[0].numero, "020001000012016NE800428");
