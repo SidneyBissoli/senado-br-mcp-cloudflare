@@ -347,7 +347,8 @@ export function parseLicenca(l: any) {
   return {
     codigo: parseInt(l.Codigo || "0") || null,
     dataInicio: l.DataInicio || null,
-    dataFim: l.DataFim || l.DataFimPrevista || null,
+    dataFim: l.DataFim || null,
+    dataFimPrevista: l.DataFimPrevista || null,
     sigla: l.SiglaTipoAfastamento || null,
     descricao: l.DescricaoTipoAfastamento || l.DescricaoFinalidade || l.Descricao || null,
   };
@@ -745,7 +746,7 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // A4. senado_senador_historico (licencas | comissoes | cargos | historico-academico | filiacoes | profissoes)
   server.tool(
     "senado_senador_historico",
-    "Histórico funcional de um senador conforme o parâmetro `tipo`. Valores: `licencas` (itens com `dataInicio`/`dataFim`/`descricao`), `comissoes` (`sigla`/`nome`/`casa`/`participacao`/datas), `cargos` (`comissao`/`cargo`/datas), `historico-academico` (cursos, registros brutos da API), `filiacoes` (`partido`/`nomePartido`/`dataFiliacao`/`dataDesfiliacao`) e `profissoes` (`nome`). Retorna `{ codigoSenador, tipo, count, itens }`, com a forma de cada item dependente do `tipo`; tipos sem registros para o senador retornam `count` 0 e `itens` vazio. Requer `codigoSenador` (obtenha via `senado_listar_senadores`). Para dados biográficos e mandatos use `senado_obter_senador`. Ex.: `{ codigoSenador: 4994, tipo: 'filiacoes' }` → histórico de partidos do senador.",
+    "Histórico funcional de um senador conforme o parâmetro `tipo`. Valores: `licencas` (`dataInicio`, `dataFim` registrado, `dataFimPrevista` e `descricao`. Só previsão deixa `dataFim` nulo), `comissoes` (`sigla`/`nome`/`casa`/`participacao`/datas), `cargos` (`comissao`/`cargo`/datas), `historico-academico` (cursos, registros brutos da API), `filiacoes` (`partido`/`nomePartido`/`dataFiliacao`/`dataDesfiliacao`) e `profissoes` (`nome`). Retorna `{ codigoSenador, tipo, count, itens }`, com a forma de cada item dependente do `tipo`; tipos sem registros para o senador retornam `count` 0 e `itens` vazio. Requer `codigoSenador` (obtenha via `senado_listar_senadores`). Para dados biográficos e mandatos use `senado_obter_senador`. Ex.: `{ codigoSenador: 4994, tipo: 'filiacoes' }` → histórico de partidos do senador.",
     {
       codigoSenador: z.number().int().positive().describe("Código único do senador"),
       tipo: z.enum(["licencas", "comissoes", "cargos", "historico-academico", "filiacoes", "profissoes"]).describe("Qual histórico consultar"),
@@ -799,7 +800,12 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
           retrieved_at: fetchedAt,
         });
         return resultWithProvenance(
-          { codigoSenador: params.codigoSenador, tipo: params.tipo, count: itens.length, itens },
+          {
+            codigoSenador: params.codigoSenador, tipo: params.tipo, count: itens.length, itens,
+            ...(params.tipo === "licencas" && itens.length > 0 && {
+              criterioDatas: "dataFim indica o término registrado da licença. dataFimPrevista é só uma previsão. Para confirmar exercício, confira os períodos em senado_obter_senador.",
+            }),
+          },
           prov,
         );
       } catch (e) {

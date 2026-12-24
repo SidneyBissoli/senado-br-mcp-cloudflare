@@ -343,7 +343,7 @@ describe("contract: /senador/{codigo}/licencas", () => {
       expect(l.sigla.length).toBeGreaterThan(0);
       expect(typeof l.descricao).toBe("string");
       expect(l.descricao.length).toBeGreaterThan(0);
-      // dataFim falls back DataFim -> DataFimPrevista; an open leave may have neither
+      if (l.dataFimPrevista !== null) expect(l.dataFimPrevista).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       if (l.dataFim !== null) expect(l.dataFim).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
