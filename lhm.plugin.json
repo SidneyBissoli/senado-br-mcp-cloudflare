@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "4.8.4",
+  "version": "4.8.5",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -21719,22 +21719,37 @@
         "readOnlyHint": true,
         "title": "Requerimentos de CPI"
       },
-      "description": "Lista requerimentos de uma CPI (Comissão Parlamentar de Inquérito) em atividade, pela `siglaCpi`, com paginação por `pagina` (índice baseado em 0, definido pelo upstream). Retorna `{ siglaCpi, pagina, count, requerimentos }`, onde `requerimentos` é a lista de registros brutos da página (campos conforme a API: tipicamente número, data, ementa, autor e situação do requerimento). `count` é o tamanho da página; uma página além do total retorna `count` 0 — use isso para saber que as páginas acabaram. Descubra as siglas via `senado_listar_comissoes` com `tipo=cpi`. Limitação conhecida: o endpoint upstream costuma responder vazio mesmo para CPIs em atividade, e não há fonte alternativa limpa na API; nesses casos o retorno traz `count` 0 e um campo `aviso` explicando — não interprete lista vazia como certeza de que a CPI não possui requerimentos.",
+      "description": "Lista requerimentos pela sigla da CPI em atividade (senado_listar_comissoes com tipo=cpi). Comece em pagina=0 e mantenha tamanho (5 a 30, padrão 20). recebidosNaPagina conta os registros da fonte nessa página e count os itens em requerimentos nesta parte. O total é desconhecido. Siga proximaParte na mesma página antes de tentar proximaPaginaPossivel com parte=1. Reúna fragmento.texto em ordem para recuperar um registro extenso. Uma página cheia pode ser a última. Uma página vazia não comprova ausência de requerimentos nem fim da lista.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "pagina": {
             "default": 0,
-            "description": "Página da lista (padrão: 0)",
-            "maximum": 9007199254740991,
+            "description": "Página na fonte, a partir de 0",
+            "maximum": 2147483647,
             "minimum": 0,
             "type": "integer"
           },
+          "parte": {
+            "default": 1,
+            "description": "Parte da mesma página, a partir de 1",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
           "siglaCpi": {
-            "description": "Sigla da CPI (ex: CPIVD, CPIPED)",
+            "description": "Sigla da CPI, como CPIVD ou CPIPED",
             "minLength": 3,
+            "pattern": "^[A-Za-z0-9-]+$",
             "type": "string"
+          },
+          "tamanho": {
+            "default": 20,
+            "description": "Registros por página na fonte",
+            "maximum": 30,
+            "minimum": 5,
+            "type": "integer"
           }
         },
         "required": [

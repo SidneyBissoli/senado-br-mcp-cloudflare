@@ -18,6 +18,7 @@ import { AGENDA_RESUMO, cachedFetch, cachedFetchWithMeta } from "../cache/manage
 import { upstreamFetch, UpstreamError } from "../throttle/upstream.js";
 import { toolError, errorFrom, ensureArray, safeInt, toBool, normalizeText } from "../utils/validation.js";
 import { colecaoOficial, digObjectRoot, RootNotFoundError } from "../utils/upstream-parse.js";
+import { paginarPorTamanho } from "../utils/paginar-tamanho.js";
 import { anexarClasse } from "../call-shape.js";
 import { avisoSemReuniao, ultimaRealizada, resumoDaReuniao, escolherReuniao, ehReuniaoInexistente, mensagemCodigoInexistente } from "./resolver-reuniao.js";
 import { NOTA_DERIVACAO_SOMAS, derivado, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
@@ -44,14 +45,53 @@ export const REQUERIMENTOS_CPI_AVISO_VAZIO =
   "para esse dado. A ausência de resultados aqui não significa necessariamente que a CPI " +
   "não possua requerimentos.";
 
-/**
- * Monta o payload de `senado_requerimentos_cpi`, anexando `aviso` quando a
- * lista vem vazia (upstream degenerado — ver REQUERIMENTOS_CPI_AVISO_VAZIO).
- */
-export function buildRequerimentosCpiResult(sigla: string, pagina: number, requerimentos: any[]) {
-  const count = requerimentos.length;
-  const payload: Record<string, unknown> = { siglaCpi: sigla, pagina, count, requerimentos };
-  if (count === 0) payload.aviso = REQUERIMENTOS_CPI_AVISO_VAZIO;
+const TAMANHO_CPI = 20;
+const PAGINA_MAX_CPI = 2_147_483_647; // int32 na API do Senado
+
+// O esquema da rota não descreve os campos dos itens. Não tomar a primeira
+// lista arbitrária (p.ex., documentos ou mensagens) como a página.
+function paginaDeRequerimentos(data: unknown) {
+  const envelope = (valor: unknown): valor is Record<string, unknown> =>
+    !!valor && typeof valor === "object" && !Array.isArray(valor) && !("erro" in valor || "error" in valor);
+  let lista = data;
+  if (envelope(lista)) lista = lista.requerimentos ?? lista.Requerimentos;
+  if (envelope(lista)) lista = lista.requerimento ?? lista.Requerimento;
+  return colecaoOficial(lista, [""], "requerimentos da CPI", envelope);
+}
+
+/** A fonte numera páginas desde zero. As partes locais só dividem uma página
+ * extensa e nunca alteram o tamanho ou a posição da consulta na fonte. */
+export function buildRequerimentosCpiResult(
+  sigla: string, pagina: number, requerimentos: unknown[], tamanho = TAMANHO_CPI, parte = 1,
+) {
+  const recebidosNaPagina = requerimentos.length;
+  const bloco = paginarPorTamanho(requerimentos, Math.max(recebidosNaPagina, 1), parte, "requerimentos");
+  const { primeiroRegistro, fragmento, proximaPagina: proximaParte } = bloco;
+  const proximaPaginaPossivel = !proximaParte && recebidosNaPagina === tamanho && pagina < PAGINA_MAX_CPI
+    ? pagina + 1 : null;
+  const payload: Record<string, unknown> = {
+    siglaCpi: sigla, pagina, tamanho, recebidosNaPagina, total: null, parte, primeiroRegistro,
+    count: bloco.count, requerimentos: bloco.itens, fragmento, proximaParte, proximaPaginaPossivel,
+  };
+  const avisos: string[] = [];
+  if (fragmento) {
+    avisos.push(`Registro ${primeiroRegistro} em JSON. Concatene fragmento.texto em ordem até fim=total e leia o JSON para obter a íntegra.`);
+  }
+  if (proximaParte) {
+    avisos.push(`Continue a mesma página com pagina=${pagina}, tamanho=${tamanho} e parte=${proximaParte}.`);
+  } else if (!recebidosNaPagina) {
+    avisos.push(pagina === 0 ? REQUERIMENTOS_CPI_AVISO_VAZIO :
+      `A página ${pagina} veio vazia. A fonte pode responder sem dados mesmo para CPIs em atividade. Isso não confirma o fim da lista.`);
+  } else if (proximaPaginaPossivel !== null) {
+    avisos.push(`A página veio cheia. Pode haver mais requerimentos. Para verificar, tente pagina=${proximaPaginaPossivel} com a mesma sigla, tamanho=${tamanho} e parte=1.`);
+  } else if (recebidosNaPagina < tamanho) {
+    payload.orientacao = "Vieram menos requerimentos que o tamanho solicitado. Isso não confirma o fim da lista.";
+  } else if (recebidosNaPagina > tamanho) {
+    avisos.push("A fonte excedeu o tamanho solicitado. Não é possível determinar a próxima página com segurança.");
+  } else {
+    avisos.push("A página veio cheia e o número da página atingiu o limite da fonte. O total permanece desconhecido.");
+  }
+  if (avisos.length) payload.aviso = avisos.join(" ");
   return payload;
 }
 
@@ -687,55 +727,43 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   );
 
   // E7. senado_requerimentos_cpi
-  // The upstream returns HTTP 200 with an empty body when a CPI has no
-  // requerimentos, which upstreamFetch treats as an error — so this tool
-  // fetches directly and maps empty to an empty list.
   server.tool(
     "senado_requerimentos_cpi",
-    "Lista requerimentos de uma CPI (Comissão Parlamentar de Inquérito) em atividade, pela `siglaCpi`, com paginação por `pagina` (índice baseado em 0, definido pelo upstream). Retorna `{ siglaCpi, pagina, count, requerimentos }`, onde `requerimentos` é a lista de registros brutos da página (campos conforme a API: tipicamente número, data, ementa, autor e situação do requerimento). `count` é o tamanho da página; uma página além do total retorna `count` 0 — use isso para saber que as páginas acabaram. Descubra as siglas via `senado_listar_comissoes` com `tipo=cpi`. Limitação conhecida: o endpoint upstream costuma responder vazio mesmo para CPIs em atividade, e não há fonte alternativa limpa na API; nesses casos o retorno traz `count` 0 e um campo `aviso` explicando — não interprete lista vazia como certeza de que a CPI não possui requerimentos.",
+    "Lista requerimentos pela sigla da CPI em atividade (senado_listar_comissoes com tipo=cpi). Comece em pagina=0 e mantenha tamanho (5 a 30, padrão 20). recebidosNaPagina conta os registros da fonte nessa página e count os itens em requerimentos nesta parte. O total é desconhecido. Siga proximaParte na mesma página antes de tentar proximaPaginaPossivel com parte=1. Reúna fragmento.texto em ordem para recuperar um registro extenso. Uma página cheia pode ser a última. Uma página vazia não comprova ausência de requerimentos nem fim da lista.",
     {
-      siglaCpi: z.string().min(3).describe("Sigla da CPI (ex: CPIVD, CPIPED)"),
-      pagina: z.number().int().min(0).optional().default(0).describe("Página da lista (padrão: 0)"),
+      siglaCpi: z.string().trim().min(3).regex(/^[A-Za-z0-9-]+$/).describe("Sigla da CPI, como CPIVD ou CPIPED"),
+      pagina: z.number().int().min(0).max(PAGINA_MAX_CPI).optional().default(0).describe("Página na fonte, a partir de 0"),
+      tamanho: z.number().int().min(5).max(30).optional().default(TAMANHO_CPI).describe("Registros por página na fonte"),
+      parte: z.number().int().min(1).optional().default(1).describe("Parte da mesma página, a partir de 1"),
     },
     async (params) => {
       try {
         const sigla = params.siglaCpi.toUpperCase();
-        const pagina = params.pagina ?? 0;
-        const { value: requerimentos, fetchedAt } = await cachedFetchWithMeta<any[]>(
-          "senado_requerimentos_cpi",
-          { sigla, pagina },
-          CACHE_DYNAMIC,
+        const { pagina, tamanho, parte } = params;
+        const path = `/comissao/cpi/${sigla}/requerimentos`;
+        const consulta: Record<string, string> = { pagina: String(pagina) };
+        if (tamanho !== TAMANHO_CPI) consulta.tamanho = String(tamanho);
+        const { value: requerimentos, fetchedAt } = await cachedFetchWithMeta(
+          "senado_requerimentos_cpi", { baseUrl, sigla, pagina, tamanho }, CACHE_DYNAMIC,
           async () => {
-            // Pelo `upstreamFetch` desde a 3.11.0: antes era um `fetch` cru, sem
-            // token bucket, sem retry e fora da contagem do `retrieval`. O corpo
-            // vazio que esta rota devolve para CPI sem requerimentos vira `[]`
-            // aqui, porque o `upstreamFetch` o trata como resposta vazia (502).
-            let data: unknown;
             try {
-              data = await upstreamFetch(`/comissao/cpi/${sigla}/requerimentos`, { pagina: String(pagina) }, baseUrl);
+              return paginaDeRequerimentos(await upstreamFetch(path, consulta, baseUrl));
             } catch (e) {
-              if (e instanceof UpstreamError && /vazia/.test(e.message)) return [];
+              // O HTTP 200 sem corpo observado nesta rota recebe o aviso de lista vazia.
+              if (e instanceof UpstreamError && e.message.endsWith("Resposta upstream vazia")) return [];
               throw e;
             }
-            if (Array.isArray(data)) return data;
-            for (const v of Object.values(data as Record<string, unknown>)) {
-              if (Array.isArray(v)) return v;
-              if (v && typeof v === "object") {
-                for (const v2 of Object.values(v as Record<string, unknown>)) {
-                  if (Array.isArray(v2)) return v2;
-                }
-              }
-            }
-            return [data];
           },
         );
-        const prov = provenanceFor("SENADO_LEGIS", baseUrl, `/comissao/cpi/${sigla}/requerimentos`, {
-          dataset_id: `cpi=${sigla}; pagina=${pagina}`, retrieved_at: fetchedAt,
+        const dados = buildRequerimentosCpiResult(sigla, pagina, requerimentos, tamanho, parte);
+        if (parte > 1 && !dados.primeiroRegistro) {
+          return toolError(`A página ${pagina} não tem parte ${parte}. Informe parte=1 e siga proximaParte.`, "contrato");
+        }
+        const prov = provenanceFor("SENADO_LEGIS", baseUrl, `${path}.json?${new URLSearchParams(consulta)}`, {
+          dataset_id: `cpi=${sigla}; pagina=${pagina}; tamanho=${tamanho}`, retrieved_at: fetchedAt,
         });
-        return resultWithProvenance(
-          buildRequerimentosCpiResult(sigla, pagina, requerimentos as any[]),
-          prov,
-        );
+        return resultWithProvenance(dados, derivado(prov,
+          "Contagem dos registros recebidos na página e dos itens entregues nesta parte. A sugestão de outra página depende do tamanho solicitado."));
       } catch (e) {
         return errorFrom(e, "Erro ao obter requerimentos da CPI");
       }
