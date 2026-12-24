@@ -276,7 +276,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       }
 
       function asText(value) {
-        if (value === null || value === undefined || value === "") return "Nao informado";
+        if (value === null || value === undefined || value === "") return "Não informado";
         if (typeof value === "boolean") return value ? "Sim" : "Nao";
         if (typeof value === "number") return new Intl.NumberFormat("pt-BR").format(value);
         if (Array.isArray(value)) return value.length + " itens";
@@ -332,6 +332,13 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
 
       function renderNotices(data, parent) {
         const messages = new Set();
+        if (Array.isArray(data.ideias) && data.ordenacao) {
+          const { campo, ordem } = data.ordenacao;
+          const criterio = campo === "dataProposta" ? "data da proposta" : campo === "apoios" ? "apoios" : campo === "id" ? "ID" : null;
+          if (criterio && (ordem === "asc" || ordem === "desc")) {
+            messages.add("Ordem " + (ordem === "asc" ? "crescente" : "decrescente") + " por " + criterio + ".");
+          }
+        }
         for (const [key, value] of Object.entries(data)) {
           if (/^aviso/i.test(key)) {
             for (const text of Array.isArray(value) ? value : [value]) {
@@ -353,7 +360,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       function metricEntries(data, collection) {
         const skip = new Set(collection ? [collection[0]] : []);
         const metrics = publicEntries(data)
-          .filter(([key, value]) => !skip.has(key) && (typeof value === "number" || typeof value === "boolean" || typeof value === "string"))
+          .filter(([key, value]) => !skip.has(key) && !/^aviso/i.test(key) && (typeof value === "number" || typeof value === "boolean" || typeof value === "string"))
           .slice(0, 4);
         if (collection && !metrics.some(([key]) => key === "count")) {
           metrics.unshift(["itens", collection[1].length]);
@@ -361,10 +368,12 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
         return metrics.slice(0, 4);
       }
 
-      function detailEntries(record) {
+      // A data da proposta pode vir depois das nove primeiras chaves. O prazo é outro campo.
+      const ideaKeys = ["id", "dataProposta", "dataPublicacao", "apoios", "status", "url", "autorUf", "plConvertido", "descricao"];
+      function detailEntries(record, keys) {
         if (!record || typeof record !== "object" || Array.isArray(record)) return [];
         const seen = new Set();
-        const prioritized = priorityDetailKeys
+        const prioritized = keys
           .filter((key) => Object.prototype.hasOwnProperty.call(record, key) && record[key] !== undefined)
           .map((key) => {
             seen.add(key);
@@ -384,13 +393,16 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
           card.appendChild(el("p", "item-title", titleFromRecord(row, "Item " + (index + 1))));
 
           const grid = el("div", "kv");
-          const entries = detailEntries(row);
+          const ideia = collection?.[0] === "ideias";
+          const entries = detailEntries(row, ideia ? ideaKeys : priorityDetailKeys);
           if (entries.length === 0) {
             grid.appendChild(el("span", "k", "Valor"));
             grid.appendChild(el("span", "v", asText(row)));
           } else {
             for (const [key, value] of entries) {
-              grid.appendChild(el("span", "k", labelFor(key)));
+              const label = ideia && key === "dataProposta" ? "Data da proposta" :
+                ideia && key === "dataPublicacao" ? "Prazo para apoios" : labelFor(key);
+              grid.appendChild(el("span", "k", label));
               grid.appendChild(el("span", "v", asText(value)));
             }
           }
