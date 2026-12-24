@@ -422,7 +422,13 @@ export function cabecalhoDaLista(
   dica?: string,
 ): { total: number | null; count: number; pagina: number; aviso?: string } {
   const m = meta as { amostraParcial?: boolean; aviso?: string } | null;
-  if (m?.amostraParcial) return { total: null, count, pagina, ...(m.aviso ? { aviso: m.aviso } : {}) };
+  if (m?.amostraParcial) {
+    // O tamanho após os filtros serve só para navegar nos destaques disponíveis.
+    const mais = count > 0 && pagina * limite < total;
+    const aviso = [m.aviso, mais && `Use pagina=${pagina + 1} com os mesmos filtros e limite para continuar na amostra.`]
+      .filter(Boolean).join(" ");
+    return { total: null, count, pagina, ...(aviso ? { aviso } : {}) };
+  }
   return cabecalhoDePagina(total, count, limite, pagina, rotulo, dica);
 }
 
@@ -690,7 +696,6 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const num = params.pagina ?? 1;
         const pagina = cabecalhoDaLista(meta, total, ideias.length, limite, num, "ideias");
         const avisos = [pagina.aviso];
-        if (pagina.total == null && offset + limite < total) avisos.push(`Use pagina=${num + 1} para continuar na amostra.`);
         let ordenacao = pedido;
         if (params.ordenarPor === "comentarios") {
           avisos.push("A fonte não publica comentários de ideias. Critério sem efeito, lista em ID decrescente.");

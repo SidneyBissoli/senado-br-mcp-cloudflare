@@ -786,7 +786,11 @@ describe("cabecalhoDaLista — amostra ao vivo não passa por universo (3.33.1)"
 
   it("amostra parcial: total null e o aviso DA AMOSTRA no topo, nunca 'Exibindo 3 de 5'", () => {
     const meta = { fonte: "ao-vivo", amostraParcial: true, aviso: "Lista PARCIAL: ..." };
-    expect(cabecalhoDaLista(meta, 5, 3, 3, 1, "consultas")).toEqual({ total: null, count: 3, pagina: 1, aviso: "Lista PARCIAL: ..." });
+    expect(cabecalhoDaLista(meta, 5, 3, 3, 1, "consultas")).toEqual({
+      total: null, count: 3, pagina: 1,
+      aviso: "Lista PARCIAL: ... Use pagina=2 com os mesmos filtros e limite para continuar na amostra.",
+    });
+    expect(cabecalhoDaLista(meta, 5, 2, 3, 2, "consultas")).toEqual({ total: null, count: 2, pagina: 2, aviso: meta.aviso });
   });
 });
 

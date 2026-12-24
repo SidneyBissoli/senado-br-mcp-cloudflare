@@ -103,18 +103,16 @@ export function avisoAmostraParcial(n: number, motivo: string): string {
       : "o acervo do projeto está indisponível ou desatualizado neste momento";
   const onde =
     motivo === "d1-indisponivel"
-      ? ` O conjunto completo é servido pelo servidor hospedado (${SERVIDOR_HOSPEDADO_MCP}).`
+      ? ` Consulte também o acervo disponível no servidor hospedado (${SERVIDOR_HOSPEDADO_MCP}).`
       : motivo === "d1-falhou"
-        ? " A leitura do acervo falhou agora (falha passageira do banco): repita a chamada em instantes para o conjunto completo."
+        ? " A leitura do acervo falhou agora (falha passageira do banco): repita a chamada em instantes para consultar o acervo."
         : "";
   return (
-    `Lista PARCIAL: ${porque}, então esta resposta ` +
+    `Lista PARCIAL: ${porque}. ` +
     (n === 0
-      ? "não traz nenhum item — a leitura ao vivo do portal e-Cidadania não cobre este recorte, e a lista vazia NÃO significa que ele não exista. "
-      : `traz só ${n === 1 ? "o item" : `os ${n} itens`} em destaque no portal e-Cidadania agora, não o conjunto completo. `) +
-    "Itens encerrados, convertidos ou removidos não " +
-    "aparecem aqui, e contagens, rankings e análises valem só para esta amostra — não afirme que não existem " +
-    `outros.${onde}`
+      ? "O portal e-Cidadania não trouxe destaques para este recorte. A lista vazia NÃO significa que ele não exista. "
+      : `A amostra reúne ${n === 1 ? "o item" : `os ${n} itens`} em destaque no portal e-Cidadania antes dos filtros e da paginação. `) +
+    `Contagens, rankings e análises valem só para esta amostra. Pode haver outros resultados.${onde}`
   );
 }
 
