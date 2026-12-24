@@ -1,0 +1,25 @@
+name: Conferir filiações do DataSenado
+on:
+  schedule:
+    - cron: '37 15 * * 3'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  conferir:
+    if: github.repository == 'DataSenado/senado-br-mcp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Comparar revisões sem executar nem publicar o arquivo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          arquivo=src/data/filiacoes-partidarias.ts
+          local=$(gh api "repos/$GITHUB_REPOSITORY/contents/$arquivo?ref=master" --jq .sha)
+          original=$(gh api "repos/SidneyBissoli/senado-br-mcp-cloudflare/contents/$arquivo" --jq .sha)
+          if [[ -z "$local" || "$local" != "$original" ]]; then
+            echo "::error::Filiações divergentes. Revise a diferença e confira as mudanças na API do Senado antes de atualizar."
+            exit 1
+          fi

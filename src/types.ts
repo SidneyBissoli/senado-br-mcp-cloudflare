@@ -6,6 +6,7 @@ export interface Env {
     ler(corpo: ReadableStream<Uint8Array>): void;
   };
   /** Transporte privado opcional do container. */
+  ERRO_FERRAMENTA?: { fetch(request: Request): Promise<Response> };
   FILA_SENADO?: { fetch(request: Request): Promise<Response> };
   CACHE_KV: KVNamespace;
   ALLOWED_ORIGIN?: string;

@@ -220,6 +220,11 @@ export default {
     const doHandler = await (env.FILA_SENADO
       ? transporteSenado.run({
           fila: env.FILA_SENADO,
+          erroFerramenta: env.ERRO_FERRAMENTA && (() => {
+            // Pulso privado sem nome, parâmetros, resposta ou identificador da sessão.
+            ctx.waitUntil(env.ERRO_FERRAMENTA!.fetch(new Request("https://erro.invalid/"))
+              .then(() => undefined, () => undefined));
+          }),
           signal: request.signal,
           waitUntil: p => ctx.waitUntil(p),
         }, () => handler(request, env, ctx))

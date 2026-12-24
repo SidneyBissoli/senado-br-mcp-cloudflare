@@ -91,3 +91,18 @@ it("omite caminho e parâmetros dos logs durante repetição, erro e sucesso", a
     espera.mockRestore();
   }
 });
+
+it("não repete no Worker uma falha tardia do transporte de processos", async () => {
+  const inicio = Date.now();
+  const agora = vi.spyOn(Date, "now").mockReturnValue(inicio);
+  const origem = vi.fn(async () => {
+    agora.mockReturnValue(inicio + 6100);
+    return new Response(null, { status: 503 });
+  });
+  try {
+    await expect(consultar(origem)).rejects.toThrow();
+    expect(origem).toHaveBeenCalledTimes(1);
+  } finally {
+    agora.mockRestore();
+  }
+});

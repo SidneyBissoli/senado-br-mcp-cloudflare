@@ -39,6 +39,7 @@ import { classeAnexada, classifyError, classifyThrown, errorText, paramNames, ty
 import { incr, incrTool } from "./metrics.js";
 import { callCache, cacheClass, type CallCacheStats } from "./observability/call-context.js";
 import { colunasDeObtencao, type ColunasDeObtencao } from "@sbissoli/mcp-telemetry";
+import { transporteSenado } from "./throttle/transporte.js";
 import { currentRetrieval, withUpstreamCall } from "./throttle/upstream.js";
 
 /** Header the owner's MCP clients send (value = the SELF_MARKER secret). */
@@ -135,6 +136,9 @@ export function instrumentTool(
       // responde ANTES do callback, então a chamada não é contada nem como
       // chamada nem como erro. Medido em 10/09/2026 pelo /metrics: três
       // chamadas com argumento de forma errada não moveram o contador.
+      if (isError) {
+        try { transporteSenado.getStore()?.erroFerramenta?.(); } catch { /* telemetria opcional */ }
+      }
       recordToolCall(name, isError, stats, analytics, tag, classe, paramNames(args), "", obtencao);
       // Recibo desta requisicao: e contra ele que recordProtocolMethods
       // reconcilia. Fica no `finally` junto da gravacao, para os dois nunca

@@ -206,6 +206,16 @@ describe("decisões 1 e 4 — senado_reunioes_comissao lê por intervalos, até 
     expect(pedidas).toHaveLength(3);
   });
 
+  it("explica a janela sem reunião realizada e sugere até 31 dias sem nova leitura", async () => {
+    fonte(url => url.pathname.includes("lista/colegiados")
+      ? { ListaColegiados: { Colegiados: { Colegiado: [{ Sigla: "CAE", Codigo: "2" }] } } } : agenda());
+    const r = await chamar("senado_reuniao_comissao", { sigla: "CAE" });
+    expect(r.structuredContent.encontrada).toBe(false);
+    expect(r.structuredContent.aviso).toContain("17/10/2026 a 30/10/2026");
+    expect(r.structuredContent.aviso).toContain("senado_reunioes_comissao com sigla=CAE, dataInicio=20260930 e dataFim=20261030");
+    expect(pedidas.filter(p => p.includes("/agenda/"))).toHaveLength(2);
+  });
+
   it.each(["senado_reuniao_comissao", "senado_reunioes_comissao"])("%s diferencia sigla desconhecida", async nome => {
     fonte(url => url.pathname.includes("lista/colegiados")
       ? { ListaColegiados: { Colegiados: { Colegiado: [{ Sigla: "CAE", Codigo: "2" }] } } } : agenda());

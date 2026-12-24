@@ -440,6 +440,9 @@ export async function upstreamFetch(
   let falhasDaIda = 0;
   const retryOnDaIda = (ctx: RetryContext): boolean => {
     falhasDaIda++;
+    // O binding pode repetir um GET de processo sem cabeçalhos aos 6 s.
+    // Não sobrepor outra política de repetição no restante dos 10 s.
+    if (transporte && path === "/processo" && Date.now() - startTime >= 6000) return false;
     return retryUpstream(ctx);
   };
   const retriesFeitos = (attempts: number): void => {
@@ -517,7 +520,8 @@ export async function upstreamFetch(
   } finally {
     if (!transporte) inFlight--;
   }
-  const tentativasDaIda = falhasDaIda + 1;
+  const repetiuNaFila = transporte && response.headers.get("X-MCP-Repetiu") === "1";
+  const tentativasDaIda = falhasDaIda + 1 + Number(!!repetiuNaFila);
   retriesFeitos(tentativasDaIda);
   options.onHeaders?.(response.headers);
 

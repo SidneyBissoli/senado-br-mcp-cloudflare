@@ -603,8 +603,12 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
             const ultima = ultimaRealizada(candidatas);
             outrasReunioes = candidatas.filter(r => r.codigo !== ultima?.codigo).map(resumoDaReuniao);
             if (!ultima) {
-              const aviso = candidatas.length ? "Nenhuma reunião consta como realizada nos últimos 14 dias."
+              const resumo = candidatas.length ? "Nenhuma reunião consta como realizada nos últimos 14 dias."
                 : avisoSemReuniao(sigla, "nos últimos 14 dias");
+              const inicioAmpliado = somarDias(df, -REUNIOES_JANELA_MAX_DIAS);
+              const aviso = resumo + ` Período consultado de ${dataBR(di)} a ${dataBR(df)}.` +
+                ` Para ampliar a busca, use senado_reunioes_comissao com sigla=${sigla},` +
+                ` dataInicio=${paraCompacta(inicioAmpliado)} e dataFim=${paraCompacta(df)}.`;
               const prov = provenanceReunioesComissao(baseUrl, sigla, di, df, agenda.fetchedAt, df);
               return anexarClasse(resultWithProvenance({ encontrada: false, sigla, aviso, outrasReunioes }, prov),
                 { classe: "nao_encontrado" });
