@@ -616,7 +616,7 @@ function ideiaParaLista(linha: LinhaIdeiaC3, props?: ProposicaoDaIdeia[]): Ideia
   return { ...ideiaDaC3(linha, props), dataProposta: linha.dataProposta, apoios: linha.apoios };
 }
 
-/** O prefixo da projeção e as ideias novas do corpus usam a mesma ordem antes do recorte. */
+/** Intercala a janela da projeção com ideias novas do corpus na mesma ordem. */
 export async function paginaDeIdeiasDaC3(
   db: D1Database | undefined,
   staleMaxMin: number,
@@ -627,26 +627,36 @@ export async function paginaDeIdeiasDaC3(
   try {
     return await lerD1ComRetentativa("paginaDeIdeiasDaC3", async () => {
       const ordenacao = p.ordenacao ?? { campo: "id", ordem: "desc" };
-      const { sql, comparar } = ordenarIdeias(ordenacao);
+      const { sql, comparar, coluna } = ordenarIdeias(ordenacao);
       const onde = p.status ? "WHERE status = ?" : "";
-      const ate = p.offset + p.limite;
-      const stmt = db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ORDER BY ${sql} LIMIT ?`);
-      const rs = await (p.status ? stmt.bind(p.status, ate) : stmt.bind(ate)).all<LinhaIdeiaC3>();
       const extras = (await doCorpusForaDaC3(db, "ideias", T.ideias, "id"))
         .map((e) => ({ ...(e.payload as unknown as IdeiaDaLista), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }))
         .filter((i) => !p.status || i.status === p.status);
-      // Ordena e corta ANTES das proposições: elas são lidas só para a fatia (≤ 100 ids ligados no IN).
+      // Com E extras, a posição de cada linha da projeção aumenta de zero a E.
+      // As linhas anteriores a offset - E ficam antes da página mesmo no pior caso.
+      // Ordene só as chaves no banco. Traga o conteúdo apenas da janela que pode entrar.
+      const inicio = Math.max(0, p.offset - extras.length);
+      const deslocamento = p.offset - inicio;
+      const limite = deslocamento + p.limite;
+      const stmt = db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} WHERE id IN (
+        SELECT id FROM ${T.ideias} ${onde} ORDER BY ${sql} LIMIT ? OFFSET ?)`);
+      const rs = await (p.status ? stmt.bind(p.status, limite, inicio) : stmt.bind(limite, inicio)).all<LinhaIdeiaC3>();
       type Candidata = { item: IdeiaComOrigem; linha?: LinhaIdeiaC3 };
       const todas: Candidata[] = [...extras.map((item) => ({ item })), ...(rs.results ?? []).map((linha) => ({ item: ideiaParaLista(linha), linha }))];
       todas.sort((x, y) => comparar(x.item, y.item));
-      // Os ausentes ficam por último, logo o primeiro valor basta mesmo em páginas profundas.
-      const temValor = todas[0]?.item[ordenacao.campo] != null;
-      const fatia = todas.slice(p.offset, ate);
+      const fatia = todas.slice(deslocamento, deslocamento + p.limite);
       const props = await proposicoesDe(db, fatia.flatMap((c) => (c.linha ? [c.linha] : [])));
       const items = fatia.map((c) => (c.linha ? ideiaParaLista(c.linha, props.get(c.linha.id)) : c.item));
-      const contagem = db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde}`);
-      const n = (await (p.status ? contagem.bind(p.status) : contagem).first<{ n: number }>())?.n ?? 0;
-      return { items, temValor, total: Number(n) + extras.length, meta: { ...meta, itensDoCorpus: extras.length } };
+      // O aviso de ausência considera a consulta inteira, até numa página só de nulos.
+      // Se a janela já trouxe um valor, basta a contagem normal.
+      const valorNaJanela = todas[0]?.item[coluna] != null;
+      const conferir = inicio > 0 && !valorNaJanela && coluna !== "id";
+      const valores = conferir ? `, COUNT(${coluna}) AS preenchidos` : "";
+      const contagem = db.prepare(`SELECT COUNT(*) AS n${valores} FROM ${T.ideias} ${onde}`);
+      const totais = await (p.status ? contagem.bind(p.status) : contagem).first<{ n: number; preenchidos?: number }>();
+      const total = Number(totais?.n ?? 0) + extras.length;
+      const temValor = coluna === "id" ? total > 0 : valorNaJanela || Number(totais?.preenchidos ?? 0) > 0;
+      return { items, temValor, total, meta: { ...meta, itensDoCorpus: extras.length } };
     });
   } catch (e) {
     avisarFalhaDoD1("paginaDeIdeiasDaC3", e);

@@ -27,5 +27,5 @@ export function ordenarIdeias({ campo, ordem }: OrdemIdeias) {
     if (x === y) return b.id - a.id;
     return (x < y ? -1 : 1) * (ordem === "asc" ? 1 : -1);
   }
-  return { sql, comparar };
+  return { sql, comparar, coluna } as const;
 }
