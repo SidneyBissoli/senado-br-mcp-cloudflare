@@ -13,7 +13,7 @@ import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { errorFrom, ensureArray, safeInt } from "../utils/validation.js";
+import { errorFrom, ensureArray, safeInt, toolError } from "../utils/validation.js";
 import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND } from "../types.js";
 
@@ -44,12 +44,20 @@ export const VIDEOS_TAQUIGRAFIA_AVISO_VAZIO =
 
 /** Summarize a transcript block (quarto) without the full text. */
 export function parseQuartoResumo(q: any) {
+  return resumirQuarto(q, "");
+}
+
+function resumirQuarto(q: any, alvo: string) {
   const texto = typeof q.texto === "string" ? q.texto : "";
+  const posicao = alvo ? texto.toLowerCase().indexOf(alvo) : 0;
+  const margem = Math.max(0, Math.floor((TRECHO_LEN - alvo.length) / 2));
+  const inicio = Math.max(0, Math.min(posicao - margem, texto.length - TRECHO_LEN));
+  const fim = inicio + TRECHO_LEN;
   return {
     sequencia: safeInt(q.sequencia),
     dataInicio: q.dataInicio || null,
     dataFim: q.dataFim || null,
-    trecho: texto.slice(0, TRECHO_LEN) + (texto.length > TRECHO_LEN ? "…" : ""),
+    trecho: (inicio ? "…" : "") + texto.slice(inicio, fim) + (fim < texto.length ? "…" : ""),
     caracteres: texto.length,
     linkAudio: q.linkAudio || null,
   };
@@ -83,11 +91,11 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
   // N1. senado_notas_taquigraficas
   server.tool(
     "senado_notas_taquigraficas",
-    "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz o conteúdo integral de até 20 blocos por chamada (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` filtra blocos pelo nome citado. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
+    "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz o conteúdo integral de até 20 blocos por chamada (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
     {
       id: z.number().int().positive().describe("Código da sessão plenária ou da reunião de comissão"),
       tipo: z.enum(["sessao", "reuniao"]).optional().default("sessao").describe("sessao = plenário (padrão); reuniao = comissão"),
-      modo: z.enum(["resumo", "texto"]).optional().default("resumo").describe("resumo = blocos com trecho inicial; texto = transcrição integral dos blocos selecionados"),
+      modo: z.enum(["resumo", "texto"]).optional().default("resumo").describe("resumo = início do bloco ou trecho da menção; texto = transcrição integral dos blocos selecionados"),
       sequenciaInicio: z.number().int().min(1).optional().describe("Primeiro bloco a retornar (base 1); pagina o modo resumo e abre a janela do modo texto (padrão: 1)"),
       sequenciaFim: z.number().int().min(1).optional().describe("Último bloco no modo texto (ignorado no modo resumo); a janela é capada em 20 blocos por chamada"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("modo=resumo: máximo de blocos por chamada (padrão 20); o excedente é sinalizado em aviso"),
@@ -96,6 +104,11 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
     async (params) => {
       try {
         const tipo = params.tipo ?? "sessao";
+        const inicio = params.sequenciaInicio ?? 1;
+        const texto = params.modo === "texto";
+        if (texto && params.sequenciaFim != null && params.sequenciaFim < inicio) {
+          return toolError("No modo texto, informe sequenciaFim maior ou igual a sequenciaInicio.", "contrato");
+        }
         const path = `/taquigrafia/notas/${tipo}/${params.id}`;
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_notas_taquigraficas",
@@ -116,49 +129,41 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
         );
         const nt = (response as any)?.notasTaquigraficas ?? response;
         const quartosTodos = ensureArray(nt?.quartos);
-        let quartos = quartosTodos;
-        if (params.orador) {
-          const alvo = params.orador.toLowerCase();
-          quartos = quartos.filter((q: any) =>
-            typeof q.texto === "string" && q.texto.toLowerCase().includes(alvo));
+        const alvo = params.orador?.trim().toLowerCase() ?? "";
+        const quartos = quartosTodos
+          .filter((q: any) => !alvo || (typeof q.texto === "string" && q.texto.toLowerCase().includes(alvo)))
+          .sort((a: any, b: any) => safeInt(a.sequencia) - safeInt(b.sequencia));
+        const fim = Math.min(params.sequenciaFim ?? Infinity, inicio + MAX_QUARTOS_TEXTO - 1);
+        const restantes = quartos.filter((q: any) => safeInt(q.sequencia) >= inicio);
+        const selecionados = texto
+          ? restantes.filter((q: any) => safeInt(q.sequencia) <= fim)
+          : restantes.slice(0, params.limite ?? 20);
+        // A numeração pode começar depois de 1 e a busca pode deixar lacunas.
+        const proxima = restantes[selecionados.length];
+        const avisos: string[] = [];
+        if (!quartosTodos.length) avisos.push(NOTAS_TAQUIGRAFICAS_AVISO_VAZIO);
+        else if (!quartos.length) avisos.push("Nenhum bloco contém o trecho solicitado.");
+        else if (!restantes.length) avisos.push("Todos os blocos encontrados são anteriores ao início solicitado.");
+        if (alvo) avisos.push("O filtro orador encontra menções no texto. A menção não comprova autoria da fala.");
+        if (proxima) {
+          avisos.push(`Esta janela contém ${selecionados.length} de ${quartos.length} blocos. Continue com sequenciaInicio=${safeInt(proxima.sequencia)}` +
+            (texto && params.sequenciaFim != null ? " e retire ou ajuste sequenciaFim." : "."));
         }
-        const dados = {
-          id: params.id,
-          tipo,
-          sessao: nt?.dadosSessao || null,
-          data: nt?.data || null,
-          totalBlocos: quartos.length,
-          ...(quartosTodos.length === 0 ? { aviso: NOTAS_TAQUIGRAFICAS_AVISO_VAZIO } : {}),
-        };
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `${tipo}=${params.id}`,
           reference_period: nt?.data || undefined,
           retrieved_at: fetchedAt,
         });
-        if ((params.modo ?? "resumo") === "resumo") {
-          // OBS-1: resumo used to dump every block (77 blocks ≈ 30k chars). Window it.
-          const inicioR = params.sequenciaInicio ?? 1;
-          const limiteR = params.limite ?? 20;
-          const janela = quartos.filter((q: any) => safeInt(q.sequencia) >= inicioR);
-          const selecionadosR = janela.slice(0, limiteR);
-          return resultWithProvenance({
-            ...dados,
-            ...(janela.length > limiteR
-              ? { aviso: `Exibindo ${selecionadosR.length} de ${quartos.length} blocos (a partir de ${inicioR}). Avance com sequenciaInicio.` }
-              : {}),
-            blocos: selecionadosR.map(parseQuartoResumo),
-          }, prov);
-        }
-        const inicio = params.sequenciaInicio ?? 1;
-        const fim = Math.min(params.sequenciaFim ?? inicio + MAX_QUARTOS_TEXTO - 1, inicio + MAX_QUARTOS_TEXTO - 1);
-        const selecionados = quartos.filter((q: any) => {
-          const seq = safeInt(q.sequencia);
-          return seq >= inicio && seq <= fim;
-        });
         return resultWithProvenance({
-          ...dados,
-          intervalo: { sequenciaInicio: inicio, sequenciaFim: fim },
-          blocos: selecionados.map(parseQuartoTexto),
+          id: params.id,
+          tipo,
+          sessao: nt?.dadosSessao || null,
+          data: nt?.data || null,
+          totalBlocos: quartos.length,
+          ...(texto ? { intervalo: { sequenciaInicio: inicio, sequenciaFim: fim } } : {}),
+          ...(proxima ? { proximaSequencia: safeInt(proxima.sequencia) } : {}),
+          ...(avisos.length ? { aviso: avisos.join(" ") } : {}),
+          blocos: selecionados.map((q: any) => texto ? parseQuartoTexto(q) : resumirQuarto(q, alvo)),
         }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter notas taquigráficas");
