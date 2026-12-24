@@ -17184,10 +17184,18 @@
         "additionalProperties": false,
         "properties": {
           "codigo": {
-            "description": "Identificador interno da norma no acervo do Senado (inteiro > 0) — o campo `codigo` retornado por senado_buscar_legislacao. Não confundir com o número da lei: a Lei n. 14.133/2021 tem numero=14133, mas seu codigo interno é outro valor.",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991,
-            "type": "integer"
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              {
+                "pattern": "^[1-9][0-9]{0,15}$",
+                "type": "string"
+              }
+            ],
+            "description": "Passe o codigo de senado_buscar_legislacao como inteiro positivo ou o mesmo texto decimal, sem sinal nem zeros iniciais (até 9007199254740991). Use o código interno da norma, não o número da lei."
           }
         },
         "required": [

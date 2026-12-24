@@ -10,7 +10,7 @@ import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { toolError, errorFrom, buildParams, ensureArray } from "../utils/validation.js";
+import { codigoPositivo, dig, toolError, errorFrom, buildParams, ensureArray } from "../utils/validation.js";
 import { digArrayRoot } from "../utils/upstream-parse.js";
 import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND } from "../types.js";
@@ -86,7 +86,7 @@ export function registerLegislacaoTools(server: SenadoToolHost, baseUrl: string)
         const padrao = !qp.ano && !qp.numero && !qp.data;
         if (padrao) qp.ano = hojeEmBrasilia().slice(0, 4);
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_buscar_legislacao", qp, CACHE_ON_DEMAND,
+          "senado_buscar_legislacao", { baseUrl, ...qp }, CACHE_ON_DEMAND,
           () => upstreamFetch("/legislacao/lista", qp, baseUrl),
         );
         const normas = digArrayRoot(
@@ -94,7 +94,9 @@ export function registerLegislacaoTools(server: SenadoToolHost, baseUrl: string)
           [["ListaDocumento", "documentos", "documento"]],
           "senado_buscar_legislacao",
         ).map(parseLegislacaoResumo);
-        const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/legislacao/lista", {
+        const filtros = new URLSearchParams(qp);
+        filtros.sort();
+        const prov = provenanceFor("SENADO_LEGIS", baseUrl, `/legislacao/lista.json?${filtros}`, {
           reference_period: params.data ? paraISO(params.data) : qp.ano,
           retrieved_at: fetchedAt,
         });
@@ -114,27 +116,38 @@ export function registerLegislacaoTools(server: SenadoToolHost, baseUrl: string)
     "senado_obter_legislacao",
     "Obtém o detalhe de uma norma federal já promulgada pelo seu `codigo` interno. Somente leitura, sem efeitos colaterais; consulta ao vivo à base oficial de dados abertos. Retorna um objeto com `codigo`, `tipo`, `descricaoTipo`, `numero`, `ano`, `data` (ISO AAAA-MM-DD), `norma`, `apelido`, `ementa`, `indexacao` (termos temáticos) e `url` do texto integral — campos ausentes na norma vêm `null`, e `codigo` inexistente retorna erro \"Norma não encontrada\", não um objeto vazio. Obtenha o `codigo` antes via `senado_buscar_legislacao` (é o identificador interno da norma, não o número da lei). Para localizar normas por tipo/número/ano use `senado_buscar_legislacao`; esta serve só para o detalhe de uma norma já identificada.",
     {
-      codigo: z.number().int().positive().describe("Identificador interno da norma no acervo do Senado (inteiro > 0) — o campo `codigo` retornado por senado_buscar_legislacao. Não confundir com o número da lei: a Lei n. 14.133/2021 tem numero=14133, mas seu codigo interno é outro valor."),
+      codigo: z.union([z.number().int().positive(), z.string().regex(/^[1-9][0-9]{0,15}$/)])
+        .describe("Passe o codigo de senado_buscar_legislacao como inteiro positivo ou o mesmo texto decimal, sem sinal nem zeros iniciais (até 9007199254740991). Use o código interno da norma, não o número da lei."),
     },
     async (params) => {
       try {
-        const path = `/legislacao/${params.codigo}`;
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
+        const codigo = codigoPositivo(params.codigo);
+        if (codigo === null) return toolError("Informe o campo codigo da norma como inteiro de 1 a 9007199254740991.", "contrato");
+        const path = `/legislacao/${codigo}`;
+        const { value: norma, fetchedAt } = await cachedFetchWithMeta(
           "senado_obter_legislacao",
-          { codigo: params.codigo },
+          { baseUrl, codigo },
           CACHE_ON_DEMAND,
-          () => upstreamFetch(path, {}, baseUrl),
+          async () => {
+            const docs = digArrayRoot(
+              await upstreamFetch(path, {}, baseUrl),
+              [["DetalheDocumento", "documentos", "documento"]],
+              "senado_obter_legislacao",
+            );
+            if (!docs.length) return null;
+            const doc = docs[0];
+            const ids = [dig(doc, "id"), dig(doc, "identificacao", "id")].filter(id => id != null);
+            if (docs.length !== 1 || !ids.length || ids.some(id => codigoPositivo(id) !== codigo)) {
+              throw new Error("A fonte não confirmou uma única norma com o código solicitado.");
+            }
+            return parseLegislacaoDetalhe(doc);
+          },
         );
-        const docs = digArrayRoot(
-          response,
-          [["DetalheDocumento", "documentos", "documento"]],
-          "senado_obter_legislacao",
-        );
-        if (docs.length === 0) return toolError("Norma não encontrada.", "nao_encontrado");
-        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
-          dataset_id: `norma=${params.codigo}`, retrieved_at: fetchedAt,
+        if (!norma) return toolError("Norma não encontrada.", "nao_encontrado");
+        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json", {
+          dataset_id: `norma=${codigo}`, retrieved_at: fetchedAt,
         });
-        return resultWithProvenance(parseLegislacaoDetalhe(docs[0]), prov);
+        return resultWithProvenance(norma, prov);
       } catch (e) {
         return errorFrom(e, "Norma não encontrada");
       }
