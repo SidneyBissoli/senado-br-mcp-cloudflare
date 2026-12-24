@@ -28,12 +28,10 @@ import { CACHE_SEMI_STATIC, CACHE_STATIC } from "../types.js";
 import { matchesFiltro, matchesFiltroCampo } from "./contratacoes.js";
 import { toolError } from "../utils/validation.js";
 import {
-  indiceEstrutura,
+  resolverUnidade,
   provenanceEstrutura,
 } from "./estrutura.js";
 import {
-  resolverOrgao,
-  sugerirOrgaos,
   classificarLotacaoExata,
   casarLotacaoAproximado,
   casarLotacaoPorSufixoAncestral,
@@ -43,6 +41,7 @@ import {
   subarvore,
   ESTRUTURA_VINTAGE,
   type CasamentoAproximado,
+  type IndiceEstrutura,
 } from "../estrutura/resolver.js";
 import { withFieldSources, type Provenance } from "../utils/provenance.js";
 import { RecursoAusenteError } from "../throttle/upstream.js";
@@ -527,7 +526,7 @@ export function estatisticasHorasExtras(
  */
 export function particionarPorUnidade(
   lista: ReturnType<typeof parseServidor>[],
-  indice: ReturnType<typeof indiceEstrutura>,
+  indice: IndiceEstrutura,
   codUnidade: number,
 ) {
   const codsSubarvore = new Set(subarvore(indice, codUnidade).map((o) => o.cod));
@@ -706,6 +705,8 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
     },
     async (params) => {
       try {
+        const resolucao = params.subordinadasA === undefined ? null : resolverUnidade(params.subordinadasA);
+        if (resolucao?.erro) return resolucao.erro;
         const situacao = params.situacao ?? "ativos";
         const { value: response, fetchedAt, fromCache } = await cachedFetchWithMeta(
           "senado_servidores",
@@ -729,22 +730,14 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
         });
 
         // Filtro hierárquico: cruza a lotação de cada servidor com a subárvore da unidade pedida.
-        if (params.subordinadasA) {
-          const indice = indiceEstrutura();
-          const alvo = resolverOrgao(indice, params.subordinadasA);
-          if (!alvo) {
-            const sugestoes = sugerirOrgaos(indice, params.subordinadasA);
-            const dica = sugestoes.length
-              ? ` Você quis dizer: ${sugestoes.map((s) => (s.sigla ? `${s.sigla} (${s.nome})` : s.nome)).join("; ")}?`
-              : "";
-            return toolError(`Unidade '${params.subordinadasA}' não encontrada na estrutura organizacional.${dica}`, "nao_encontrado");
-          }
+        if (resolucao) {
+          const { indice, alvo, unidade } = resolucao;
           const { sob, naoClassificados, afastadosOuEmTransito } = particionarPorUnidade(lista, indice, alvo.cod);
           const provComEstrutura = provenanceServidoresSubordinadas(prov, situacao, fromCache);
           return resultWithProvenance({
             situacao,
-            subordinadasA: { sigla: alvo.sigla, nome: alvo.nome },
-            ...paginaSemItens(paginar(sob, limite, numPagina, `servidores sob ${alvo.sigla ?? alvo.nome}`, "ou refine com nome/cargo")),
+            subordinadasA: unidade,
+            ...paginaSemItens(paginar(sob, limite, numPagina, `servidores sob ${unidade.sigla ?? unidade.nome}`, "ou refine com nome/cargo")),
             ...(avisoCargo ? { avisoCargo } : {}),
             servidores: sob.slice((numPagina - 1) * limite, numPagina * limite),
             naoClassificados: {

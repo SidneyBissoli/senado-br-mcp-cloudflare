@@ -103,7 +103,7 @@ export function construirIndice(orgaos: OrgaoNode[] = ORGAOS_PADRAO): IndiceEstr
 
 /**
  * Resolve um órgão pela `consulta`: primeiro por sigla exata (case-insensitive), depois por nome
- * normalizado exato. Retorna `null` se não achar. (A busca parcial fica a cargo de `sugerir`.)
+ * normalizado exato. Retorna `null` em caso de ausência ou ambiguidade. (A busca parcial fica a cargo de `sugerir`.)
  */
 export function resolverOrgao(indice: IndiceEstrutura, consulta: string): OrgaoNode | null {
   const q = (consulta ?? "").trim();
@@ -111,7 +111,7 @@ export function resolverOrgao(indice: IndiceEstrutura, consulta: string): OrgaoN
   const porSigla = indice.porSigla.get(q.toUpperCase());
   if (porSigla) return porSigla;
   const porNome = indice.porNomeNormalizado.get(normalizarNome(q));
-  return porNome && porNome.length ? porNome[0] : null;
+  return porNome?.length === 1 ? porNome[0] : null;
 }
 
 /** Sugere órgãos cuja sigla ou nome contém a consulta (para mensagem de erro amigável). */
