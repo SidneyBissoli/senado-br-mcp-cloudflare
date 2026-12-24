@@ -165,6 +165,25 @@ async function runCachedFetch<T>(
   return espera;
 }
 
+/** O L1 pode devolver um corpo gravado com atraso. Só promover pelo prazo restante desde a coleta. */
+function lerEntradaL1<T>(key: string, body: string, category: CacheCategory): CachedMeta<T> | undefined {
+  const parsed: unknown = JSON.parse(body);
+  const now = Date.now();
+  if (!isEnvelope<T>(parsed)) {
+    // Metadados danificados não são uma resposta legada. Sem envelope, ler sem repor L0.
+    if (typeof parsed === "object" && parsed !== null && "_provMeta" in parsed) return;
+    return { value: parsed as T, fetchedAt: new Date(now).toISOString(), fromCache: true };
+  }
+
+  const { fetchedAt } = parsed._provMeta;
+  const collected = Date.parse(fetchedAt);
+  const validUntil = collected + category.l1Ttl * 1000;
+  // O escritor usa toISOString(). Date.parse sozinho aceita até datas inexistentes.
+  if (!(collected <= now && now < validUntil) || new Date(collected).toISOString() !== fetchedAt) return;
+  l0Set(key, parsed, category.l0Ttl, body, validUntil);
+  return { value: parsed.v, fetchedAt, fromCache: true };
+}
+
 async function lerOuBuscar<T>(
   toolName: string,
   paramsHash: string,
@@ -178,14 +197,12 @@ async function lerOuBuscar<T>(
   signal?.throwIfAborted();
   if (l1 !== undefined) {
     try {
-      const parsed = JSON.parse(l1) as unknown;
-      l0Set(cacheKey, parsed, category.l0Ttl, l1);
-      incr("cacheL1Hits");
-      logger.info("cache_hit", { tool: toolName, layer: "L1" });
-      if (isEnvelope<T>(parsed)) {
-        return { value: parsed.v, fetchedAt: parsed._provMeta.fetchedAt, fromCache: true };
+      const hit = lerEntradaL1<T>(cacheKey, l1, category);
+      if (hit) {
+        incr("cacheL1Hits");
+        logger.info("cache_hit", { tool: toolName, layer: "L1" });
+        return hit;
       }
-      return { value: parsed as T, fetchedAt: new Date().toISOString(), fromCache: true };
     } catch {
       // corrupted cache entry, fall through
     }
@@ -196,13 +213,14 @@ async function lerOuBuscar<T>(
   logger.info("cache_miss", { tool: toolName });
   const value = await fetcher();
   signal?.throwIfAborted();
-  const fetchedAt = new Date().toISOString();
+  const collected = Date.now();
+  const fetchedAt = new Date(collected).toISOString();
   const envelope: CacheEnvelope<T> = { _provMeta: { fetchedAt }, v: value };
 
   // Populate caches — failures here are non-fatal
   try {
     const serialized = JSON.stringify(envelope);
-    l0Set(cacheKey, envelope, category.l0Ttl, serialized);
+    l0Set(cacheKey, envelope, category.l0Ttl, serialized, collected + category.l1Ttl * 1000);
     await l1Set(toolName, paramsHash, serialized, category.l1Ttl);
   } catch {
     // Serialization or L1 put failure — result is still valid
