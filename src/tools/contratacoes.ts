@@ -161,11 +161,11 @@ export async function paiExiste(tipo: string, id: number, admBaseUrl: string) {
   try {
     const { value } = tipo === "contratos"
       ? await cachedFetchWithMeta(
-          "senado_contratos", {}, CACHE_SEMI_STATIC,
+          "senado_contratos", { admBaseUrl }, CACHE_SEMI_STATIC,
           () => admFetchLarge("/contratacoes/contratos", {}, admBaseUrl),
         )
       : await cachedFetchWithMeta(
-          "senado_contratacoes_lista", { tipo }, CACHE_SEMI_STATIC,
+          "senado_contratacoes_lista", { admBaseUrl, tipo }, CACHE_SEMI_STATIC,
           () => admFetch(`/contratacoes/${tipo}`, {}, admBaseUrl),
         );
     return existenciaNaLista(value, id, false);
@@ -236,7 +236,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         // mao-de-obra param with HTTP 400), so fetch the default list once (cached) and filter
         // in-Worker for reliable, accent-insensitive results.
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_contratos", {}, CACHE_SEMI_STATIC,
+          "senado_contratos", { admBaseUrl }, CACHE_SEMI_STATIC,
           () => admFetchLarge("/contratacoes/contratos", {}, admBaseUrl),
         );
         let filtrados = ensureArray(response).map(parseContrato);
@@ -300,7 +300,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_contratacao_detalhe",
-          { tipo, id: params.id, secao: params.secao },
+          { admBaseUrl, tipo, id: params.id, secao: params.secao },
           CACHE_ON_DEMAND,
           // `empty` sobrescreve o `absent` que `admFetch` passou a usar em
           // 24/09/2026: aqui o 404 é mesmo ambíguo (ver `paiExiste`), e quem
@@ -357,7 +357,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           return toolError("Informe 'numero' ou 'objeto' para a busca.", "contrato");
         }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_licitacoes", qp, CACHE_SEMI_STATIC,
+          "senado_licitacoes", { admBaseUrl, ...qp }, CACHE_SEMI_STATIC,
           () => admFetch("/contratacoes/licitacoes", qp, admBaseUrl),
         );
         const todos = ensureArray(response);
@@ -391,7 +391,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
     async (params) => {
       try {
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_terceirizados", {}, CACHE_SEMI_STATIC,
+          "senado_terceirizados", { admBaseUrl }, CACHE_SEMI_STATIC,
           () => admFetch("/contratacoes/terceirizados", {}, admBaseUrl),
         );
         let lista = ensureArray(response).map(parseTerceirizado);
@@ -432,7 +432,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           return toolError("Informe 'nome' ou 'cnpj' para a busca.", "contrato");
         }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_empresas_contratadas", {}, CACHE_SEMI_STATIC,
+          "senado_empresas_contratadas", { admBaseUrl }, CACHE_SEMI_STATIC,
           () => admFetchLarge("/contratacoes/empresas", {}, admBaseUrl),
         );
         if (!Array.isArray(response)) return toolError("Formato inválido da lista de empresas.", "contrato");
@@ -486,7 +486,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_contratacoes_lista",
-          { tipo: params.tipo },
+          { admBaseUrl, tipo: params.tipo },
           CACHE_SEMI_STATIC,
           () => admFetch(`/contratacoes/${params.tipo}`, {}, admBaseUrl),
         );

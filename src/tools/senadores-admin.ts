@@ -215,7 +215,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
         // Cache the full year dataset once; filters/aggregation run per call.
         const { value: bruto, fetchedAt } = await cachedFetchWithMeta(
           "senado_ceaps",
-          { ano: params.ano },
+          { admBaseUrl, ano: params.ano },
           CACHE_STATIC,
           () => admFetchLarge(`/senadores/despesas_ceaps/${params.ano}`, {}, admBaseUrl),
         );
