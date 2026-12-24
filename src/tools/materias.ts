@@ -10,6 +10,7 @@
  */
 
 import { lerAutoriaResumo, textoDaAutoria } from "../utils/autoria-resumo.js";
+import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { paginar } from "../utils/paginar.js";
 import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
@@ -172,11 +173,10 @@ export function agregarPorPartido(itens: MateriaPorPartido[], topOutros = 10) {
 /** Parse a /processo/{id} detail response (does not include ementa — that comes from search). */
 export function parseProcessoDetalhe(det: any) {
   const autuacoes = ensureArray(det.autuacoes);
-  // 2026-08: o upstream moveu a autoria do topo (autoriaIniciativa) para
-  // documento.autoria (mesmo shape interno). Lemos as duas — detectado pelo
-  // contrato noturno (contract-tests.yml) via monitor do portfólio.
-  const autorPrincipal =
-    ensureArray(det.documento?.autoria)[0] ?? ensureArray(det.autoriaIniciativa)[0];
+  const vinculos = autoriaDetalhe(det);
+  const texto = vinculos.autoriaDocumento?.[0];
+  const iniciativa = vinculos.autoriaIniciativa?.[0];
+  const autorPrincipal = texto?.autor ? texto : iniciativa;
   const deliberacao = det.deliberacao && Object.keys(det.deliberacao).length > 0 ? {
     data: det.deliberacao.data || null,
     tipo: det.deliberacao.tipoDeliberacao || det.deliberacao.siglaTipo || null,
@@ -193,6 +193,8 @@ export function parseProcessoDetalhe(det: any) {
     apelido: det.apelido || null,
     autor: autorPrincipal?.autor || null,
     tipoAutor: autorPrincipal?.descricaoTipo || null,
+    origemAutor: texto?.autor ? "documento.autoria" : iniciativa?.autor ? "autoriaIniciativa" : null,
+    ...vinculos,
     situacao: det.situacaoAtual || null,
     localAtual: autuacoes[0]?.nomeEnteControleAtual || null,
     dataApresentacao: det.documento?.dataApresentacao || det.dataInicioEfetivo || null,
@@ -324,8 +326,14 @@ async function resolveProcesso(
   const { value: response, fetchedAt, fromCache } = await lerFonteProcesso(
     baseUrl, "/processo", { codigoMateria: String(codigoMateria) },
   );
-  const item = ensureArray(response)[0];
-  if (!item || !(item as any).id) {
+  const itens = ensureArray(response) as any[];
+  const candidatos = itens.filter(p => String(p?.codigoMateria) === String(codigoMateria)
+    || (itens.length === 1 && p?.codigoMateria == null));
+  if (itens.length && candidatos.length !== 1) {
+    throw new Error("Vínculo indisponível. A fonte não confirmou um processo único para a matéria solicitada.");
+  }
+  const [item] = candidatos;
+  if (!item?.id) {
     throw new Error(`Matéria ${codigoMateria} não encontrada na API de processos`);
   }
   return { item, fetchedAt, fromCache };
@@ -514,6 +522,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
   server.tool(
     "senado_obter_materia",
     "Consulte só as matérias relevantes, em lotes de até 2 detalhes simultâneos. Obtém dados de uma matéria pelo `codigoMateria`, conforme `secao` (padrão `detalhe`): " +
+      "Para identificar os proponentes, consulte `autoriaIniciativa`. `autoriaDocumento` identifica os autores do texto. `origemAutor` indica a lista de onde veio `autor`. Uma lista ausente não pode ser deduzida da outra. " +
       "`detalhe` → objeto com `identificacao`, `apelido`, `ementa`, `autor`, `situacao`, `localAtual`, `dataApresentacao`, `indexacao`, `classificacoes[]`, `tramitando`, `relator` (nome/partido/uf/comissão), `deliberacao` e `normaGerada`. " +
       "`tramitacao` → histórico de tramitação cronológico em `tramitacoes[]` (`data`, `local`, `descricao`), com `count`/`total` (mantém os mais recentes ao truncar). " +
       "`textos` → documentos da matéria em `textos[]` (`tipo`, `formato`, `identificacao`, `data`, `autoria`, `url`), do mais recente ao mais antigo. " +
@@ -603,6 +612,10 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         const resumo = resumoRes.item;
         const { value: detalheRes, fetchedAt, fromCache } = dados;
         const detalhe = parseProcessoDetalhe(detalheRes as any);
+        if ((detalhe.idProcesso != null && String(detalhe.idProcesso) !== String(resumo.id)) ||
+            (detalhe.codigo != null && String(detalhe.codigo) !== String(params.codigoMateria))) {
+          return toolError("Vínculo indisponível. A fonte devolveu um processo ou uma matéria divergente do pedido.", "fonte");
+        }
         const relator = pickRelatorAtual(ensureArray(relatoriasRes?.value));
         const prov = provenanceMateriaDetalhe(baseUrl, {
           codigoMateria: params.codigoMateria,

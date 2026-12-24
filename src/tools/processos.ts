@@ -9,6 +9,7 @@
  */
 
 import { lerAutoriaResumo } from "../utils/autoria-resumo.js";
+import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { paginar } from "../utils/paginar.js";
 import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
@@ -181,6 +182,8 @@ export function parseProcessoDetalhe(p: any) {
     tipoConteudo: p.conteudo?.tipo || null,
     dataApresentacao: p.documento?.dataApresentacao || null,
     autoria: p.documento?.resumoAutoria || null,
+    origemAutoria: p.documento?.resumoAutoria ? "documento.resumoAutoria" : null,
+    ...autoriaDetalhe(p),
     indexacao: p.documento?.indexacao || null,
     urlDocumento: p.documento?.url || null,
     tramitando: normalizeTramitando(p.tramitando),
@@ -309,7 +312,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
   // C2. senado_obter_processo
   server.tool(
     "senado_obter_processo",
-    "Obtém detalhes completos de um processo legislativo específico pelo seu `id`. Retorna um objeto com `id`, `codigoMateria`, `identificacao`, `sigla`, `numero`, `ano`, `objetivo`, `ementa`, `tipoConteudo`, `dataApresentacao`, `autoria`, `indexacao`, `urlDocumento`, `tramitando` (boolean) e o estado atual do processo: `situacaoAtual` (+`siglaSituacaoAtual`/`dataSituacaoAtual`), `deliberacao` (data, tipo, destino) e `normaGerada` (quando o processo virou norma). Obtenha o `idProcesso` antes via `senado_search_processos` ou `senado_buscar_materias`; para emendas, relatorias ou prazos use `senado_processo_detalhe` (parâmetro `secao`).",
+    "Obtém detalhes completos de um processo legislativo específico pelo seu `id`. Retorna um objeto com `id`, `codigoMateria`, `identificacao`, `sigla`, `numero`, `ano`, `objetivo`, `ementa`, `tipoConteudo`, `dataApresentacao`, `autoria`, `indexacao`, `urlDocumento`, `tramitando` (boolean) e o estado atual do processo: `situacaoAtual` (+`siglaSituacaoAtual`/`dataSituacaoAtual`), `deliberacao` (data, tipo, destino) e `normaGerada` (quando o processo virou norma). Use `autoriaIniciativa` para os proponentes e `autoriaDocumento` para o texto. `autoria` é o resumo do documento indicado em `origemAutoria`. Não deduza uma lista ausente da outra. Obtenha o `idProcesso` antes via `senado_search_processos` ou `senado_buscar_materias`; para emendas, relatorias ou prazos use `senado_processo_detalhe` (parâmetro `secao`).",
     {
       idProcesso: z.number().int().positive().describe("ID do processo legislativo"),
     },
@@ -317,6 +320,9 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
       try {
         const { value: response, fetchedAt } = await lerFonteProcesso(baseUrl, `/processo/${params.idProcesso}`);
         const detalhe = parseProcessoDetalhe(response as any);
+        if (detalhe.id != null && String(detalhe.id) !== String(params.idProcesso)) {
+          return toolError("Vínculo indisponível. A fonte devolveu um processo divergente do pedido.", "fonte");
+        }
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, `/processo/${params.idProcesso}`, {
           dataset_id: detalhe.codigoMateria
             ? `codigoMateria=${detalhe.codigoMateria}`
