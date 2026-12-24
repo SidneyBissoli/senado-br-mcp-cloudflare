@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "4.8.2",
-    "sha256": "da0b208effd6dffe7f44f03a6219e7266c31c1a0c442b8edd4da2fcf15714743",
+    "versao": "4.8.5",
+    "sha256": "054acee577b3cd60e1ffc848a805a3a82e0db689691519bde55835c7b5e760be",
     "conteudo": {
       "full": {
         "initialize": {
@@ -3314,9 +3314,9 @@
                   "type": "integer"
                 },
                 "codSenador": {
-                  "description": "Filtrar por código do senador",
+                  "description": "Código inteiro positivo do senador",
+                  "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
-                  "minimum": -9007199254740991,
                   "type": "integer"
                 },
                 "estatisticas": {
@@ -4729,7 +4729,8 @@
                   "type": "integer"
                 },
                 "cnpj": {
-                  "description": "CNPJ/CPF exato do fornecedor",
+                  "description": "CNPJ/CPF exato do fornecedor, com ou sem pontuação",
+                  "pattern": "^[.\\/\\s-]*\\d[\\d.\\/\\s-]*$",
                   "type": "string"
                 },
                 "fornecedor": {
@@ -11016,7 +11017,8 @@
               "additionalProperties": false,
               "properties": {
                 "cnpj": {
-                  "description": "CNPJ/CPF (busca parcial)",
+                  "description": "Busca parcial por pelo menos um dígito de CNPJ/CPF, com ou sem pontuação",
+                  "pattern": "^[.\\/\\s-]*\\d[\\d.\\/\\s-]*$",
                   "type": "string"
                 },
                 "limite": {
@@ -32554,9 +32556,9 @@
                   "type": "integer"
                 },
                 "codSenador": {
-                  "description": "Filtrar por código do senador",
+                  "description": "Código inteiro positivo do senador",
+                  "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
-                  "minimum": -9007199254740991,
                   "type": "integer"
                 },
                 "estatisticas": {
@@ -33526,7 +33528,8 @@
                   "type": "integer"
                 },
                 "cnpj": {
-                  "description": "CNPJ/CPF exato do fornecedor",
+                  "description": "CNPJ/CPF exato do fornecedor, com ou sem pontuação",
+                  "pattern": "^[.\\/\\s-]*\\d[\\d.\\/\\s-]*$",
                   "type": "string"
                 },
                 "fornecedor": {

@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "4.8.4",
+  "version": "4.8.5",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -3200,9 +3200,9 @@
             "type": "integer"
           },
           "codSenador": {
-            "description": "Filtrar por código do senador",
+            "description": "Código inteiro positivo do senador",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": "integer"
           },
           "estatisticas": {
@@ -4615,7 +4615,8 @@
             "type": "integer"
           },
           "cnpj": {
-            "description": "CNPJ/CPF exato do fornecedor",
+            "description": "CNPJ/CPF exato do fornecedor, com ou sem pontuação",
+            "pattern": "^[.\\/\\s-]*\\d[\\d.\\/\\s-]*$",
             "type": "string"
           },
           "fornecedor": {
@@ -10902,7 +10903,8 @@
         "additionalProperties": false,
         "properties": {
           "cnpj": {
-            "description": "CNPJ/CPF (busca parcial)",
+            "description": "Busca parcial por pelo menos um dígito de CNPJ/CPF, com ou sem pontuação",
+            "pattern": "^[.\\/\\s-]*\\d[\\d.\\/\\s-]*$",
             "type": "string"
           },
           "limite": {

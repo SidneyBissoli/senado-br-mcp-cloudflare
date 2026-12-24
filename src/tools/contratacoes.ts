@@ -153,6 +153,8 @@ export async function paiExiste(tipo: string, id: number, admBaseUrl: string) {
   }
 }
 
+const documento = z.string().regex(/^[.\/\s-]*\d[\d.\/\s-]*$/, "Informe dígitos do CNPJ/CPF, com ou sem pontuação.");
+
 export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: string) {
   // Q1. senado_contratos
   server.tool(
@@ -160,7 +162,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
     "Filtre antes de paginar e pare quando encontrar os contratos relevantes. Busca contratos administrativos do Senado por fornecedor, CNPJ, ano, número, objeto ou mão de obra (lista padrão da API, sem garantia de cobertura histórica, filtrada no Worker; busca parcial sem acento em objeto/fornecedor/número). Retorna `{ total, count, pagina, aviso?, contratos }`, onde cada item traz `id`, `numero`, `objeto`, `empresa {nome, cnpj}`, `subEspecie`, `dataAssinatura`, `vigencia` e `unidadeGestora`. Atenção: a fonte NÃO publica o valor do contrato (nenhum campo monetário aqui nem nas seções de detalhe; apenas a seção `aditivos` de `senado_contratacao_detalhe` traz `valor`, referente ao termo aditivo) — não gaste chamadas procurando valor. A lista mistura subespécies (CT = contratos, AC = acordos de cooperação, TD = termos de doação etc.); distinga pelo campo `subEspecie` retornado. Paginado por `limite` (padrão 50, máx. 80) e `pagina`, com `aviso` quando há mais. Use o `id` retornado em `senado_contratacao_detalhe` para itens, pagamentos, garantias ou aditivos.",
     {
       fornecedor: z.string().optional().describe("Nome do fornecedor (busca parcial)"),
-      cnpj: z.string().optional().describe("CNPJ/CPF exato do fornecedor"),
+      cnpj: documento.optional().describe("CNPJ/CPF exato do fornecedor, com ou sem pontuação"),
       ano: z.number().int().min(1990).max(2100).optional().describe("Ano do contrato"),
       numero: z.string().optional().describe("Número do contrato (busca parcial)"),
       objeto: z.string().optional().describe("Texto no objeto do contrato"),
@@ -181,7 +183,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         if (params.objeto) filtrados = filtrados.filter((c) => matchesFiltro(c.objeto, params.objeto!));
         if (params.fornecedor) filtrados = filtrados.filter((c) => matchesFiltro(c.empresa?.nome, params.fornecedor!));
         if (params.numero) filtrados = filtrados.filter((c) => matchesFiltro(c.numero, params.numero!));
-        if (params.cnpj) {
+        if (params.cnpj !== undefined) {
           const alvo = params.cnpj.replace(/\D/g, "");
           filtrados = filtrados.filter((c) => (c.empresa?.cnpj || "").replace(/\D/g, "") === alvo);
         }
@@ -358,14 +360,15 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
     "senado_empresas_contratadas",
     "Busca empresas que contratam com o Senado por nome (mín. 3 caracteres) ou CNPJ/CPF (busca parcial). Retorna `{ total, count, pagina, aviso?, empresas }`, cada item com `id`, `nome`, `cnpj`, `contratos` (até 30 números) e `totalContratos`. Exige `nome` ou `cnpj` (a base completa é grande); paginado por `limite` (padrão 20, máx. 100) e `pagina`. Use o `id`/número de contrato em `senado_contratos` ou `senado_contratacao_detalhe` para o detalhamento.",
     {
-      nome: z.string().min(3).optional().describe("Nome da empresa (busca parcial, mín. 3 caracteres)"),
-      cnpj: z.string().optional().describe("CNPJ/CPF (busca parcial)"),
+      nome: z.string().trim().min(3).optional().describe("Nome da empresa (busca parcial, mín. 3 caracteres)"),
+      cnpj: documento
+        .optional().describe("Busca parcial por pelo menos um dígito de CNPJ/CPF, com ou sem pontuação"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Máximo de empresas por página (padrão 20, máx. 100)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
-        if (!params.nome && !params.cnpj) {
+        if (!params.nome && params.cnpj === undefined) {
           return toolError("Informe 'nome' ou 'cnpj' para a busca.", "contrato");
         }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
@@ -374,7 +377,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         );
         let empresas = ensureArray(response);
         if (params.nome) empresas = empresas.filter((e: any) => matchesFiltro(e.nome, params.nome!));
-        if (params.cnpj) {
+        if (params.cnpj !== undefined) {
           const alvo = params.cnpj.replace(/\D/g, "");
           empresas = empresas.filter((e: any) =>
             typeof e.cpf_cnpj === "string" && e.cpf_cnpj.replace(/\D/g, "").includes(alvo));
