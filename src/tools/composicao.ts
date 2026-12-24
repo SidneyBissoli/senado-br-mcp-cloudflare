@@ -116,14 +116,17 @@ export function parseLideranca(l: any) {
 /**
  * Parse a Mesa Diretora member from the current dump
  * (MesaSenado/MesaCongresso.Colegiados.Colegiado[].Cargos.Cargo[]).
- * `Cargo` is a string array, `Http` is the parliamentarian code, and `Bancada`
+ * SF publishes a `Cargo` string array, CN a `TipoCargo` string.
+ * `Http` is the parliamentarian code, and `Bancada`
  * embeds party/UF as "(UNIAO-AP)". Legacy flat fields are kept as fallbacks.
  */
 export function parseMembroMesa(m: any) {
   const bancada = typeof m.Bancada === "string" ? m.Bancada : "";
   const match = bancada.match(/\(([^)]+)-([A-Za-z]{2})\)/);
+  const cargo = [ensureArray(m.Cargo)[0], m.DescricaoCargo, m.TipoCargo]
+    .find(c => typeof c === "string" && c.trim());
   return {
-    cargo: ensureArray(m.Cargo)[0] ?? m.DescricaoCargo ?? null,
+    cargo: cargo ?? null,
     codigo: m.Http ?? m.CodigoParlamentar ?? null,
     nome: (m.NomeParlamentar || "").trim() || null,
     partido: match ? match[1].trim() : m.SiglaPartido ?? null,
