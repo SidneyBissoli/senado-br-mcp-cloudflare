@@ -170,7 +170,7 @@ export async function lerColegiados(baseUrl: string) {
 
 export function reunioesDaAgenda(resposta: unknown) {
   return colecaoOficial(resposta, ["AgendaReuniao.reunioes.reuniao"], "agenda de comissões",
-    r => Number(r.codigo) > 0 && Boolean(r.colegiadoCriador?.sigla));
+    r => codigoPositivo(r.codigo) !== null && Boolean(r.colegiadoCriador?.sigla));
 }
 
 /** Resolve a committee sigla to its numeric code via the list endpoint. */
@@ -227,7 +227,7 @@ export const AVISO_AGENDA_PREVISTA =
 /** Reunião de `/comissao/agenda/{data}` no formato da tool. */
 export function parseReuniaoDaAgenda(re: any) {
   return {
-    codigo: parseInt(re.codigo || "0"),
+    codigo: Number(re.codigo),
     descricao: re.descricao || re.titulo || "",
     data: re.dataInicio ? String(re.dataInicio).split("T")[0] : "",
     hora: re.dataInicio ? String(re.dataInicio).split("T")[1]?.slice(0, 5) || null : null,
@@ -261,7 +261,8 @@ export function projetarAgenda(resposta: unknown) {
 
 export function lerAgenda(fatia: Fatia, baseUrl: string) {
   const path = caminhoAgenda(fatia);
-  return cachedFetchWithMeta(AGENDA_RESUMO, { path, baseUrl }, CACHE_DYNAMIC, async () =>
+  // A projeção antiga podia truncar o código da reunião antes de gravá-lo.
+  return cachedFetchWithMeta(AGENDA_RESUMO, { path, baseUrl, codigoValidado: true }, CACHE_DYNAMIC, async () =>
     projetarAgenda(await upstreamFetch(path, {}, baseUrl, { maxSize: AGENDA_MAX_BYTES })),
   );
 }
@@ -393,8 +394,8 @@ export function parseItemPauta(i: any, incluirTextoResultado = false) {
     resultado: (typeof i.resultado === "object" ? i.resultado?.descricao : i.resultado) ||
       i.descricaoResultado || i.siglaResultado || null,
     ...(texto && (incluirTextoResultado ? { textoResultado: texto } : { resultadoResumido: true })),
-    codigoMateria: safeInt(i.doma?.codigoMateria) || null,
-    idProcesso: safeInt(i.doma?.idProcesso) || null,
+    codigoMateria: codigoPositivo(i.doma?.codigoMateria),
+    idProcesso: codigoPositivo(i.doma?.idProcesso),
   };
 }
 
@@ -658,20 +659,23 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
           }
         }
         const reuniaoPath = `/comissao/reuniao/${codigo}`;
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
+        const { value: re, fetchedAt } = await cachedFetchWithMeta(
           "senado_reuniao_comissao",
-          { codigo },
+          { baseUrl, codigo },
           CACHE_ON_DEMAND,
-          () => upstreamFetch(reuniaoPath, {}, baseUrl),
+          async () => {
+            const resposta = await upstreamFetch(reuniaoPath, {}, baseUrl);
+            const registro: any = digObjectRoot(resposta, [["DetalheReuniao", "reuniao"], ["reuniao"]], "detalhe da reunião");
+            if (codigoPositivo(registro.codigo) !== codigo) {
+              throw new RootNotFoundError("detalhe da reunião",
+                `Estrutura inesperada da fonte. Código ausente ou divergente na reunião ${codigo}.`);
+            }
+            if (!registro.dataInicio && !registro.descricao && !registro.colegiadoCriador?.sigla) {
+              throw new RootNotFoundError("detalhe da reunião");
+            }
+            return registro;
+          },
         );
-        const re: any = digObjectRoot(response, [["DetalheReuniao", "reuniao"], ["reuniao"]], "detalhe da reunião");
-        if (!/^\d+$/.test(String(re.codigo)) || Number(re.codigo) !== codigo) {
-          throw new RootNotFoundError("detalhe da reunião",
-            `Estrutura inesperada da fonte. Código ausente ou divergente na reunião ${codigo}.`);
-        }
-        if (!re.dataInicio && !re.descricao && !re.colegiadoCriador?.sigla) {
-          throw new RootNotFoundError("detalhe da reunião");
-        }
         const com = re.colegiadoCriador || {};
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, reuniaoPath, {
           dataset_id: `codigoReuniao=${codigo}`,
@@ -684,7 +688,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         });
         return resultWithProvenance({
           ...(outrasReunioes && { outrasReunioes }),
-          codigo: parseInt(re.codigo || "0"),
+          codigo,
           titulo: re.titulo || re.descricao || null,
           comissao: { sigla: com.sigla || null, nome: com.nome || null, casa: com.siglaCasa || null },
           data: re.dataInicio ? String(re.dataInicio).split("T")[0] : null,
