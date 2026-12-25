@@ -23,7 +23,6 @@ import {
   NOTA_DERIVACAO_SOMAS,
   NOTA_DERIVACAO_BRUTO,
   NOTA_DERIVACAO_PLACAR,
-  NOTA_DERIVACAO_PLACAR_COMISSAO,
   NOTA_DERIVACAO_PERCENTUAIS,
   NOTA_DERIVACAO_RANKING_ECIDADANIA,
   NOTA_DERIVACAO_DATA_ESTIMADA,
@@ -44,7 +43,6 @@ import { provenanceDaVotacao, parseVotacaoItem } from "../../src/tools/votacoes.
 import {
   parseVotacaoComissao,
   placarDaComissao,
-  provenanceDaVotacaoComissao,
 } from "../../src/tools/votacao-comissao.js";
 import { provenanceDaDistribuicao } from "../../src/tools/comissoes.js";
 import { provenanceDaLegislatura } from "../../src/tools/referencia.js";
@@ -94,7 +92,7 @@ describe("derivado / derivadoSe: the generic marker", () => {
 
   it("every note is a distinct, readable sentence (no raw field names)", () => {
     const notas = [
-      NOTA_DERIVACAO_SOMAS, NOTA_DERIVACAO_BRUTO, NOTA_DERIVACAO_PLACAR, NOTA_DERIVACAO_PLACAR_COMISSAO,
+      NOTA_DERIVACAO_SOMAS, NOTA_DERIVACAO_BRUTO, NOTA_DERIVACAO_PLACAR,
       NOTA_DERIVACAO_PERCENTUAIS, NOTA_DERIVACAO_RANKING_ECIDADANIA, NOTA_DERIVACAO_DATA_ESTIMADA,
       NOTA_DERIVACAO_LEGISLATURA, NOTA_DERIVACAO_SUBORDINADAS,
       NOTA_DERIVACAO_STATUS_IDEIA,
@@ -158,7 +156,7 @@ describe("plenary tally: derived only when counted from nominal votes", () => {
   });
 });
 
-describe("committee tally: the source's totals win; recount only when absent", () => {
+describe("committee tally: only published totals", () => {
   // Measured live on 15/10/2026 at the CCJ: 395 votes, all with TotalVotos*; 5 differ from the
   // recount (repeated nominal list; an "A" vote the source does not count as abstention).
   const votoDuplicado = (q: string) => ({ CodigoParlamentar: "1", NomeParlamentar: "X", QualidadeVoto: q });
@@ -174,22 +172,18 @@ describe("committee tally: the source's totals win; recount only when absent", (
       },
     });
     expect([r.totalSim, r.totalNao, r.totalAbstencao]).toEqual([12, 13, 0]);
-    expect(r.placarComputado).toBeUndefined();
-    limpo(provenanceDaVotacaoComissao(legis(), [r]));
+    expect(r).not.toHaveProperty("placarComputado");
   });
 
-  it("counts from the votes only when all three totals are missing, and says so", () => {
+  it("não publica um placar calculado a partir de registros repetidos", () => {
     const r = parseVotacaoComissao({ Votacao: { Votos: { Voto: [votoDuplicado("S"), votoDuplicado("N")] } } });
-    expect([r.totalSim, r.totalNao, r.totalAbstencao]).toEqual([1, 1, 0]);
-    expect(r.placarComputado).toBe(true);
-    marcado(provenanceDaVotacaoComissao(legis(), [r]), NOTA_DERIVACAO_PLACAR_COMISSAO);
+    expect([r.totalSim, r.totalNao, r.totalAbstencao]).toEqual([null, null, null]);
+    expect(r).not.toHaveProperty("placarComputado");
   });
 
-  it("placarDaComissao: a partial publication still counts as the source's (missing ones = 0)", () => {
-    expect(placarDaComissao({ TotalVotosSim: "7" }, { sim: 9, nao: 9, abstencao: 9 })).toEqual({
-      totalSim: 7,
-      totalNao: 0,
-      totalAbstencao: 0,
+  it("mantém publicação parcial sem preencher totais ausentes", () => {
+    expect(placarDaComissao({ TotalVotosSim: "7" })).toEqual({
+      totalSim: 7, totalNao: null, totalAbstencao: null,
     });
   });
 });

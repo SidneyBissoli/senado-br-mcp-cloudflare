@@ -50,7 +50,7 @@ describe("contract: /votacaoComissao (VotacoesComissao.Votacoes.Votacao)", () =>
     for (const k of [
       "CodigoParlamentar",
       "NomeParlamentar",
-      "QualidadeVoto", // vote quality field ("S"/"N"/"A"...) the tally counts
+      "QualidadeVoto", // vote quality field ("S"/"N"/"A"...) nominal vote
       "SiglaPartidoParlamentar",
     ]) {
       expect(voto).toHaveProperty(k);
@@ -68,24 +68,22 @@ describe("contract: /votacaoComissao (VotacoesComissao.Votacoes.Votacao)", () =>
     expect(typeof v.comissao).toBe("string");
     expect(v.comissao!.length).toBeGreaterThan(0);
     expect(v.reuniao).not.toBeNull();
+    expect(v.codigoReuniao).toBeGreaterThan(0);
     expect(typeof v.materia).toBe("string");
     expect(typeof v.descricao).toBe("string");
     // Tally: copied from the source's TotalVotos* when published (never bounded by the vote list:
     // the fixture truncates Votos.Voto to 3 and the source repeats the list in some votes).
-    expect(typeof v.totalSim).toBe("number");
-    expect(typeof v.totalNao).toBe("number");
-    expect(typeof v.totalAbstencao).toBe("number");
     const item = (digArrayRoot(raw, ROOT, "contract:votacao-comissao") as any[])[0];
-    if (item.TotalVotosSim != null || item.TotalVotosNao != null || item.TotalVotosAbstencao != null) {
-      expect(v.placarComputado).toBeUndefined();
-      expect(v.totalSim).toBe(Number(item.TotalVotosSim ?? 0));
-      expect(v.totalNao).toBe(Number(item.TotalVotosNao ?? 0));
-      expect(v.totalAbstencao).toBe(Number(item.TotalVotosAbstencao ?? 0));
+    for (const [valor, chave] of [[v.totalSim, "TotalVotosSim"], [v.totalNao, "TotalVotosNao"],
+      [v.totalAbstencao, "TotalVotosAbstencao"]] as const) {
+      expect(item).toHaveProperty(chave);
+      expect(valor).toBe(item[chave] == null || item[chave] === "" ? null : Number(item[chave]));
     }
+    expect(v).not.toHaveProperty("placarComputado");
     expect(Array.isArray(v.votos)).toBe(true);
     expect(v.votos.length).toBeGreaterThan(0);
     const vt = v.votos[0];
-    expect(vt.codigoSenador).not.toBeNull();
+    expect(vt.codigoSenador).toBeGreaterThan(0);
     expect(typeof vt.nome).toBe("string");
     expect(vt.nome!.length).toBeGreaterThan(0);
     expect(typeof vt.partido).toBe("string");
@@ -93,14 +91,14 @@ describe("contract: /votacaoComissao (VotacoesComissao.Votacoes.Votacao)", () =>
     expect(vt.voto!.length).toBeGreaterThan(0);
   });
 
-  it("without published totals the tally is recounted from the votes and flagged placarComputado", () => {
+  it("preserva totais nulos na lista truncada e não recompõe o placar", () => {
     const item = structuredClone((digArrayRoot(raw, ROOT, "contract:votacao-comissao") as any[])[0]);
     delete item.TotalVotosSim;
     delete item.TotalVotosNao;
     delete item.TotalVotosAbstencao;
     const v = parseVotacaoComissao(item);
-    expect(v.placarComputado).toBe(true);
-    expect(v.totalSim + v.totalNao + v.totalAbstencao).toBeLessThanOrEqual(v.votos.length);
+    expect(v).not.toHaveProperty("placarComputado");
+    expect(v).toMatchObject({ totalSim: null, totalNao: null, totalAbstencao: null });
   });
 
   it("filtrarPorData keeps everything on an all-inclusive window and drops everything outside", () => {

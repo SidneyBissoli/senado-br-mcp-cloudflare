@@ -5,7 +5,7 @@ import { digArrayRoot } from "../../src/utils/upstream-parse.js";
 describe("parseVotacaoComissao (BUG-017)", () => {
   // Real shape: VotacoesComissao.Votacoes.Votacao[] with DataHoraInicioReuniao,
   // SiglaColegiado, IdentificacaoMateria and per-member QualidadeVoto (S/N/A).
-  it("parses a real committee vote and tallies QualidadeVoto", () => {
+  it("preserva votos nominais sem deduzir o placar", () => {
     const v = {
       Votacao: {
         CodigoVotacao: "6932",
@@ -30,20 +30,20 @@ describe("parseVotacaoComissao (BUG-017)", () => {
     expect(r.comissao).toBe("CCJ");
     expect(r.reuniao).toBe("4097");
     expect(r.materia).toBe("PLS 562/2011");
-    expect(r.totalSim).toBe(2);
-    expect(r.totalNao).toBe(1);
-    expect(r.totalAbstencao).toBe(1);
+    expect(r.codigoReuniao).toBe(4097);
+    expect(r.votos[0].codigoSenador).toBe(5006);
+    expect(r).toMatchObject({ totalSim: null, totalNao: null, totalAbstencao: null });
     expect(r.votos).toHaveLength(4);
     expect(r.votos[0].nome).toBe("Gleisi Hoffmann");
     expect(r.votos[0].partido).toBe("PT");
     expect(r.votos[0].voto).toBe("S");
   });
 
-  it("returns nulls/zeros for empty object", () => {
+  it("returns nulls for empty object", () => {
     const r = parseVotacaoComissao({});
     expect(r.codigo).toBeNull();
     expect(r.comissao).toBeNull();
-    expect(r.totalSim).toBe(0);
+    expect(r.totalSim).toBeNull();
     expect(r.votos).toEqual([]);
   });
 
