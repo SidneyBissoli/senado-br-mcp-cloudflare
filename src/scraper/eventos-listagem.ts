@@ -65,8 +65,8 @@ export function parseEventoListingPage(html: string, now: Date = new Date()): Ev
     const dataMatch = block.match(/class="data"[^>]*>([^<]+)<\/span>/i);
     const dataRaw = dataMatch ? dataMatch[1] : "";
     const siglaMatch = block.match(/class="sigla"[^>]*>([^<]+)<\/em>/i);
-    // The sigla cell looks like " | CCT" — keep the token after the last "|".
-    const sigla = siglaMatch ? siglaMatch[1].split("|").pop()!.trim() || null : null;
+    // The sigla cell looks like " | CCT" — remove only the leading separator.
+    const sigla = siglaMatch ? decodeEntities(siglaMatch[1]).replace(/^\s*\|/, "").trim() || null : null;
     // Comentários may not appear on the listing block — best-effort, default 0.
     const comentMatch = block.match(/(\d+)\s*coment[aá]rio/i) || block.match(/Participe\s*(\d+)/i);
 

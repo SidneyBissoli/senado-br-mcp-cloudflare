@@ -39,7 +39,7 @@ import { CACHE_ON_DEMAND } from "../types.js";
 import type { Env } from "../types.js";
 import { CAMINHO_SITUACOES_DE_AGORA, lerEventoDeAgora, lerSituacoesDeAgora } from "../scraper/eventos-listagem.js";
 import { comoNaListagem, eventoEmAberto, EVENTO_REMOVIDO, precisaDaPagina, SITUACOES_DO_EVENTO, type EventoDeAgora } from "../scraper/evento-situacao.js";
-import { readCurrentStatus, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../scraper/store.js";
+import { paginaComFalhaNoArquivo, type ReadMeta, readCurrentStatus, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../scraper/store.js";
 import { apoiosPublicados, detalheParaCorpus, statusDaLinhaDoTempo, type IdeiaDetalhe } from "../scraper/ideia-detalhe.js";
 import {
   acervoDaC3,
@@ -74,6 +74,7 @@ import {
   obterConsultaInternal,
   listarIdeiasInternal,
   obterIdeiaInternal,
+  daComissao,
   listarEventosInternal,
   ehPaginaRemovida,
   obterEventoInternal,
@@ -432,6 +433,14 @@ export function porVolume<T extends Pick<ConsultaResumo, "id" | "totalVotos">>(i
 /** Páginas de evento lidas por chamada da lista (as que a listagem não resolve: 2 em 15/12/2026). */
 const TETO_PAGINAS_DE_EVENTO = 10;
 const CAMPOS_DA_PAGINA_DO_EVENTO = ["descricao", "data", "hora", "comissaoNomeCompleto", "local", "pauta", "convidados", "videoUrl"];
+
+function baseDeEnquete(meta: MetaC3 | ReadMeta, analisados: number, qualificados: number) {
+  return {
+    fonte: meta.fonte, destaques: meta.fonte === "ao-vivo", analisados, qualificados,
+    atualizadoEm: meta.lastScrapedAt, possivelDesatualizacao: meta.possivelDesatualizacao,
+    ...(meta.motivo ? { motivo: meta.motivo } : {}),
+  };
+}
 
 export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string, env: Env, ctx?: ExecutionContext) {
   const db = env.ECIDADANIA_DB;
@@ -801,10 +810,10 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G7. senado_ecidadania_listar_eventos
   server.tool(
     "senado_ecidadania_listar_eventos",
-    "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — conjunto completo (corpus persistido em D1, atualizado semanalmente; ~milhares de eventos, incluindo encerrados). Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos que casam com os filtros), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos) e `url`; aceita filtro por `status` (\"o que está acontecendo agora\" = `em andamento`), por `comissao` (sigla) `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem). A situação, a data e a hora dos eventos em aberto são relidas no portal: `statusLidoEm` diz quando. Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.",
+    "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — acervo disponível ou amostra de destaques quando a cópia está indisponível. Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos filtrados no acervo ou nulo na amostra), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos) e `url`; aceita filtro por `status` (\"o que está acontecendo agora\" = `em andamento`), por `comissao` (sigla inteira, inclusive em lista conjunta, sem distinguir maiúsculas de minúsculas). Empates em data ou comentários usam ID crescente. Aceita `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem). A situação, a data e a hora dos eventos em aberto são relidas no portal: `statusLidoEm` diz quando. Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.",
     {
       status: z.enum([...SITUACOES_DO_EVENTO, EVENTO_REMOVIDO, "todos"]).optional().describe("Filtrar por status, nas palavras do portal (`removido` = retirado do portal). Para o que ainda vai acontecer, some `agendado`, `sem data prevista` e `suspenso`"),
-      comissao: z.string().optional().describe("Sigla da comissão"),
+      comissao: z.string().trim().min(1).optional().describe("Sigla integral da comissão, inclusive em lista conjunta"),
       ordenarPor: z.enum(["data", "comentarios"]).optional().describe("Ordenar por data ou número de comentários"),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Ordem (padrão desc)"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
@@ -826,15 +835,15 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           : await comoEstaAgora(items as Array<EventoResumo & OrigensDoBloco>, params.status === "em andamento");
         let eventos = atuais.filter((e) => {
           if (params.status && params.status !== "todos" && e.status !== params.status) return false;
-          if (params.comissao && !e.comissao?.toUpperCase().includes(params.comissao.toUpperCase())) return false;
+          if (params.comissao !== undefined && !daComissao(e.comissao, params.comissao)) return false;
           return true;
         });
         if (params.ordenarPor === "comentarios") {
-          eventos.sort((a, b) => (ordem === "asc" ? a.comentarios - b.comentarios : b.comentarios - a.comentarios));
+          eventos.sort((a, b) => (ordem === "asc" ? a.comentarios - b.comentarios : b.comentarios - a.comentarios) || a.id - b.id);
         } else if (params.ordenarPor === "data") {
           eventos.sort((a, b) => {
             const da = a.data || "", dbb = b.data || "";
-            return ordem === "asc" ? da.localeCompare(dbb) : dbb.localeCompare(da);
+            return (ordem === "asc" ? da.localeCompare(dbb) : dbb.localeCompare(da)) || a.id - b.id;
           });
         }
         const numPagina = params.pagina ?? 1;
@@ -939,7 +948,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G8. senado_ecidadania_sugerir_tema_enquete
   server.tool(
     "senado_ecidadania_sugerir_tema_enquete",
-    "Sugere temas para uma enquete pública mensal (seleção de pauta): analisa o conjunto completo de consultas (abertas) e as ideias do e-Cidadania e elege as de maior engajamento cidadão, filtrando por polarização/consenso e participação mínima. Retorna `{ criteriosAplicados, totalAnalisados, count, totalQualificados, sugestoes }` (até 10), cada sugestão com `tipo` (`consulta`/`ideia`), `id`, `titulo`, `motivo`, `metricas` (participação/polarização) e `url`, ordenadas por participação. `count` é o número de sugestões retornadas (≤10) e `totalQualificados` é quantas passaram nos critérios. Critérios opcionais em `criterios`: `evitarPolarizacao`/`evitarConsenso` (padrão true), `minimoParticipacao` (padrão 500), `apenasEmTramitacao` (padrão true → considera só consultas abertas, com base no status real). Para investigar uma sugestão, use `senado_ecidadania_obter_consulta` ou `senado_ecidadania_obter_ideia` conforme o `tipo`.",
+    "Sugere temas para uma enquete pública mensal (seleção de pauta): analisa as consultas e ideias disponíveis em cada origem (acervo ou amostra de destaques, conforme `baseDosTotais` e `aviso`) e elege as de maior engajamento cidadão, filtrando por polarização/consenso e participação mínima. Retorna `{ criteriosAplicados, totalAnalisados, count, totalQualificados, sugestoes }` (até 10), cada sugestão com `tipo` (`consulta`/`ideia`), `id`, `titulo`, `motivo`, `metricas` (participação/polarização) e `url`, ordenadas por participação. `count` é o número de sugestões retornadas (≤10) e `totalQualificados` é quantas passaram nos critérios. Critérios opcionais em `criterios`: `evitarPolarizacao`/`evitarConsenso` (padrão true), `minimoParticipacao` (padrão 500), `apenasEmTramitacao` (padrão true → considera só consultas abertas, conforme a situação disponível). Para investigar uma sugestão, use `senado_ecidadania_obter_consulta` ou `senado_ecidadania_obter_ideia` conforme o `tipo`.",
     {
       criterios: z.object({
         evitarPolarizacao: z.boolean().optional().default(true).describe("Evita temas com ~50/50"),
@@ -1012,7 +1021,23 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         sugestoes.sort((a, b) => b.metricas.participacao - a.metricas.participacao);
 
         const retornadas = sugestoes.slice(0, 10);
+        const paginaComFalha = db && !apenasEmTramitacao && iMeta.fonte !== "ao-vivo"
+          ? await paginaComFalhaNoArquivo(db) : null;
+        const baseDosTotais = {
+          consultas: baseDeEnquete(cRes.meta, consultas.length, consultasQualificadas),
+          ideias: { ...baseDeEnquete(iMeta, ideiasAnalisadas, ideiasQualificadas), paginaComFalha },
+        };
+        const avisos = ["Totais e sugestões limitados aos registros disponíveis após o filtro de situação."];
+        for (const [nome, base] of Object.entries(baseDosTotais)) {
+          avisos.push(base.destaques
+            ? `Para ${nome}, apenas a amostra de destaques do portal. Mesmo vazia, ela não exclui outros resultados.`
+            : `Para ${nome}, registros do acervo${base.possivelDesatualizacao ? " possivelmente desatualizado" : ""}.`);
+          if (base.motivo === "d1-falhou") avisos.push("A leitura do acervo falhou.");
+        }
+        if (paginaComFalha) avisos.push(`Cobertura parcial das ideias encerradas. Falha registrada na página ${paginaComFalha} do arquivo.`);
         return resultWithProvenance({
+          aviso: avisos.join(" "),
+          baseDosTotais,
           criteriosAplicados: criterios,
           totalAnalisados: consultas.length + ideiasAnalisadas,
           // OBS-12(ii): `count` now means "itens retornados" (consistent with the other tools);
@@ -1100,8 +1125,10 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           payload.aviso =
             "Este canal (pacote npm / stdio) não tem o acervo histórico de votos por UF: a lista vazia NÃO " +
             `significa que não houve votos. O acervo é servido pelo servidor hospedado (${SERVIDOR_HOSPEDADO_MCP}).`;
-        } else if (out.length === 0 && (meta.fonte === "ao-vivo" || motivoVotos === "d1-vazio")) {
-          payload.aviso = "Acervo de votos ainda não ingerido (primeira carga semanal pendente) ou filtro sem correspondência.";
+        } else if (motivoVotos === "d1-falhou") {
+          payload.aviso = "A leitura do acervo de votos por UF falhou. Tente novamente. A ausência de resultados não comprova ausência de votos.";
+        } else if (motivoVotos === "d1-vazio") {
+          payload.aviso = "O acervo de votos por UF está vazio. A ausência de registros não comprova ausência de votos.";
         }
         return resultWithProvenance(
           payload,

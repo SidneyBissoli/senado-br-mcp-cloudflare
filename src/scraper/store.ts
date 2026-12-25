@@ -306,3 +306,18 @@ export function writeDetalheThrough(
     })(),
   );
 }
+
+/** Última página com falha registrada na varredura de ideias encerradas.
+ * O cursor é independente do sucesso da carga de ideias abertas e da idade da cópia. */
+export async function paginaComFalhaNoArquivo(db: D1Database): Promise<number | null> {
+  try {
+    const linha = await lerD1ComRetentativa("arquivoIdeias", () =>
+      db.prepare("SELECT last_entity_id FROM ecidadania_detalhe_cursor WHERE entidade = 'ideias-s7-falha'")
+        .first<{ last_entity_id: number }>());
+    const pagina = linha?.last_entity_id;
+    return pagina && Number.isSafeInteger(pagina) && pagina > 0 ? pagina : null;
+  } catch (e) {
+    avisarFalhaDoD1("arquivoIdeias", e);
+    return null;
+  }
+}

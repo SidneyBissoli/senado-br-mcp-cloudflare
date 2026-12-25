@@ -607,6 +607,14 @@ export function buildEventoResumo(fields: {
   };
 }
 
+/** Compara a sigla inteira ou um membro de lista explícita. Hífens pertencem à sigla. */
+export function daComissao(publicada: string | null, pedida: string): boolean {
+  const alvo = pedida.trim().toUpperCase();
+  const siglas = publicada?.trim().toUpperCase();
+  return !!alvo && !!siglas && (siglas === alvo ||
+    siglas.split(/[,;/|&]|\s+E\s+/).some(s => s.trim() === alvo));
+}
+
 export async function listarEventosInternal(params: { status?: string; comissao?: string; limite?: number }): Promise<EventoResumo[]> {
   const { limite = 20 } = params;
   const data = await fetchEcidadaniaJson("/restcolecaomaisaudiencia");
@@ -632,10 +640,8 @@ export async function listarEventosInternal(params: { status?: string; comissao?
   });
 
   if (params.status && params.status !== "todos") eventos = eventos.filter((e) => e.status === params.status);
-  if (params.comissao) {
-    const s = params.comissao.toUpperCase();
-    eventos = eventos.filter((e) => e.comissao?.toUpperCase().includes(s));
-  }
+  const sigla = params.comissao;
+  if (sigla !== undefined) eventos = eventos.filter(e => daComissao(e.comissao, sigla));
   return eventos.slice(0, limite);
 }
 
