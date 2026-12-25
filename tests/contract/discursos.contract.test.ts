@@ -12,6 +12,7 @@
  */
 import { describe, it, expect } from "vitest";
 import {
+  discursosDoPlenario,
   parseDiscursoResumo,
   parseDiscursoPlenario,
   buildDiscursosSenadorResult,
@@ -46,6 +47,10 @@ describe("contract: /senador/{codigo}/discursos", () => {
     ]) {
       expect(p0).toHaveProperty(k);
     }
+    expect(p0.SessaoPlenaria.CodigoSessao).toMatch(/^\d+$/);
+    expect(parseDiscursoResumo(p0).codigoSessao).toBe(Number(p0.SessaoPlenaria.CodigoSessao));
+    expect(parseDiscursoResumo(p0).partido).toBe(p0.SiglaPartidoParlamentarNaData ?? null);
+    expect(parseDiscursoResumo(p0).uf).toBe(p0.UfParlamentarNaData ?? null);
     expect(p0.CodigoPronunciamento).toMatch(/^\d+$/);
     expect(p0.DataPronunciamento).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(p0).toHaveProperty("TipoUsoPalavra.Descricao");
@@ -98,7 +103,11 @@ describe("contract: /plenario/lista/discursos/{dataInicio}/{dataFim}", () => {
   it("raw fixture keeps DiscursosSessao.Sessoes.Sessao[] with nested Pronunciamentos", () => {
     expect(discursosPlenario).toHaveProperty("DiscursosSessao.Sessoes.Sessao");
     expect(sessoes.length).toBeGreaterThan(0);
+    const itens = discursosDoPlenario(discursosPlenario);
+    expect(itens.map(i => i.codigoSessao)).toEqual(sessoes.flatMap(s =>
+      ensureArray(s.Pronunciamentos.Pronunciamento).map(() => Number(s.CodigoSessao))));
     for (const s of sessoes) {
+      expect(s.CodigoSessao).toMatch(/^\d+$/);
       const prons = ensureArray(s?.Pronunciamentos?.Pronunciamento) as any[];
       expect(prons.length).toBeGreaterThan(0);
       const p0 = prons[0];
