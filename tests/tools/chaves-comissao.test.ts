@@ -47,3 +47,40 @@ describe.each(["full", "openai-app"] as const)("C01 e C04 — reunião em %s", p
     });
   });
 });
+
+describe.each(["full", "openai-app"] as const)("C02 — vínculo da composição em %s", perfil => {
+  const { chamar, urls } = fonteLocal(perfil, true);
+  const args = { sigla: "PLEN", casa: "SF", secao: "membros" };
+  const identificacao = { CodigoComissao: "1998", SiglaComissao: "PLEN", SiglaCasaComissao: "SF" };
+  const ler = (identidade: unknown, raiz = "ComposicaoAtivaComissaoSf") => chamar("obter_comissao", args, u =>
+    u.pathname.includes("/lista/") ? corpo("listar_comissoes-permanente") : {
+      [raiz]: { ComposicaoComissao: { IdentificacaoComissao: identidade, Membros: { Membro: [] } } },
+    });
+
+  it.each([
+    { CodigoComissao: "1999" }, { CodigoComissao: "1998x" }, { SiglaComissao: "CCJ" }, { SiglaCasaComissao: "CN" },
+  ])("recusa composição divergente %j e permite reler", async conflito => {
+    await expect(ler([{ ...identificacao, ...conflito }])).rejects.toThrow(/composição|comissão/i);
+    expect((await ler([identificacao])).count).toBe(0);
+    expect(urls).toEqual(["/composicao/comissao/1998.json?ativas=S"]);
+    expect((await ler([])).count).toBe(0);
+    expect(urls).toEqual([]);
+  });
+
+  it("mesmo sem filtro de Casa confere a composição com o cadastro e conserva os códigos válidos", async () => {
+    const consultar = (casa?: string) => chamar("obter_comissao", { sigla, secao: "membros" }, u =>
+      u.pathname.includes("/lista/") ? corpo("listar_comissoes-permanente") : {
+        ComposicaoAtivaComissaoSf: { ComposicaoComissao: {
+          IdentificacaoComissao: casa ? { SiglaCasaComissao: casa } : undefined,
+          Membros: { Membro: [{ CodigoMembro: "221x" }, { CodigoParlamentar: "222" }] },
+        } },
+      });
+    await expect(consultar("CN")).rejects.toThrow(/composição/i);
+    expect((await consultar()).membros).toMatchObject([{ codigo: null }, { codigo: 222 }]);
+    expect(urls).toEqual(["/composicao/comissao/34.json?ativas=S"]);
+  });
+
+  it.each(["ComposicaoAtivaComissaoSf", "UltimaComposicaoComissaoSf"])("mantém a forma singular em %s", async raiz => {
+    expect((await ler(identificacao, raiz)).count).toBe(0);
+  });
+});

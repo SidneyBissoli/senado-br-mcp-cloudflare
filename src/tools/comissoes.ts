@@ -175,6 +175,11 @@ export function reunioesDaAgenda(resposta: unknown) {
 
 /** Resolve a committee sigla to its numeric code via the list endpoint. */
 export async function resolveComissaoCodigo(sigla: string, baseUrl: string, casa?: string): Promise<number | "ambigua" | null> {
+  const item = await resolverColegiado(sigla, baseUrl, casa);
+  return item === "ambigua" ? item : item?.codigo ?? null;
+}
+
+async function resolverColegiado(sigla: string, baseUrl: string, casa?: string) {
   const response = await cachedFetch("senado_listar_comissoes", { baseUrl }, CACHE_SEMI_STATIC, () => lerColegiados(baseUrl),
   );
   const comissoes = cadastroColegiados(response);
@@ -182,7 +187,27 @@ export async function resolveComissaoCodigo(sigla: string, baseUrl: string, casa
   const candidatas = comissoes.map(parseComissaoItem).filter(c =>
     c.sigla.toUpperCase() === upper && (!casa || c.casa === casa));
   if (candidatas.length > 1) return "ambigua";
-  return candidatas[0]?.codigo || null;
+  return candidatas[0] ?? null;
+}
+
+// Compare a identificação, quando publicada, com a mesma entrada que resolveu a sigla.
+// Sem identificação, preserve a leitura da coleção explícita de membros.
+function membrosDaComissao(resposta: unknown, codigo: number, sigla: string, casa: string | null) {
+  const bloco = digObjectRoot(resposta, [
+    ["ComposicaoAtivaComissaoSf", "ComposicaoComissao"],
+    ["UltimaComposicaoComissaoSf", "ComposicaoComissao"],
+  ], "composição da comissão");
+  if (bloco.IdentificacaoComissao != null) {
+    const ids = colecaoOficial(bloco, ["IdentificacaoComissao"], "identificação da comissão");
+    for (const id of ids) {
+      if ((id.CodigoComissao != null && codigoPositivo(id.CodigoComissao) !== codigo) ||
+          (id.SiglaComissao != null && (typeof id.SiglaComissao !== "string" || id.SiglaComissao.toUpperCase() !== sigla)) ||
+          (casa && id.SiglaCasaComissao != null && id.SiglaCasaComissao !== casa)) {
+        throw new RootNotFoundError("composição", "A fonte devolveu uma composição divergente do cadastro da comissão.");
+      }
+    }
+  }
+  return colecaoOficial(bloco, ["Membros.Membro"], "senado_obter_comissao:membros");
 }
 
 /**
@@ -471,25 +496,19 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
       try {
         const sigla = params.sigla.toUpperCase();
         const secao = params.secao ?? "resumo";
-        const codigo = await resolveComissaoCodigo(sigla, baseUrl, params.casa);
-        if (codigo === "ambigua") return toolError("Sigla ambígua. Informe casa=SF ou casa=CN conforme senado_listar_comissoes.", "contrato");
-        if (!codigo) return toolError(`Comissão com sigla "${sigla}" não encontrada.`, "nao_encontrado");
+        const item = await resolverColegiado(sigla, baseUrl, params.casa);
+        if (item === "ambigua") return toolError("Sigla ambígua. Informe casa=SF ou casa=CN conforme senado_listar_comissoes.", "contrato");
+        if (!item) return toolError(`Comissão com sigla "${sigla}" não encontrada.`, "nao_encontrado");
+        const { codigo, casa } = item;
 
         if (secao === "membros") {
           const membrosPath = `/composicao/comissao/${codigo}`;
-          const { value: response, fetchedAt } = await cachedFetchWithMeta(
-            "senado_membros_comissao", { codigo, ativas: "S" }, CACHE_SEMI_STATIC,
-            // Endpoint requires the `ativas` query param (400 otherwise) and answers
-            // under ComposicaoAtivaComissaoSf.
-            () => upstreamFetch(membrosPath, { ativas: "S" }, baseUrl),
+          const { value, fetchedAt } = await cachedFetchWithMeta(
+            "senado_membros_comissao", { baseUrl, codigo, sigla, casa, ativas: "S" }, CACHE_SEMI_STATIC,
+            async () => membrosDaComissao(await upstreamFetch(membrosPath, { ativas: "S" }, baseUrl), codigo, sigla, casa),
           );
-          const membros = colecaoOficial(
-            response,
-            ["ComposicaoAtivaComissaoSf.ComposicaoComissao.Membros.Membro",
-              "UltimaComposicaoComissaoSf.ComposicaoComissao.Membros.Membro"],
-            "senado_obter_comissao:membros",
-          ).map((m: any) => ({
-            codigo: safeInt(m.CodigoMembro || m.CodigoParlamentar) || null,
+          const membros = value.map((m: any) => ({
+            codigo: codigoPositivo(m.CodigoMembro || m.CodigoParlamentar),
             nome: m.NomeMembro || "",
             tipoVaga: m.TipoVaga || null,
             ativo: m.IndicadorVagaAtiva === "Sim",
