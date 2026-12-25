@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "4.8.4",
+  "version": "5.0.0",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -2666,7 +2666,7 @@
         "readOnlyHint": true,
         "title": "Buscar matérias legislativas"
       },
-      "description": "Filtre a busca antes de abrir detalhes. Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação, data e tipo de deliberação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacao`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido do primeiro autor e soma o total com partido. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
+      "description": "Filtre a busca antes de abrir detalhes. Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação, data e tipo de deliberação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacaoAutoria`, `situacao`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido explícito do primeiro autor. Com autoria parcial ou indisponível, as contagens por partido são mínimas. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -3200,9 +3200,9 @@
             "type": "integer"
           },
           "codSenador": {
-            "description": "Filtrar por código do senador",
+            "description": "Código inteiro positivo do senador",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": "integer"
           },
           "estatisticas": {
@@ -4144,7 +4144,7 @@
         "readOnlyHint": true,
         "title": "Listar contratações"
       },
-      "description": "Lista, conforme `tipo`, atas de registro de preço, notas de empenho ou menores aprendizes do Senado, com filtro textual opcional aplicado no Worker sobre todos os campos. Retorna `{ tipo, count, total, registros }`; para `atas_registro_preco`/`notas_empenho` cada registro segue o formato de contrato (`id`, `numero`, `objeto`, `empresa`, `subEspecie`, `vigencia`...), enquanto `menores_aprendizes` vêm como registros brutos da API (campos não normalizados). Ordenação por `ordem` sobre a sequência de id do upstream: `desc` (padrão) = mais recentes primeiro, `asc` = mais antigos primeiro; `offset` pula registros para paginar a cauda. Limitado a `limite` (padrão 50, máx. 100), com `aviso` ao truncar; `tipo` sem registros retorna lista vazia. Para aprofundar uma ata/empenho, use o `id` em `senado_contratacao_detalhe`.",
+      "description": "Lista, conforme `tipo`, atas de registro de preço, notas de empenho ou menores aprendizes do Senado, com filtro textual opcional aplicado no Worker sobre todos os campos. Retorna `{ tipo, count, total, registros }`; para `atas_registro_preco`/`notas_empenho` cada registro segue o formato de contrato (`id`, `numero`, `objeto`, `empresa`, `subEspecie`, `vigencia`...), enquanto `menores_aprendizes` vêm como registros brutos da API (campos não normalizados). Por padrão, `ordenarPor=registro` segue a sequência da fonte (asc) ou a inverte (desc, padrão), sem inferir datas. Para atas e notas, use `ordenarPor=assinatura` e `ordem=asc` para a assinatura mais antiga ou `desc` para a mais recente. Datas ausentes ou inválidas ficam no fim, com desempate por ID crescente. `offset` pula registros após ordenar. Limitado a `limite` (padrão 50, máx. 100), com `aviso` ao truncar; `tipo` sem registros retorna lista vazia. Para aprofundar uma ata/empenho, use o `id` em `senado_contratacao_detalhe`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -4169,10 +4169,19 @@
           },
           "ordem": {
             "default": "desc",
-            "description": "desc = mais recentes primeiro (padrão); asc = mais antigos primeiro (ordem de id do upstream)",
+            "description": "asc = crescente, desc = decrescente (padrão)",
             "enum": [
               "asc",
               "desc"
+            ],
+            "type": "string"
+          },
+          "ordenarPor": {
+            "default": "registro",
+            "description": "Sequência da fonte ou data de assinatura (apenas atas e notas)",
+            "enum": [
+              "registro",
+              "assinatura"
             ],
             "type": "string"
           },
@@ -4615,7 +4624,8 @@
             "type": "integer"
           },
           "cnpj": {
-            "description": "CNPJ/CPF exato do fornecedor",
+            "description": "CNPJ/CPF exato do fornecedor, com ou sem pontuação",
+            "pattern": "^[.\\/\\s-]*\\d[\\d.\\/\\s-]*$",
             "type": "string"
           },
           "fornecedor": {
@@ -5492,7 +5502,7 @@
         "readOnlyHint": true,
         "title": "Discursos no plenário"
       },
-      "description": "Lista os discursos realizados em plenário num período de datas (`dataInicio`/`dataFim` obrigatórias, formato YYYYMMDD). Retorna `{ periodo, total, count, pagina, aviso?, discursos }`: `total` é quantos pronunciamentos o período teve (a contagem que responde \"quantos discursos houve\"), `count` quantos vieram nesta página; pagine com `limite` (padrão 20, máx. 35) e `pagina` — um único dia de plenário cheio passa de 100 pronunciamentos. Cada item traz `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url`, `nomeParlamentar`, `codigoParlamentar`, `partido` e `uf`. Para discursos de um parlamentar específico use `senado_discursos_senador`; obtenha o texto integral com `senado_discurso_texto`.",
+      "description": "Lista pronunciamentos do plenário por período (dataInicio e dataFim em YYYYMMDD). total inclui todas as intervenções nos períodos lidos. Para contar apenas o tipo Discurso, consulte porTipoUsoPalavra, calculado antes da paginação. Tipo ausente fica nulo. Confira periodosLidos, periodosNaoLidos e aviso. count é o tamanho da página de discursos, com limite padrão 20 e máximo 35. Cada item identifica tipoUsoPalavra, autor, data, resumo, indexação e link quando disponíveis. Para a íntegra individual use codigo em senado_discurso_texto. Para as notas da sessão use codigoSessao como id em senado_notas_taquigraficas. Para pronunciamentos de um parlamentar use senado_discursos_senador.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5509,14 +5519,14 @@
           },
           "limite": {
             "default": 20,
-            "description": "Máximo de discursos por página (padrão 20, máx. 35 — cada um traz resumo e indexação, ~2 mil caracteres)",
+            "description": "Máximo de pronunciamentos por página (padrão 20, máx. 35 — cada um traz resumo e indexação, ~2 mil caracteres)",
             "maximum": 35,
             "minimum": 1,
             "type": "integer"
           },
           "pagina": {
             "default": 1,
-            "description": "Página de discursos (padrão 1)",
+            "description": "Página de pronunciamentos (padrão 1)",
             "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
@@ -5940,7 +5950,7 @@
         "readOnlyHint": true,
         "title": "Discursos de um senador"
       },
-      "description": "Lista pronunciamentos de um senador, filtráveis por período e casa. `tipo` (padrão `discursos`) alterna entre `discursos` (falas próprias) e `apartes` (intervenções em falas de outros) — muda a fonte upstream e o conteúdo, mantendo a mesma estrutura. Retorna `{ codigoSenador, tipo, total, count, pagina, aviso?, discursos, periodosNaoLidos? }` — `total` é o nº de itens do período, `count` o da página (`limite` padrão 50, `pagina`); `total` 0 e lista vazia quando não há pronunciamentos no período, cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url` e `nomeParlamentar` — sem o texto integral. ATENÇÃO: para `tipo=discursos`, omitir `dataInicio`/`dataFim` faz a fonte retornar SOMENTE os últimos 30 dias (frequentemente vazio) — para o histórico, informe o período explícito (ex.: desde o início do mandato; períodos de mais de 1 ano são lidos ano a ano por dentro, e um ano que a fonte não entregar aparece em `periodosNaoLidos`); `apartes` traz o histórico completo sem período e, com período, só os apartes dentro dele. Obtenha o `codigoSenador` via `senado_listar_senadores` e o texto completo em `senado_discurso_texto` (campo `codigo`). Para discursos de todos os senadores num período use `senado_discursos_plenario`, não esta.",
+      "description": "Lista pronunciamentos de um senador, filtráveis por período e Casa. A unidade informa se o total conta pronunciamentos ou apartes. porTipoUsoPalavra detalha as contagens antes da paginação. O tipo Discurso é só uma das categorias. partido e uf vêm da data da fala quando disponíveis. Para as notas use codigoSessao como id em senado_notas_taquigraficas. `tipo` (padrão `discursos`) alterna entre `discursos` (falas próprias) e `apartes` (intervenções em falas de outros) — muda a fonte upstream e o conteúdo, mantendo a mesma estrutura. Retorna `{ codigoSenador, tipo, total, count, pagina, aviso?, discursos, periodosNaoLidos? }` — `total` conta itens dos períodos lidos, `count` o da página (`limite` padrão 50, `pagina`); `total` 0 e lista vazia quando não há pronunciamentos nos períodos lidos, cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url` e `nomeParlamentar` — sem o texto integral. ATENÇÃO: para `tipo=discursos`, omitir `dataInicio`/`dataFim` faz a fonte retornar SOMENTE os últimos 30 dias (frequentemente vazio) — para o histórico, informe o período explícito (ex.: desde o início do mandato; períodos de mais de 1 ano são lidos ano a ano por dentro, e um ano que a fonte não entregar aparece em `periodosNaoLidos`); `apartes` traz o histórico completo sem período e, com período, só os apartes dentro dele. Obtenha o `codigoSenador` via `senado_listar_senadores` e o texto completo em `senado_discurso_texto` (campo `codigo`). Para discursos de todos os senadores num período use `senado_discursos_plenario`, não esta.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -8230,13 +8240,14 @@
         "readOnlyHint": true,
         "title": "Listar eventos interativos"
       },
-      "description": "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — conjunto completo (corpus persistido em D1, atualizado semanalmente; ~milhares de eventos, incluindo encerrados). Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos que casam com os filtros), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos) e `url`; aceita filtro por `status` (\"o que está acontecendo agora\" = `em andamento`), por `comissao` (sigla) `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem). A situação, a data e a hora dos eventos em aberto são relidas no portal: `statusLidoEm` diz quando. Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.",
+      "description": "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — acervo disponível ou amostra de destaques quando a cópia está indisponível. Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos filtrados no acervo ou nulo na amostra), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos) e `url`; aceita filtro por `status` (\"o que está acontecendo agora\" = `em andamento`), por `comissao` (sigla inteira, inclusive em lista conjunta, sem distinguir maiúsculas de minúsculas). Empates em data ou comentários usam ID crescente. Aceita `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem). A situação, a data e a hora dos eventos em aberto são relidas no portal: `statusLidoEm` diz quando. Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "comissao": {
-            "description": "Sigla da comissão",
+            "description": "Sigla integral da comissão, inclusive em lista conjunta",
+            "minLength": 1,
             "type": "string"
           },
           "limite": {
@@ -10448,7 +10459,7 @@
         "readOnlyHint": true,
         "title": "Sugerir tema de enquete"
       },
-      "description": "Sugere temas para uma enquete pública mensal (seleção de pauta): analisa o conjunto completo de consultas (abertas) e as ideias do e-Cidadania e elege as de maior engajamento cidadão, filtrando por polarização/consenso e participação mínima. Retorna `{ criteriosAplicados, totalAnalisados, count, totalQualificados, sugestoes }` (até 10), cada sugestão com `tipo` (`consulta`/`ideia`), `id`, `titulo`, `motivo`, `metricas` (participação/polarização) e `url`, ordenadas por participação. `count` é o número de sugestões retornadas (≤10) e `totalQualificados` é quantas passaram nos critérios. Critérios opcionais em `criterios`: `evitarPolarizacao`/`evitarConsenso` (padrão true), `minimoParticipacao` (padrão 500), `apenasEmTramitacao` (padrão true → considera só consultas abertas, com base no status real). Para investigar uma sugestão, use `senado_ecidadania_obter_consulta` ou `senado_ecidadania_obter_ideia` conforme o `tipo`.",
+      "description": "Sugere temas para uma enquete pública mensal (seleção de pauta): analisa as consultas e ideias disponíveis em cada origem (acervo ou amostra de destaques, conforme `baseDosTotais` e `aviso`) e elege as de maior engajamento cidadão, filtrando por polarização/consenso e participação mínima. Retorna `{ criteriosAplicados, totalAnalisados, count, totalQualificados, sugestoes }` (até 10), cada sugestão com `tipo` (`consulta`/`ideia`), `id`, `titulo`, `motivo`, `metricas` (participação/polarização) e `url`, ordenadas por participação. `count` é o número de sugestões retornadas (≤10) e `totalQualificados` é quantas passaram nos critérios. Critérios opcionais em `criterios`: `evitarPolarizacao`/`evitarConsenso` (padrão true), `minimoParticipacao` (padrão 500), `apenasEmTramitacao` (padrão true → considera só consultas abertas, conforme a situação disponível). Para investigar uma sugestão, use `senado_ecidadania_obter_consulta` ou `senado_ecidadania_obter_ideia` conforme o `tipo`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -10896,13 +10907,14 @@
         "readOnlyHint": true,
         "title": "Empresas contratadas"
       },
-      "description": "Busca empresas que contratam com o Senado por nome (mín. 3 caracteres) ou CNPJ/CPF (busca parcial). Retorna `{ total, count, pagina, aviso?, empresas }`, cada item com `id`, `nome`, `cnpj`, `contratos` (até 30 números) e `totalContratos`. Exige `nome` ou `cnpj` (a base completa é grande); paginado por `limite` (padrão 20, máx. 100) e `pagina`. Use o `id`/número de contrato em `senado_contratos` ou `senado_contratacao_detalhe` para o detalhamento.",
+      "description": "Busca por nome (mín. 3 caracteres) ou CNPJ/CPF parcial. `idEmpresa` e seu alias `id` identificam a empresa. Em `vinculos`, use apenas o par `tipo` e `idContratacao` preenchido para chamar `senado_contratacao_detalhe` (CT para contratos, RP para atas, NE para notas). Busque por `numero` em `senado_contratos`. `totalVinculos` e `porSubEspecie` contam ocorrências por empresa. `totalContratos` conta só CT e `contratos` resume até 30 números de CT. Consulte todos os vínculos seguindo `proximaPagina` com os mesmos filtros e limite (padrão 20 empresas, máx. 100). Em `trecho`, reúna as partes de uma mesma empresa e conte os totais uma vez.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "cnpj": {
-            "description": "CNPJ/CPF (busca parcial)",
+            "description": "Busca parcial por pelo menos um dígito de CNPJ/CPF, com ou sem pontuação",
+            "pattern": "^[.\\/\\s-]*\\d[\\d.\\/\\s-]*$",
             "type": "string"
           },
           "limite": {
@@ -12717,13 +12729,13 @@
         "readOnlyHint": true,
         "title": "Horas extras de servidores"
       },
-      "description": "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). **Sem `mes`, responde o ANO inteiro numa chamada só**: `{ ano, modo: 'serie', valorTotal, horas, linhas, servidores, serie[], aviso? }`, uma linha por mês de pagamento com `servidores` (nomes distintos), `linhas`, `valorTotal` e `horas` (soma, HHhMM) — use para 'evolução mensal', 'série do ano', 'total pago no ano'; com `estatisticas=true` e sem `mes`, as estatísticas valem sobre o ano (ex.: `agruparPor='nome'` = quem mais recebeu no ano); `nome` filtra a série a um servidor. O mês é o de PAGAMENTO (a chave da fonte); o mês da prestação é a `competencia`. A fonte às vezes reparte UMA linha de pagamento em várias, repetindo o valor em cada uma: o servidor as funde antes de contar e somar e diz quantas em `linhasRepartidasFundidas`. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = quem mais recebeu; por `nome` soma as linhas do mesmo servidor no mês), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Total conta pagamentos. Siga proximaPagina com os mesmos filtros e limite. Reúna o detalhe por primeiroRegistro e trecho.inicio. Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
+      "description": "Horas extras pagas a servidores do Senado em `ano`/`mes` de referência (a partir de 2013). **Sem `mes`, responde o ANO inteiro numa chamada só**: `{ ano, modo: 'serie', valorTotal, horas, linhas, servidores, serie[], aviso? }`, uma linha por mês de pagamento com `servidores` (nomes distintos), `linhas`, `valorTotal` e `horas` (soma, HHhMM) — use para 'evolução mensal', 'série do ano', 'total pago no ano'; com `estatisticas=true` e sem `mes`, as estatísticas valem sobre o ano (ex.: `agruparPor='nome'` soma por grafia e pode reunir homônimos); `nome` é uma busca parcial. O mês é o de PAGAMENTO (a chave da fonte); o mês da prestação é a `competencia`. A fonte às vezes reparte UMA linha de pagamento em várias, repetindo o valor em cada uma: o servidor as funde antes de contar e somar e diz quantas em `linhasRepartidasFundidas`. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem recebeu mais horas extras', 'valor mediano de hora extra', 'distribuição dos pagamentos') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as linhas filtradas (`valorTotal`) e devolve `top`/`bottom` (padrão 10) com identificadores. Sem `agruparPor` → `distribuicao` das linhas individuais + `top`/`bottom`; com `agruparPor` (`nome`/`competencia`) → `grupos[]` ranqueados por soma decrescente (por `nome` separa as chaves do mês de pagamento, mesmo com nomes iguais. Grupos não contam pessoas), cada um com sua mini-distribuição. Sem `estatisticas`: retorna `{ ano, mes, total, count, pagina, aviso?, valorTotal, horasExtras[] }`, onde `valorTotal` soma o gasto do mês (todas as linhas, não só a página) e cada item traz `nome`, `valorTotal`, `competencia`, `pagamento` e o resumo do mês — `dias`, `horas` (soma, HHhMM) e `setores`; com o filtro `nome` (busca parcial) cada item traz, em vez do resumo, o dia a dia em `horasExtras` (dia, quantidade, setor). Total conta pagamentos. Siga proximaPagina com os mesmos filtros e limite. Reúna o detalhe por primeiroRegistro e trecho.inicio. Pagine com `limite` (padrão 100, máx. 250) e `pagina` (ignorados quando estatisticas=true). Para a remuneração completa do servidor use `senado_remuneracoes_servidores`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "agruparPor": {
-            "description": "Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = quem mais recebeu): `nome` soma as linhas do mesmo servidor no mês, `competencia` agrupa por mês de prestação. Cada grupo traz sua mini-distribuição",
+            "description": "Em estatísticas, ordena por soma. nome separa registros no mês de pagamento e reúne grafias iguais no ano, inclusive homônimos. competencia agrupa por mês de prestação.",
             "enum": [
               "nome",
               "competencia"
@@ -13632,7 +13644,7 @@
         "readOnlyHint": true,
         "title": "Lideranças partidárias"
       },
-      "description": "Lista as lideranças do Senado, da Câmara e do Congresso Nacional (líderes, vice-líderes etc.). Retorna `{ total, count, pagina, aviso?, liderancas }` — `total` é o nº de lideranças que passam nos filtros, `count` o da página (`limite` padrão 50, `pagina`) —, cada item com `tipo`, `descricao`, `unidadeLideranca`, `casa`, `dataDesignacao`, `dataTermino`, `numeroOrdemViceLider`, `bloco` (`codigo`/`nome`/`sigla` — preenchido quando a liderança é de bloco; o `codigo` serve em `senado_obter_bloco`), `partido` (`codigo`/`sigla`/`nome` — a unidade liderada, quando liderança de partido) e `parlamentar` (`codigo`, `nome`, `partido` de filiação, `uf`). A fonte NÃO publica a UF do parlamentar (vem sempre `null`) — obtenha-a via `senado_obter_senador` pelo `codigo`. Filtre por `casa` (SF/CN/CD), `codigoParlamentar`, `vigente` (S/N) ou `siglaTipoLideranca`; sem filtros traz todas as casas (centenas de lideranças, em páginas). Para a composição de blocos use `senado_listar_blocos`.",
+      "description": "Lista lideranças por `casa` (SF, CD ou CN), `codigoParlamentar`, `siglaTipoLideranca` (como L ou V) e `vigente` (S ou N). Retorna `liderancas`, `total` de registros recebidos, `count` na página, `pagina` e eventual `aviso`. Cada item identifica `casa` da liderança, `tipo`, `descricao`, `unidadeLideranca`, `dataDesignacao`, `dataTermino`, `numeroOrdemViceLider`, `bloco` ou `partido` liderado e `parlamentar` com `nome`, `partido` de filiação e `uf` quando publicada (nula se ausente). Use a UF já retornada. `codigo` do parlamentar e `codigoDeputado` da Câmara são identificadores distintos. A presença do segundo não define a Casa. A cobertura histórica depende da fonte. O código do bloco serve em `senado_obter_bloco`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -13662,11 +13674,11 @@
             "type": "integer"
           },
           "siglaTipoLideranca": {
-            "description": "Tipo de liderança (ex: LIDER, VICE-LIDER)",
+            "description": "Sigla do tipo de liderança (L para líder, V para vice-líder)",
             "type": "string"
           },
           "vigente": {
-            "description": "Apenas vigentes (S/N)",
+            "description": "S para vigentes ou N para encerradas, conforme o filtro da fonte",
             "type": "string"
           }
         },
@@ -14950,7 +14962,7 @@
         "readOnlyHint": true,
         "title": "Listar senadores"
       },
-      "description": "Use para pedidos como 'liste os senadores em exercício', 'senadores atuais', 'lista atual de senadores' ou filtros por UF/partido. Lista senadores em exercício, fora de exercício ou de uma legislatura específica, com filtros opcionais por `nome`, `uf` e `partido`. Retorna a lista inteira por padrão. Use `limite` e `pagina` para reduzir a resposta. `total` conta todos os resultados filtrados e `count` conta os itens de `senadores` na página. Cada item traz `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio`, mais proveniência oficial da lista lida. `emExercicio` é a situação de HOJE: sem `legislatura`, `true` (padrão) lista os em exercício (titulares e suplentes que assumiram a vaga) e `false` lista os fora de exercício (titulares licenciados e suplentes fora da vaga); com `legislatura`, omitido traz a legislatura inteira e `true`/`false` filtra pela situação de hoje. `partido` no item é o atual (ou o último) que a lista da fonte traz. Com `legislatura`, cada item traz também `partidosNaLegislatura` (filiações com data dentro dela) e, quando houver, `partidosSemData` (filiações que a fonte não data: comuns até a 48ª), e o filtro `partido` usa essas filiações, não o partido atual: cada resultado vem com `filiacoes` (`partido`/`dataFiliacao`/`dataDesfiliacao`), `semPartidoNaFonte` diz quantas pessoas ficaram de fora por não terem partido publicado e `aviso` explica as ressalvas. `nome` faz correspondência parcial ignorando acentos/maiúsculas (use quando você só tem o nome e precisa do `codigo`); `uf`/`partido` filtram localmente. Use o `codigo` em `senado_obter_senador` ou `senado_votacoes_senador`.",
+      "description": "Use para pedidos como 'liste os senadores em exercício', 'senadores atuais', 'lista atual de senadores' ou filtros por UF/partido. Lista senadores em exercício, fora de exercício ou de uma legislatura específica, com filtros opcionais por `nome`, `uf` e `partido`. Retorna a lista inteira por padrão. Use `limite` e `pagina` para reduzir a resposta. `total` conta todos os resultados filtrados e `count` conta os itens de `senadores` na página. Cada item traz `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio`, mais proveniência oficial da lista lida. `emExercicio` é a situação de HOJE: sem `legislatura`, `true` (padrão) lista os em exercício (titulares e suplentes que assumiram a vaga) e `false` lista os fora de exercício (titulares licenciados e suplentes fora da vaga); com `legislatura`, omitido traz a legislatura inteira e `true`/`false` filtra pela situação de hoje. `partido` no item é o atual (ou o último) que a lista da fonte traz. Com `legislatura`, cada item traz também `partidosNaLegislatura` (filiações com data dentro dela) e, quando houver, `partidosSemData` (filiações que a fonte não data: comuns até a 48ª), e o filtro `partido` usa essas filiações, não o partido atual: cada resultado vem com `filiacoes` (`partido`/`dataFiliacao`/`dataDesfiliacao`), `semPartidoNaFonte` diz quantas pessoas ficaram de fora por não terem partido publicado e `aviso` explica as ressalvas. `nome` faz correspondência parcial ignorando acentos/maiúsculas (use quando você só tem o nome e precisa do `codigo`); `uf`/`partido` filtram localmente. Com `legislatura` e `uf` juntos, cada pessoa traz `mandatos` da lista, com titular, suplentes e exercícios publicados. Use o `codigo` em `senado_obter_senador` ou `senado_votacoes_senador`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -15834,7 +15846,7 @@
         "readOnlyHint": true,
         "title": "Notas taquigráficas"
       },
-      "description": "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz o conteúdo integral de até 20 blocos por chamada (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` filtra blocos pelo nome citado. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
+      "description": "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz o conteúdo integral de até 20 blocos por chamada (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -15854,7 +15866,7 @@
           },
           "modo": {
             "default": "resumo",
-            "description": "resumo = blocos com trecho inicial; texto = transcrição integral dos blocos selecionados",
+            "description": "resumo = início do bloco ou trecho da menção; texto = transcrição integral dos blocos selecionados",
             "enum": [
               "resumo",
               "texto"
@@ -17184,10 +17196,18 @@
         "additionalProperties": false,
         "properties": {
           "codigo": {
-            "description": "Identificador interno da norma no acervo do Senado (inteiro > 0) — o campo `codigo` retornado por senado_buscar_legislacao. Não confundir com o número da lei: a Lei n. 14.133/2021 tem numero=14133, mas seu codigo interno é outro valor.",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991,
-            "type": "integer"
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              {
+                "pattern": "^[1-9][0-9]{0,15}$",
+                "type": "string"
+              }
+            ],
+            "description": "Passe o codigo de senado_buscar_legislacao como inteiro positivo ou o mesmo texto decimal, sem sinal nem zeros iniciais (até 9007199254740991). Use o código interno da norma, não o número da lei."
           }
         },
         "required": [
@@ -17607,7 +17627,7 @@
         "readOnlyHint": true,
         "title": "Detalhar matéria legislativa"
       },
-      "description": "Consulte só as matérias relevantes, em lotes de até 2 detalhes simultâneos. Obtém dados de uma matéria pelo `codigoMateria`, conforme `secao` (padrão `detalhe`): `detalhe` → objeto com `identificacao`, `apelido`, `ementa`, `autor`, `situacao`, `localAtual`, `dataApresentacao`, `indexacao`, `classificacoes[]`, `tramitando`, `relator` (nome/partido/uf/comissão), `deliberacao` e `normaGerada`. `tramitacao` → histórico de tramitação cronológico em `tramitacoes[]` (`data`, `local`, `descricao`), com `count`/`total` (mantém os mais recentes ao truncar). `textos` → documentos da matéria em `textos[]` (`tipo`, `formato`, `identificacao`, `data`, `autoria`, `url`), do mais recente ao mais antigo. `limite` (padrão 100 e 50, máx. 120) e `pagina` aplicam-se a tramitacao/textos (ao truncar inclui `aviso`). Obtenha o `codigoMateria` via `senado_buscar_materias`.",
+      "description": "Consulte só as matérias relevantes, em lotes de até 2 detalhes simultâneos. Obtém dados de uma matéria pelo `codigoMateria`, conforme `secao` (padrão `detalhe`): Para identificar os proponentes, consulte `autoriaIniciativa`. `autoriaDocumento` identifica os autores do texto. `origemAutor` indica a lista de onde veio `autor`. Uma lista ausente não pode ser deduzida da outra. `detalhe` → objeto com `identificacao`, `apelido`, `ementa`, `autor`, `situacao`, `localAtual`, `dataApresentacao`, `indexacao`, `classificacoes[]`, `tramitando`, `relator` (nome/partido/uf/comissão), `deliberacao` e `normaGerada`. `tramitacao` → histórico de tramitação cronológico em `tramitacoes[]` (`data`, `local`, `descricao`), com `count`/`total` (mantém os mais recentes ao truncar). `textos` → documentos da matéria em `textos[]` (`tipo`, `formato`, `identificacao`, `data`, `autoria`, `url`), do mais recente ao mais antigo. `limite` (padrão 100 e 50, máx. 120) e `pagina` aplicam-se a tramitacao/textos (ao truncar inclui `aviso`). Obtenha o `codigoMateria` via `senado_buscar_materias`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -18059,7 +18079,7 @@
         "readOnlyHint": true,
         "title": "Detalhar processo"
       },
-      "description": "Obtém detalhes completos de um processo legislativo específico pelo seu `id`. Retorna um objeto com `id`, `codigoMateria`, `identificacao`, `sigla`, `numero`, `ano`, `objetivo`, `ementa`, `tipoConteudo`, `dataApresentacao`, `autoria`, `indexacao`, `urlDocumento`, `tramitando` (boolean) e o estado atual do processo: `situacaoAtual` (+`siglaSituacaoAtual`/`dataSituacaoAtual`), `deliberacao` (data, tipo, destino) e `normaGerada` (quando o processo virou norma). Obtenha o `idProcesso` antes via `senado_search_processos` ou `senado_buscar_materias`; para emendas, relatorias ou prazos use `senado_processo_detalhe` (parâmetro `secao`).",
+      "description": "Obtém detalhes completos de um processo legislativo específico pelo seu `id`. Retorna um objeto com `id`, `codigoMateria`, `identificacao`, `sigla`, `numero`, `ano`, `objetivo`, `ementa`, `tipoConteudo`, `dataApresentacao`, `autoria`, `indexacao`, `urlDocumento`, `tramitando` (boolean) e o estado atual do processo: `situacaoAtual` (+`siglaSituacaoAtual`/`dataSituacaoAtual`), `deliberacao` (data, tipo, destino) e `normaGerada` (quando o processo virou norma). Use `autoriaIniciativa` para os proponentes e `autoriaDocumento` para o texto. `autoria` é o resumo do documento indicado em `origemAutoria`. Não deduza uma lista ausente da outra. Obtenha o `idProcesso` antes via `senado_search_processos` ou `senado_buscar_materias`; para emendas, relatorias ou prazos use `senado_processo_detalhe` (parâmetro `secao`).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -18488,7 +18508,7 @@
         "readOnlyHint": true,
         "title": "Detalhar senador"
       },
-      "description": "Obtém o detalhe biográfico de um senador específico. Retorna um objeto com `codigo`, `nome`, `nomeCompleto`, `nomeCivil`, `sexo`, `dataNascimento`, `naturalidade`/`ufNaturalidade`, `partido`, `uf`, `foto`, `email`, `emExercicio` e a lista `mandatos` (`legislatura`, `uf`, `participacao`, `dataInicio`, `dataFim`). `emExercicio` é derivado dos exercícios do mandato (aberto = em exercício) e pode ser desconhecido. Se a leitura falhar, `mandatos` e `emExercicio` vêm nulos com aviso. Uma lista vazia indica leitura sem mandatos. Código inexistente retorna erro (\"Senador com código N não encontrado\"), nunca um registro vazio. Requer `codigoSenador` — obtenha-o via `senado_listar_senadores` (filtro `nome`). Para filiações, profissões, licenças, comissões ou cargos use `senado_senador_historico` (parâmetro `tipo`).",
+      "description": "Obtém o detalhe biográfico de um senador específico. Retorna um objeto com `codigo`, `nome`, `nomeCompleto`, `nomeCivil`, `sexo`, `dataNascimento`, `naturalidade`/`ufNaturalidade`, `partido`, `uf`, `foto`, `email`, `emExercicio` e a lista `mandatos` com `codigoMandato`, `uf`, `participacao` da pessoa, `legislatura`, `segundaLegislatura`, `dataInicio` e `dataFim` do mandato. `titular` e `suplentes` identificam os demais vinculados quando publicados. Para saber se a pessoa assumiu a vaga, confira `exercicios`. `emExercicio` deriva desses períodos e pode ser desconhecido. Se a leitura falhar, `mandatos` e `emExercicio` vêm nulos com aviso. Uma lista vazia indica leitura sem mandatos. Código inexistente retorna erro (\"Senador com código N não encontrado\"), nunca um registro vazio. Requer `codigoSenador` — obtenha-o via `senado_listar_senadores` (filtro `nome`). Para filiações, profissões, licenças, comissões ou cargos use `senado_senador_historico` (parâmetro `tipo`).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -21719,22 +21739,37 @@
         "readOnlyHint": true,
         "title": "Requerimentos de CPI"
       },
-      "description": "Lista requerimentos de uma CPI (Comissão Parlamentar de Inquérito) em atividade, pela `siglaCpi`, com paginação por `pagina` (índice baseado em 0, definido pelo upstream). Retorna `{ siglaCpi, pagina, count, requerimentos }`, onde `requerimentos` é a lista de registros brutos da página (campos conforme a API: tipicamente número, data, ementa, autor e situação do requerimento). `count` é o tamanho da página; uma página além do total retorna `count` 0 — use isso para saber que as páginas acabaram. Descubra as siglas via `senado_listar_comissoes` com `tipo=cpi`. Limitação conhecida: o endpoint upstream costuma responder vazio mesmo para CPIs em atividade, e não há fonte alternativa limpa na API; nesses casos o retorno traz `count` 0 e um campo `aviso` explicando — não interprete lista vazia como certeza de que a CPI não possui requerimentos.",
+      "description": "Lista requerimentos pela sigla da CPI em atividade (senado_listar_comissoes com tipo=cpi). Comece em pagina=0 e mantenha tamanho (5 a 30, padrão 20). recebidosNaPagina conta os registros da fonte nessa página e count os itens em requerimentos nesta parte. O total é desconhecido. Siga proximaParte na mesma página antes de tentar proximaPaginaPossivel com parte=1. Reúna fragmento.texto em ordem para recuperar um registro extenso. Uma página cheia pode ser a última. Uma página vazia não comprova ausência de requerimentos nem fim da lista.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "pagina": {
             "default": 0,
-            "description": "Página da lista (padrão: 0)",
-            "maximum": 9007199254740991,
+            "description": "Página na fonte, a partir de 0",
+            "maximum": 2147483647,
             "minimum": 0,
             "type": "integer"
           },
+          "parte": {
+            "default": 1,
+            "description": "Parte da mesma página, a partir de 1",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
           "siglaCpi": {
-            "description": "Sigla da CPI (ex: CPIVD, CPIPED)",
+            "description": "Sigla da CPI, como CPIVD ou CPIPED",
             "minLength": 3,
+            "pattern": "^[A-Za-z0-9-]+$",
             "type": "string"
+          },
+          "tamanho": {
+            "default": 20,
+            "description": "Registros por página na fonte",
+            "maximum": 30,
+            "minimum": 5,
+            "type": "integer"
           }
         },
         "required": [
@@ -23968,7 +24003,7 @@
         "readOnlyHint": true,
         "title": "Pesquisar processos"
       },
-      "description": "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `autoria` (compactada: primeiros autores + total), `totalAutores`, `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Use o `id` retornado em `senado_obter_processo` para detalhes. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
+      "description": "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `autoria` (compactada), `situacaoAutoria`, `autoresIdentificados` (mínimo se parcial), `totalAutores` (nulo se parcial ou indisponível), `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Use o `id` retornado em `senado_obter_processo` para detalhes. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -24947,7 +24982,7 @@
         "readOnlyHint": true,
         "title": "Histórico do senador"
       },
-      "description": "Histórico funcional de um senador conforme o parâmetro `tipo`. Valores: `licencas` (itens com `dataInicio`/`dataFim`/`descricao`), `comissoes` (`sigla`/`nome`/`casa`/`participacao`/datas), `cargos` (`comissao`/`cargo`/datas), `historico-academico` (cursos, registros brutos da API), `filiacoes` (`partido`/`nomePartido`/`dataFiliacao`/`dataDesfiliacao`) e `profissoes` (`nome`). Retorna `{ codigoSenador, tipo, count, itens }`, com a forma de cada item dependente do `tipo`; tipos sem registros para o senador retornam `count` 0 e `itens` vazio. Requer `codigoSenador` (obtenha via `senado_listar_senadores`). Para dados biográficos e mandatos use `senado_obter_senador`. Ex.: `{ codigoSenador: 4994, tipo: 'filiacoes' }` → histórico de partidos do senador.",
+      "description": "Histórico funcional de um senador conforme o parâmetro `tipo`. Valores: `licencas` (`dataInicio`, `dataFim` registrado, `dataFimPrevista` e `descricao`. Só previsão deixa `dataFim` nulo), `comissoes` (`sigla`/`nome`/`casa`/`participacao`/datas), `cargos` (`comissao`/`cargo`/datas), `historico-academico` (cursos, registros brutos da API), `filiacoes` (`partido`/`nomePartido`/`dataFiliacao`/`dataDesfiliacao`) e `profissoes` (`nome`). Retorna `{ codigoSenador, tipo, count, itens }`, com a forma de cada item dependente do `tipo`; tipos sem registros para o senador retornam `count` 0 e `itens` vazio. Requer `codigoSenador` (obtenha via `senado_listar_senadores`). Para dados biográficos e mandatos use `senado_obter_senador`. Ex.: `{ codigoSenador: 4994, tipo: 'filiacoes' }` → histórico de partidos do senador.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -25830,7 +25865,7 @@
         "readOnlyHint": true,
         "title": "Senadores afastados"
       },
-      "description": "Lista os senadores atualmente afastados (fora de exercício). Retorna `{ count, senadores }`, cada item com `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio` (sempre `false`). Não requer parâmetros. Atenção: é a lista BRUTA do upstream, sem recorte de legislatura — pode conter registros históricos (ex.: senadores falecidos) e inconsistências pontuais com o detalhe do parlamentar; também não traz o vínculo titular↔suplente (para saber quem assumiu a vaga, consulte os mandatos em `senado_obter_senador`). Use `codigo` em `senado_obter_senador` para o detalhe; para os senadores em exercício (e busca por nome) use `senado_listar_senadores`.",
+      "description": "Lista os senadores atualmente afastados (fora de exercício). Retorna `{ count, senadores }`, cada item com `codigo`, `nome`, `nomeCompleto`, `partido`, `uf`, `foto` e `emExercicio` (sempre `false`). Não requer parâmetros. Atenção: é a lista BRUTA do upstream, sem recorte de legislatura — pode conter registros históricos (ex.: senadores falecidos) e inconsistências pontuais com o detalhe do parlamentar; o vínculo de suplência não comprova exercício. Consulte os vínculos e os períodos de exercício de cada pessoa em `senado_obter_senador` pelo `codigo`. Para os senadores em exercício (e busca por nome) use `senado_listar_senadores`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -26710,13 +26745,13 @@
         "readOnlyHint": true,
         "title": "Suprimento de fundos"
       },
-      "description": "Suprimento de fundos do Senado (adiantamentos a supridos): relação anual de supridos, atos de concessão, empenhos, movimentações ou transações de cartão corporativo, conforme `tipo`. Retorna `{ ano, tipo, total, count, pagina, aviso?, registros }` (snake_case da API administrativa), filtrável por `filtro` textual e paginado por `limite` (padrão 50, máx. 90) e `pagina`; o tamanho pode reduzir a página. Siga proximaPagina com o mesmo limite. Total conta linhas, mesmo quando o código se repete. Reúna atosConcessao por primeiroRegistro e trecho.inicio. Para maior/menor/média/mediana/distribuição/ranking ('quem mais recebeu', 'fornecedor com maior gasto', 'valor mediano') use `estatisticas=true` (só nos tipos `transacoes`, `empenhos`, `atos-concessao` — os demais não têm coluna de valor): SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Registros sem valor são excluídos das estatísticas. Em atos de concessão, cada beneficiário é identificado pelo NOME (cruzado com o cadastro de supridos) e pode-se usar `agruparPor='suprido'` para ranquear por beneficiário. Informe o `ano` (a fonte publica de 2013 em diante); use os mesmos códigos administrativos vistos em `senado_contratacoes_lista` ou `senado_execucao_orcamentaria` para cruzar gastos.",
+      "description": "Suprimento de fundos do Senado (adiantamentos a supridos): relação anual de supridos, atos de concessão, empenhos, movimentações ou transações de cartão corporativo, conforme `tipo`. Retorna `{ ano, tipo, total, count, pagina, aviso?, registros }` (snake_case da API administrativa), filtrável por `filtro` textual e paginado por `limite` (padrão 50, máx. 90) e `pagina`; o tamanho pode reduzir a página. Siga proximaPagina com o mesmo limite. Total conta linhas, mesmo quando o código se repete. Reúna atosConcessao por primeiroRegistro e trecho.inicio. Para maior/menor/média/mediana/distribuição/ranking ('quem mais recebeu', 'fornecedor com maior gasto', 'valor mediano') use `estatisticas=true` (só nos tipos `transacoes`, `empenhos`, `atos-concessao`): SEM `agruparPor` = distribuição das linhas (min/máx/média/mediana/percentis) + top/bottom; COM `agruparPor` = grupos ranqueados por soma decrescente (grupos[0]=maior). A coluna de valor analisada é escolhida automaticamente conforme o `tipo`; o resultado já traz o rótulo legível dela em `campoAnalisado`. Registros sem valor são excluídos das estatísticas. Em atos de concessão, `agruparPor='suprido'` separa códigos mesmo com nomes iguais. Sem código, cada ato fica separado. O cadastro pode ser parcial. Um ato por si só não comprova gasto. Informe o `ano` (a fonte publica de 2013 em diante); consulte transações para verificar gastos de cartão.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "agruparPor": {
-            "description": "Opcional: agrupa e ranqueia os resultados por esta dimensão (as opções válidas dependem do tipo; em atos de concessão, `suprido` agrupa por beneficiário, com o nome).",
+            "description": "Opcional: agrupa e ranqueia os resultados por esta dimensão (as opções válidas dependem do tipo; em atos de concessão, `suprido` agrupa por código e informa o nome quando confirmado).",
             "enum": [
               "fornecedor",
               "tipo",

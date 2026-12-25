@@ -6,6 +6,31 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-25
+
+A versão incorpora as contribuições de Sidney Bissoli nos PRs #13 a #24 do DataSenado.
+Atualize o catálogo no cliente antes de usar as ferramentas. Os contratos abaixo mudaram.
+
+### Identificação e autoria
+
+- Em `search` e `fetch`, repasse o identificador completo. `com:34x` deixa de abrir a comissão 34. O servidor confere a identidade antes de guardar fichas e documentos. Em `senado_obter_legislacao`, use diretamente `{"codigo":"33382036"}` recebido na busca da Lei 14.133/2021. O número equivalente continua válido.
+- Em `senado_obter_materia` com `{"codigoMateria":158930}`, leia `autoriaIniciativa` e `autoriaDocumento` separadamente. A PEC 45/2019 identifica Baleia Rossi na iniciativa e a Câmara dos Deputados no documento. Em resumos parciais, `totalAutores: null` indica total desconhecido e `autoresIdentificados` é um mínimo. Uma sigla partidária sem UF é preservada.
+- Em `senado_listar_senadores`, `{"legislatura":57,"uf":"PI"}` inclui os vínculos de mandato. Use os exercícios publicados para confirmar posse. Em `senado_senador_historico`, `tipo: "licencas"`, uma previsão isolada aparece em `dataFimPrevista` com `dataFim: null`. Nas lideranças, a UF é recuperada quando disponível e `codigoDeputado` identifica o parlamentar na Câmara. As Mesas recuperam cargos publicados em `TipoCargo`.
+- Em consultas de estrutura e servidores, especifique a sigla quando o nome indicar mais de uma unidade, como SECINT e SERCOINT.
+
+### Totais e continuação
+
+- Nas horas extras mensais, o agrupamento por nome distingue registros pela chave da fonte. No ano, a grafia ainda pode reunir homônimos. Em suprimento de fundos, os atos são agrupados pelo código de suprido. Concessões não comprovam despesas executadas.
+- A CEAPS exige código positivo quando informado. Empresas e contratos rejeitam documentos vazios ou malformados. Em notas e atas, use `ordenarPor: "assinatura"` para ordenar pela data antes da paginação. Em `senado_empresas_contratadas`, `totalContratos` conta ocorrências CT e `totalVinculos` inclui as demais subespécies. Para o detalhe, repasse `tipo` e `idContratacao` do vínculo. Exemplo de aditivos em `senado_contratacao_detalhe` com `{"tipo":"contratos","id":7900,"secao":"aditivos"}`. Reúna os trechos de uma empresa sem somar seus totais novamente.
+- As sugestões de enquete informam origem e tamanho de cada conjunto em `baseDosTotais`. Com `apenasEmTramitacao: false`, `ideias.paginaComFalha` indica um bloqueio atual e `ideias.paginasARevisitar` conta posições puladas ainda pendentes. Uma contagem nula indica informação indisponível ou fora do recorte. Eventos usam a sigla inteira. Votos por UF distinguem falha de leitura e acervo vazio.
+- Nas notas, siga `proximaSequencia` em `sequenciaInicio` mesmo se a janela atual vier vazia. Uma menção não comprova autoria. Pronunciamentos distinguem tipos, sessões e períodos indisponíveis mesmo em respostas paginadas.
+- Em `senado_requerimentos_cpi`, comece com `{"siglaCpi":"CPIVD","pagina":0,"tamanho":20}`. Com `total: null`, conclua primeiro as partes da página via `proximaParte`. Reúna os fragmentos de um registro antes de interpretar o JSON. Depois tente `proximaPaginaPossivel` com `parte: 1`. Uma página vazia não comprova o fim.
+
+### Cache e operação
+
+- A validade em memória respeita o tempo restante desde a coleta. As respostas do portal usam chaves distintas conforme a via de acesso. As métricas separam idas lógicas, invocações e reenvios sinalizados pela fila, inclusive em erro. Os reenvios já entram em `upstreamRetries`.
+
+
 ## [4.5.1] - 2026-12-17
 
 ### Fixed

@@ -40,7 +40,7 @@ import type { Env } from "../types.js";
 import { transporteSenado } from "../throttle/transporte.js";
 import { CAMINHO_SITUACOES_DE_AGORA, lerEventoDeAgora, lerSituacoesDeAgora } from "../scraper/eventos-listagem.js";
 import { comoNaListagem, eventoEmAberto, EVENTO_REMOVIDO, precisaDaPagina, SITUACOES_DO_EVENTO, type EventoDeAgora } from "../scraper/evento-situacao.js";
-import { paginaComFalhaNoArquivo, type ReadMeta, readCurrentStatus, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../scraper/store.js";
+import { coberturaDoArquivo, type ReadMeta, readCurrentStatus, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../scraper/store.js";
 import { apoiosPublicados, detalheParaCorpus, statusDaLinhaDoTempo, type IdeiaDetalhe } from "../scraper/ideia-detalhe.js";
 import {
   acervoDaC3,
@@ -1027,11 +1027,13 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         sugestoes.sort((a, b) => b.metricas.participacao - a.metricas.participacao);
 
         const retornadas = sugestoes.slice(0, 10);
-        const paginaComFalha = db && !apenasEmTramitacao && iMeta.fonte !== "ao-vivo"
-          ? await paginaComFalhaNoArquivo(db) : null;
+        const incluiArquivo = !apenasEmTramitacao && iMeta.fonte !== "ao-vivo";
+        const arquivo = db && incluiArquivo ? await coberturaDoArquivo(db) : null;
+        const paginaComFalha = arquivo?.paginaComFalha ?? null;
+        const paginasARevisitar = arquivo?.paginasARevisitar ?? null;
         const baseDosTotais = {
           consultas: baseDeEnquete(cRes.meta, consultas.length, consultasQualificadas),
-          ideias: { ...baseDeEnquete(iMeta, ideiasAnalisadas, ideiasQualificadas), paginaComFalha },
+          ideias: { ...baseDeEnquete(iMeta, ideiasAnalisadas, ideiasQualificadas), paginaComFalha, paginasARevisitar },
         };
         const avisos = ["Totais e sugestões limitados aos registros disponíveis após o filtro de situação."];
         for (const [nome, base] of Object.entries(baseDosTotais)) {
@@ -1040,6 +1042,8 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             : `Para ${nome}, registros do acervo${base.possivelDesatualizacao ? " possivelmente desatualizado" : ""}.`);
           if (base.motivo === "d1-falhou") avisos.push("A leitura do acervo falhou.");
         }
+        if (incluiArquivo && !arquivo) avisos.push("Cobertura do arquivo de ideias encerradas desconhecida.");
+        if (paginasARevisitar) avisos.push(`Cobertura parcial das ideias encerradas. Páginas puladas ainda a revisitar: ${paginasARevisitar}.`);
         if (paginaComFalha) avisos.push(`Cobertura parcial das ideias encerradas. Falha registrada na página ${paginaComFalha} do arquivo.`);
         return resultWithProvenance({
           aviso: avisos.join(" "),

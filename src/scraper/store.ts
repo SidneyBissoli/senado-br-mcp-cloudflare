@@ -307,15 +307,22 @@ export function writeDetalheThrough(
   );
 }
 
-/** Última página com falha registrada na varredura de ideias encerradas.
- * O cursor é independente do sucesso da carga de ideias abertas e da idade da cópia. */
-export async function paginaComFalhaNoArquivo(db: D1Database): Promise<number | null> {
+/** Mesmo critério do monitor do acervo. Um pulo da volta anterior continua
+ * pendente até o cursor passar pela posição. A página não identifica uma ideia. */
+export async function coberturaDoArquivo(db: D1Database) {
   try {
     const linha = await lerD1ComRetentativa("arquivoIdeias", () =>
-      db.prepare("SELECT last_entity_id FROM ecidadania_detalhe_cursor WHERE entidade = 'ideias-s7-falha'")
-        .first<{ last_entity_id: number }>());
-    const pagina = linha?.last_entity_id;
-    return pagina && Number.isSafeInteger(pagina) && pagina > 0 ? pagina : null;
+      db.prepare(`SELECT c.last_entity_id AS pagina, c.full_passes AS volta,
+        (SELECT last_entity_id FROM ecidadania_detalhe_cursor WHERE entidade='ideias-s7-falha') AS falha,
+        (SELECT count(*) FROM ecidadania_detalhe_cursor p
+          WHERE p.entidade GLOB 'ideias-s7-pulo-p[0-9]*' AND
+          (p.full_passes=c.full_passes OR
+          (p.full_passes=c.full_passes-1 AND p.last_entity_id>c.last_entity_id))) AS pendentes
+        FROM ecidadania_detalhe_cursor c WHERE c.entidade='ideias-s7'`)
+        .first<{ pagina: number; volta: number; falha: number | null; pendentes: number }>());
+    if (!linha || !Number.isSafeInteger(linha.pagina) || !Number.isSafeInteger(linha.volta)) return null;
+    return { paginaComFalha: linha.falha && linha.falha > 0 ? linha.falha : null,
+      paginasARevisitar: linha.pendentes };
   } catch (e) {
     avisarFalhaDoD1("arquivoIdeias", e);
     return null;
