@@ -13,6 +13,7 @@ import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { paginar } from "../utils/paginar.js";
 import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
+import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -318,7 +319,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
     },
     async (params) => {
       try {
-        const { value: response, fetchedAt } = await lerFonteProcesso(baseUrl, `/processo/${params.idProcesso}`);
+        const { value: response, fetchedAt } = await lerDetalheProcesso(baseUrl, params.idProcesso);
         const detalhe = parseProcessoDetalhe(response as any);
         if (detalhe.id != null && String(detalhe.id) !== String(params.idProcesso)) {
           return toolError("Vínculo indisponível. A fonte devolveu um processo divergente do pedido.", "fonte");

@@ -11,7 +11,7 @@ function fonte(url: URL) {
 describe("leituras públicas equivalentes de processos", () => {
   const { chamar, urls } = fonteLocal("full", true);
   it("reutiliza o processo e a relatoria, mantendo filtros, formatos e validade da tramitação", async () => {
-    // O processo real excede os 256 KiB do L0. Simular o L1 do Miniflare.
+    // Antes da projeção, o processo real excede os 256 KiB do L0. Simular o L1 do Miniflare.
     const cache = new Map<string, string>();
     vi.stubGlobal("caches", { default: {
       put: async (k: Request, r: Response) => cache.set(k.url, await r.text()),
@@ -28,7 +28,7 @@ describe("leituras públicas equivalentes de processos", () => {
     await chamar("processo_detalhe", { secao: "relatorias", codigoMateria: 158931 }, fonte);
     expect(urls).toHaveLength(1);
     await chamar("obter_materia", { codigoMateria: 158930, secao: "tramitacao" }, fonte);
-    expect(urls).toEqual(["/processo/8503515.json"]);
+    expect(urls).toEqual([]);
   });
 
   it("reaproveita a resposta da API entre buscas com os mesmos filtros", async () => {
