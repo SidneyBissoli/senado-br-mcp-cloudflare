@@ -72,7 +72,7 @@ describe("cachedFetch", () => {
     expect(l1.l1Get).not.toHaveBeenCalled();
   });
 
-  it("returns L1 hit when L0 misses, populates L0", async () => {
+  it("returns legacy L1 hit without populating L0", async () => {
     vi.mocked(l1.l1Get).mockResolvedValue(JSON.stringify({ data: "l1-cached" }));
     const fetcher = vi.fn();
 
@@ -81,6 +81,7 @@ describe("cachedFetch", () => {
     expect(result).toEqual({ data: "l1-cached" });
     expect(fetcher).not.toHaveBeenCalled();
     expect(l1.l1Get).toHaveBeenCalledOnce();
+    expect(l0.l0Get("test_l1:" + await hashParams({ key: "val" }))).toBeUndefined();
   });
 
   it("falls through corrupted L1 to fetcher", async () => {
@@ -120,7 +121,7 @@ describe("cachedFetchWithMeta", () => {
   });
 
   it("preserves the original fetchedAt on an enveloped L1 hit", async () => {
-    const original = "2020-01-01T00:00:00.000Z";
+    const original = new Date(Date.now() - 20_000).toISOString();
     vi.mocked(l1.l1Get).mockResolvedValue(
       JSON.stringify({ _provMeta: { fetchedAt: original }, v: { data: "cached" } }),
     );
