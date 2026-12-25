@@ -16,7 +16,7 @@ import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { AGENDA_RESUMO, cachedFetch, cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch, UpstreamError } from "../throttle/upstream.js";
-import { toolError, errorFrom, ensureArray, safeInt, toBool, normalizeText } from "../utils/validation.js";
+import { codigoPositivo, toolError, errorFrom, ensureArray, safeInt, toBool, normalizeText } from "../utils/validation.js";
 import { colecaoOficial, digObjectRoot, RootNotFoundError } from "../utils/upstream-parse.js";
 import { anexarClasse } from "../call-shape.js";
 import { avisoSemReuniao, ultimaRealizada, resumoDaReuniao, escolherReuniao, ehReuniaoInexistente, mensagemCodigoInexistente } from "./resolver-reuniao.js";
@@ -119,7 +119,7 @@ export function parseComissaoItem(c: any) {
 
 export function cadastroColegiados(resposta: unknown) {
   return colecaoOficial(resposta, ["ListaColegiados.Colegiados.Colegiado"], "cadastro de comissões",
-    c => Number(c.Codigo) > 0 && Boolean(c.Sigla));
+    c => codigoPositivo(c.Codigo) !== null && Boolean(c.Sigla));
 }
 
 export async function lerColegiados(baseUrl: string) {
@@ -135,7 +135,7 @@ export function reunioesDaAgenda(resposta: unknown) {
 
 /** Resolve a committee sigla to its numeric code via the list endpoint. */
 export async function resolveComissaoCodigo(sigla: string, baseUrl: string, casa?: string): Promise<number | "ambigua" | null> {
-  const response = await cachedFetch("senado_listar_comissoes", {}, CACHE_SEMI_STATIC, () => lerColegiados(baseUrl),
+  const response = await cachedFetch("senado_listar_comissoes", { baseUrl }, CACHE_SEMI_STATIC, () => lerColegiados(baseUrl),
   );
   const comissoes = cadastroColegiados(response);
   const upper = sigla.toUpperCase();
@@ -154,12 +154,12 @@ export async function resolveComissaoCodigo(sigla: string, baseUrl: string, casa
  */
 export async function fetchComissaoColegiado(codigo: number, baseUrl: string) {
   const path = `/comissao/${codigo}`;
-  const { value: response, fetchedAt } = await cachedFetchWithMeta(
-    "senado_obter_comissao", { codigo }, CACHE_SEMI_STATIC,
-    () => upstreamFetch(path, {}, baseUrl),
+  const { value: [colegiado], fetchedAt } = await cachedFetchWithMeta(
+    "senado_obter_comissao", { baseUrl, codigo }, CACHE_SEMI_STATIC,
+    async () => colecaoOficial(await upstreamFetch(path, {}, baseUrl),
+      ["ComissoesCongressoNacional.Colegiados.Colegiado"],
+      "detalhe da comissão", c => codigoPositivo(c.CodigoColegiado) === codigo),
   );
-  const [colegiado] = colecaoOficial(response, ["ComissoesCongressoNacional.Colegiados.Colegiado"],
-    "detalhe da comissão", c => Number(c.CodigoColegiado) === codigo);
   return { path, fetchedAt, colegiado };
 }
 
@@ -373,7 +373,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
       if (params.ativa === false) return toolError("A ferramenta não aceita ativa=false. O cadastro só cobre colegiados ativos e não traz histórico.", "contrato");
       try {
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_listar_comissoes", {}, CACHE_SEMI_STATIC,
+          "senado_listar_comissoes", { baseUrl }, CACHE_SEMI_STATIC,
           () => lerColegiados(baseUrl),
         );
         let comissoes = cadastroColegiados(response).map(parseComissaoItem);

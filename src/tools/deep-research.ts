@@ -51,6 +51,7 @@ import { provenanceExtras, provenanceFor, type Provenance } from "../utils/prove
 import { CACHE_SEMI_STATIC } from "../types.js";
 import { extractParlamentares, lerParlamentares, fetchSenadorDetalhe, parseSenadorResumo, provenanceSenadorDetalhe } from "./senadores.js";
 import { RootNotFoundError } from "../utils/upstream-parse.js";
+import { codigoPositivo } from "../utils/validation.js";
 import { classifyThrown } from "../call-shape.js";
 import { cadastroColegiados, lerColegiados, fetchComissaoColegiado, parseComissaoItem, parseComissaoResumo } from "./comissoes.js";
 import { UFS } from "./referencia.js";
@@ -112,7 +113,7 @@ const NOME_UF = new Map(UFS.map((uf) => [uf.sigla, uf.nome]));
 
 export function entradasSenadores(senadores: readonly SenadorResumo[]): IndexEntry[] {
   return senadores
-    .filter((s) => s.codigo > 0)
+    .filter((s) => codigoPositivo(s.codigo) !== null)
     .map((s) => ({
       id: `${PREFIXO_SENADOR}${s.codigo}`,
       title: tituloSenador(s),
@@ -124,7 +125,7 @@ export function entradasSenadores(senadores: readonly SenadorResumo[]): IndexEnt
 
 export function entradasComissoes(comissoes: readonly ComissaoItem[]): IndexEntry[] {
   return comissoes
-    .filter((c) => c.codigo > 0)
+    .filter((c) => codigoPositivo(c.codigo) !== null)
     .map((c) => ({
       id: `${PREFIXO_COMISSAO}${c.codigo}`,
       title: tituloComissao(c),
@@ -143,10 +144,10 @@ async function construirIndice(baseUrl: string): Promise<IndiceCarregado> {
   // As mesmas chaves de cache de `senado_listar_senadores`/`senado_listar_comissoes`:
   // quem já listou pelo tool aquece o índice, e vice-versa.
   const [sen, com] = await Promise.all([
-    cachedFetchWithMeta("senado_listar_senadores", { path: PATH_SENADORES }, CACHE_SEMI_STATIC, () =>
+    cachedFetchWithMeta("senado_listar_senadores", { baseUrl, path: PATH_SENADORES }, CACHE_SEMI_STATIC, () =>
       lerParlamentares(PATH_SENADORES, baseUrl),
     ),
-    cachedFetchWithMeta("senado_listar_comissoes", {}, CACHE_SEMI_STATIC, () =>
+    cachedFetchWithMeta("senado_listar_comissoes", { baseUrl }, CACHE_SEMI_STATIC, () =>
       lerColegiados(baseUrl),
     ),
   ]);
@@ -264,14 +265,12 @@ function handlers(baseUrl: string) {
 
   async function fetch(id: string): Promise<FetchReply | null> {
     if (id.startsWith(PREFIXO_SENADOR)) {
-      const codigo = Number.parseInt(id.slice(PREFIXO_SENADOR.length), 10);
-      if (!Number.isInteger(codigo) || codigo <= 0) return null;
+      const codigo = codigoPositivo(id.slice(PREFIXO_SENADOR.length));
+      if (codigo === null) return null;
       // Desde 24/09/2026 `fetchSenadorDetalhe` LANÇA em código inexistente, em
       // vez de devolver um registro montado de defaults. Aqui a ausência tem
       // forma própria — `null`, que a fábrica do mcp-search traduz no
       // "documento não encontrado" do contrato —, então a exceção vira null.
-      // O `!detalhe.codigo` continua como cinto: outro caminho de ausência que
-      // apareça não pode virar documento vazio.
       let detalheSenador: Awaited<ReturnType<typeof fetchSenadorDetalhe>>;
       try {
         detalheSenador = await fetchSenadorDetalhe(codigo, baseUrl);
@@ -280,7 +279,6 @@ function handlers(baseUrl: string) {
         throw e;
       }
       const { detalhe } = detalheSenador;
-      if (!detalhe.codigo) return null;
       const prov = provenanceSenadorDetalhe(baseUrl, codigo, detalheSenador);
       return {
         document: {
@@ -300,8 +298,8 @@ function handlers(baseUrl: string) {
       };
     }
     if (id.startsWith(PREFIXO_COMISSAO)) {
-      const codigo = Number.parseInt(id.slice(PREFIXO_COMISSAO.length), 10);
-      if (!Number.isInteger(codigo) || codigo <= 0) return null;
+      const codigo = codigoPositivo(id.slice(PREFIXO_COMISSAO.length));
+      if (codigo === null) return null;
       const { path, fetchedAt, colegiado } = await fetchComissaoColegiado(codigo, baseUrl);
       if (!colegiado) return null;
       const resumo = parseComissaoResumo(colegiado, String(colegiado.SiglaColegiado ?? ""), "resumo");
