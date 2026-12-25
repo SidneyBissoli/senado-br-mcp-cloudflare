@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "5.0.0",
-    "sha256": "df064d4982c089a088fb48d0e0679ead6cf8521b79b418db467c954ebd0b8b29",
+    "versao": "5.0.1",
+    "sha256": "aea706cccd6292b4fc13d63055e687a3f63ff3432d81d66d4a4dafab0231649b",
     "conteudo": {
       "full": {
         "initialize": {
@@ -11021,7 +11021,7 @@
               "readOnlyHint": true,
               "title": "Empresas contratadas"
             },
-            "description": "Busca por nome (mín. 3 caracteres) ou CNPJ/CPF parcial. `idEmpresa` e seu alias `id` identificam a empresa. Em `vinculos`, use apenas o par `tipo` e `idContratacao` preenchido para chamar `senado_contratacao_detalhe` (CT para contratos, RP para atas, NE para notas). Busque por `numero` em `senado_contratos`. `totalVinculos` e `porSubEspecie` contam ocorrências por empresa. `totalContratos` conta só CT e `contratos` resume até 30 números de CT. Consulte todos os vínculos seguindo `proximaPagina` com os mesmos filtros e limite (padrão 20 empresas, máx. 100). Em `trecho`, reúna as partes de uma mesma empresa e conte os totais uma vez.",
+            "description": "Busca por nome (mín. 3 caracteres) ou CNPJ/CPF parcial. `idEmpresa` e seu alias `id` identificam a empresa. Em `vinculos`, apenas CT fornece `idContratacao` para `senado_contratacao_detalhe`. Para atas (RP) e notas (NE), procure o número e a empresa em `senado_contratacoes_lista` e use o ID da lista específica quando houver correspondência inequívoca. Nunca use `idVinculo` como ID de detalhe. `totalVinculos` e `porSubEspecie` contam ocorrências por empresa. `totalContratos` conta só CT e `contratos` resume até 30 números de CT. Consulte todos os vínculos seguindo `proximaPagina` com os mesmos filtros e limite (padrão 20 empresas, máx. 100). Em `trecho`, reúna as partes de uma mesma empresa e conte os totais uma vez.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,

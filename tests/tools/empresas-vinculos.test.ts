@@ -28,11 +28,15 @@ describe("empresa e vínculos", () => {
   it("uma ata não é um contrato", async () => {
     const e = await buscar([empresa([vinculo(1, "RP")])]);
     expect(e).toMatchObject({ totalVinculos: 1, totalContratos: 0, contratos: [], porSubEspecie: { RP: 1 } });
-    expect(e.vinculos[0]).toMatchObject({ tipo: "atas_registro_preco", idContratacao: 1 });
-    const v = e.vinculos[0];
-    await chamar("contratacao_detalhe", { tipo: v.tipo, id: v.idContratacao, secao: "acionamentos" }, () => [{ id: 10 }]);
-    expect(urls[0]).toContain("/atas_registro_preco/1/acionamentos");
+    expect(e.vinculos[0]).toMatchObject({ tipo: "atas_registro_preco", idVinculo: 1, idContratacao: null });
   });
+
+  it.each([["RP", 2624, "RP-RP/20120096"], ["NE", 1044, "NE-NE/20082832"]] as const)(
+    "não encaminha o ID de %s para o detalhe de outro documento", async (sigla, id, numero) => {
+      const e = await buscar([empresa([{ ...vinculo(id, sigla), numero_formatado: numero }])]);
+      expect(e.vinculos[0]).toMatchObject({ subEspecie: sigla, idVinculo: id, numero, idContratacao: null });
+      expect(urls).toHaveLength(1);
+    });
 
   it("conta ocorrências de uma coleção, com as demais subespécies separadas", async () => {
     const itens = [vinculo(2), vinculo(4, "CC"), vinculo(7, "NE"), vinculo(8, "AC"), { id: 9 }];
@@ -76,7 +80,7 @@ describe("empresa e vínculos", () => {
         expect(s.trecho).toMatchObject({ campo: "vinculos", inicio: ids.length + 1, total: 701 });
         expect(e.totalVinculos).toBe(701);
       }
-      ids.push(...e.vinculos.map((v: any) => v.idContratacao));
+      ids.push(...e.vinculos.map((v: any) => v.idVinculo));
       if (!s.temMais) { expect(s.aviso).toBeUndefined(); break; }
       expect(s.proximaPagina).toBe(pagina + 1);
       expect(s.aviso).toContain("pagina=" + (pagina + 1));

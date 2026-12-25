@@ -6,6 +6,10 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-25
+
+Em `senado_empresas_contratadas`, `idVinculo` preserva o identificador recebido da empresa. Apenas CT oferece `idContratacao` para abrir o detalhe diretamente. Para RP e NE esse campo é nulo, pois o mesmo número de identificação pode apontar para outro documento. Por exemplo, a ata RP-RP/20120096 tem `idVinculo: 2624`, mas a lista específica usa 2624 para a ata 20210011. Consulte `senado_contratacoes_lista` com o tipo do vínculo e confirme número e empresa antes de usar o ID dessa lista.
+
 ## [5.0.0] - 2026-12-25
 
 A versão incorpora as contribuições de Sidney Bissoli nos PRs #13 a #24 do DataSenado.

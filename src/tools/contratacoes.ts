@@ -176,7 +176,7 @@ export async function paiExiste(tipo: string, id: number, admBaseUrl: string) {
 }
 
 /** O ID da empresa e o número impresso nunca substituem a chave da contratação.
- * Só encaminhar subespécies com rota identificada. */
+ * Em RP e NE, o mesmo ID na lista específica pode indicar outro documento. */
 export function vinculoDaEmpresa(c: any) {
   const sigla = c?.sub_especie?.sigla;
   const subEspecie = typeof sigla === "string" ? sigla.trim().toUpperCase() || null : null;
@@ -185,8 +185,10 @@ export function vinculoDaEmpresa(c: any) {
   const bruto = c?.id;
   const id = typeof bruto === "string" && /^\d+$/.test(bruto) ? Number(bruto) : bruto;
   const numero = c?.numero_formatado || c?.numero;
+  const idVinculo = typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null;
   return {
-    idContratacao: typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null,
+    idVinculo,
+    idContratacao: subEspecie === "CT" ? idVinculo : null,
     numero: typeof numero === "string" || typeof numero === "number" ? numero : null,
     subEspecie, tipo,
   };
@@ -418,7 +420,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q5. senado_empresas_contratadas
   server.tool(
     "senado_empresas_contratadas",
-    "Busca por nome (mín. 3 caracteres) ou CNPJ/CPF parcial. `idEmpresa` e seu alias `id` identificam a empresa. Em `vinculos`, use apenas o par `tipo` e `idContratacao` preenchido para chamar `senado_contratacao_detalhe` (CT para contratos, RP para atas, NE para notas). Busque por `numero` em `senado_contratos`. `totalVinculos` e `porSubEspecie` contam ocorrências por empresa. `totalContratos` conta só CT e `contratos` resume até 30 números de CT. Consulte todos os vínculos seguindo `proximaPagina` com os mesmos filtros e limite (padrão 20 empresas, máx. 100). Em `trecho`, reúna as partes de uma mesma empresa e conte os totais uma vez.",
+    "Busca por nome (mín. 3 caracteres) ou CNPJ/CPF parcial. `idEmpresa` e seu alias `id` identificam a empresa. Em `vinculos`, apenas CT fornece `idContratacao` para `senado_contratacao_detalhe`. Para atas (RP) e notas (NE), procure o número e a empresa em `senado_contratacoes_lista` e use o ID da lista específica quando houver correspondência inequívoca. Nunca use `idVinculo` como ID de detalhe. `totalVinculos` e `porSubEspecie` contam ocorrências por empresa. `totalContratos` conta só CT e `contratos` resume até 30 números de CT. Consulte todos os vínculos seguindo `proximaPagina` com os mesmos filtros e limite (padrão 20 empresas, máx. 100). Em `trecho`, reúna as partes de uma mesma empresa e conte os totais uma vez.",
     {
       nome: z.string().trim().min(3).optional().describe("Nome da empresa (busca parcial, mín. 3 caracteres)"),
       cnpj: documento
@@ -457,7 +459,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         return resultWithProvenance({
           ...pagina,
           cobertura: "A ausência na lista não comprova inexistência. Totais nulos indicam coleção indisponível.",
-          orientacao: "idEmpresa e id identificam a empresa. Para o detalhe, use tipo e idContratacao do vínculo quando ambos estiverem preenchidos. contratos resume até 30 números de CT.",
+          orientacao: "idEmpresa e id identificam a empresa. Para CT, use tipo e idContratacao quando preenchidos. Para RP e NE, confirme empresa e número em senado_contratacoes_lista. O idVinculo pode apontar para outro documento na rota de detalhe.",
           empresas: itens,
         }, derivadoSe(prov, itens.length > 0, "Ocorrências por sigla no vetor contratos de cada empresa. totalContratos conta apenas CT."));
       } catch (e) {
