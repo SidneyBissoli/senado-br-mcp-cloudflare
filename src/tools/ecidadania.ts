@@ -760,11 +760,17 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             ...seriesDaIdeia(c3.serieApoios, c3.situacoes),
             ...(avisoDetalhe ? { avisoDetalhe } : {}),
             ...campoDasMateriasOficiais(oficiais),
-            avisoCamada3: AVISO_CAMADA3,
+            avisoCamada3: c3.meta.possivelDesatualizacao
+              ? "A cópia pode estar desatualizada. " + AVISO_CAMADA3 : AVISO_CAMADA3,
           };
-          const resumo = ["titulo", "apoios"];
+          // Se o resumo não traz o valor, juntarDetalhe pode obtê-lo da página.
+          // A contagem também pode vir do encerramento. Zero publicado é um valor.
+          const resumo = [
+            ...(!lida || c3.linha.titulo != null ? ["titulo"] : []),
+            ...(c3.linha.apoios != null || base.apoios == null ? ["apoios"] : []),
+          ];
           const prov = provenanceDoItemC3(c3.linha.url, `ideia=${params.id}`, j.origens, {
-            Resumo: resumo,
+            ...(resumo.length ? { Resumo: resumo } : {}),
             Detalhe: Object.keys(base).filter((k) => !resumo.includes(k) && k !== "status" && k !== "origemStatus"),
           }, c3.meta.lastScrapedAt);
           const notas = [

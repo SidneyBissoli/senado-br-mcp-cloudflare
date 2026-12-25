@@ -321,6 +321,11 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       }
 
       function subtitleFor(data, collection) {
+        if (detalheDeIdeia(data)) {
+          if (!collection) return "Ideia legislativa";
+          const n = collection[1].length;
+          return "Ideia legislativa · " + labelFor(collection[0]) + " — " + Math.min(n, 10) + " de " + n;
+        }
         if (!collection) return "Dados oficiais retornados pela ferramenta";
         const n = collection[1].length;
         const cards = Math.min(n, 10);
@@ -357,7 +362,13 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
         for (const text of messages) parent.appendChild(el("p", "notice", text));
       }
 
+      function detalheDeIdeia(data) {
+        return "dataProposta" in data && "prazoApoios" in data && "apoios" in data;
+      }
+
       function metricEntries(data, collection) {
+        // No detalhe o cartão principal já traz os valores, inclusive zeros e ausências.
+        if (detalheDeIdeia(data)) return [];
         const skip = new Set(collection ? [collection[0]] : []);
         const metrics = publicEntries(data)
           .filter(([key, value]) => !skip.has(key) && !/^aviso/i.test(key) && (typeof value === "number" || typeof value === "boolean" || typeof value === "string"))
@@ -393,15 +404,19 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
           card.appendChild(el("p", "item-title", titleFromRecord(row, "Item " + (index + 1))));
 
           const grid = el("div", "kv");
-          const ideia = collection?.[0] === "ideias";
-          const entries = detailEntries(row, ideia ? ideaKeys : priorityDetailKeys);
+          const detalhe = !collection && detalheDeIdeia(row);
+          const ideia = collection?.[0] === "ideias" || detalhe;
+          const entries = detalhe
+            ? ["id", "dataProposta", "prazoApoios", "apoios", "status", "url", "autor", "plConvertido", "descricao"]
+                .filter(k => k in row).map(k => [k, row[k]])
+            : detailEntries(row, ideia ? ideaKeys : priorityDetailKeys);
           if (entries.length === 0) {
             grid.appendChild(el("span", "k", "Valor"));
             grid.appendChild(el("span", "v", asText(row)));
           } else {
             for (const [key, value] of entries) {
               const label = ideia && key === "dataProposta" ? "Data da proposta" :
-                ideia && key === "dataPublicacao" ? "Prazo para apoios" : labelFor(key);
+                ideia && (key === "dataPublicacao" || key === "prazoApoios") ? "Prazo para apoios" : labelFor(key);
               grid.appendChild(el("span", "k", label));
               grid.appendChild(el("span", "v", asText(value)));
             }
@@ -456,6 +471,9 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
           appRoot.appendChild(metricGrid);
         }
 
+        // A primeira coleção pode ser de proposições, acontecimentos ou apoios.
+        // Conservar esses cartões depois do resumo da própria ideia.
+        if (collection && detalheDeIdeia(data)) renderItems(data, null, appRoot);
         if (data.integra && typeof data.texto === "string") {
           appRoot.appendChild(el("p", "notice", data.texto));
         } else if (!collection || collection[1].length) {
