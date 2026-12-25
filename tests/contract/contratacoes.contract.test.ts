@@ -190,7 +190,7 @@ describe("contract: empresas contratadas", () => {
     expect(comContratos).toBeTruthy();
     for (const c of comContratos.contratos) {
       expect(c).toHaveProperty("id");
-      // The tool reads numero_formatado || numero || id.
+      expect(c.sub_especie?.sigla).toEqual(expect.any(String));
       expect("numero_formatado" in c || "numero" in c).toBe(true);
     }
   });

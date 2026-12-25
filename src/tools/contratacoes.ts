@@ -8,13 +8,14 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { paginarComProjecao } from "../utils/paginar-tamanho.js";
 import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { UpstreamError } from "../throttle/upstream.js";
 import { admFetch, admFetchLarge } from "../throttle/adm.js";
 import { toolError, errorFrom, buildParams, ensureArray, normalizeText } from "../utils/validation.js";
-import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
+import { derivadoSe, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_ON_DEMAND } from "../types.js";
 
 /** Parse a contract / ata / nota de empenho list item (snake_case). */
@@ -87,13 +88,34 @@ export function matchesFiltroCampo(value: unknown, filtro: string): boolean {
   return false;
 }
 
-/**
- * Order and paginate an in-Worker list. The upstream returns items by id ascending
- * (oldest first); `desc` reverses so the most recent come first — the dominant use case.
- */
+/** Sequência de registro da fonte, sem inferir cronologia de assinatura. */
 export function ordenarEPaginar<T>(lista: T[], ordem: "asc" | "desc", offset: number, limite: number): T[] {
   const ordenada = ordem === "desc" ? [...lista].reverse() : lista;
   return ordenada.slice(offset, offset + limite);
+}
+
+/** A data civil ISO válida é ordenável como texto. Valores ausentes e
+ * inválidos ficam no fim nas duas direções, com desempate pelo menor ID. */
+export function porAssinatura<T extends { dataAssinatura?: unknown; id?: unknown }>(
+  lista: readonly T[], ordem: "asc" | "desc",
+) {
+  const linhas = lista.map(item => {
+    const valor = item.dataAssinatura;
+    const data = typeof valor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(valor)
+      && Number.isFinite(Date.parse(valor)) && new Date(valor).toISOString().startsWith(valor) ? valor : null;
+    const id = typeof item.id === "number" || typeof item.id === "string" ? Number(item.id) : NaN;
+    return { item, data, id: Number.isSafeInteger(id) && id > 0 ? id : Number.MAX_SAFE_INTEGER };
+  });
+  linhas.sort((a, b) => {
+    if (a.data === b.data) return a.id - b.id;
+    if (a.data === null) return 1;
+    if (b.data === null) return -1;
+    return (a.data < b.data ? -1 : 1) * (ordem === "asc" ? 1 : -1);
+  });
+  return {
+    ordenada: linhas.map(l => l.item),
+    semDataAssinaturaValida: linhas.filter(l => l.data === null).length,
+  };
 }
 
 /**
@@ -139,11 +161,11 @@ export async function paiExiste(tipo: string, id: number, admBaseUrl: string) {
   try {
     const { value } = tipo === "contratos"
       ? await cachedFetchWithMeta(
-          "senado_contratos", {}, CACHE_SEMI_STATIC,
+          "senado_contratos", { admBaseUrl }, CACHE_SEMI_STATIC,
           () => admFetchLarge("/contratacoes/contratos", {}, admBaseUrl),
         )
       : await cachedFetchWithMeta(
-          "senado_contratacoes_lista", { tipo }, CACHE_SEMI_STATIC,
+          "senado_contratacoes_lista", { admBaseUrl, tipo }, CACHE_SEMI_STATIC,
           () => admFetch(`/contratacoes/${tipo}`, {}, admBaseUrl),
         );
     return existenciaNaLista(value, id, false);
@@ -153,6 +175,46 @@ export async function paiExiste(tipo: string, id: number, admBaseUrl: string) {
   }
 }
 
+/** O ID da empresa e o número impresso nunca substituem a chave da contratação.
+ * Só encaminhar subespécies com rota identificada. */
+export function vinculoDaEmpresa(c: any) {
+  const sigla = c?.sub_especie?.sigla;
+  const subEspecie = typeof sigla === "string" ? sigla.trim().toUpperCase() || null : null;
+  const tipo = subEspecie === "RP" ? "atas_registro_preco"
+    : subEspecie === "NE" ? "notas_empenho" : subEspecie === "CT" ? "contratos" : null;
+  const bruto = c?.id;
+  const id = typeof bruto === "string" && /^\d+$/.test(bruto) ? Number(bruto) : bruto;
+  const numero = c?.numero_formatado || c?.numero;
+  return {
+    idContratacao: typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null,
+    numero: typeof numero === "string" || typeof numero === "number" ? numero : null,
+    subEspecie, tipo,
+  };
+}
+
+/** Na captura, os vetores de atas e notas repetem contratos. Contar apenas as
+ * ocorrências em contratos, sem somar os vetores ou deduzir IDs distintos. */
+export function empresaComVinculos(e: any) {
+  const conhecidos = Array.isArray(e.contratos);
+  const vinculos = conhecidos ? (e.contratos as unknown[]).map(vinculoDaEmpresa) : [];
+  const totais = new Map<string, number>();
+  for (const v of vinculos) {
+    const sigla = v.subEspecie ?? "semSigla";
+    totais.set(sigla, (totais.get(sigla) ?? 0) + 1);
+  }
+  const ct = vinculos.filter(v => v.subEspecie === "CT");
+  return {
+    idEmpresa: e.id ?? null, id: e.id ?? null, nome: e.nome || "", cnpj: e.cpf_cnpj || null,
+    totalVinculos: conhecidos ? vinculos.length : null,
+    porSubEspecie: conhecidos ? Object.fromEntries(totais) : null,
+    totalContratos: conhecidos ? ct.length : null,
+    contratos: ct.slice(0, 30).map(v => v.numero),
+    vinculos,
+  };
+}
+
+const documento = z.string().regex(/^[.\/\s-]*\d[\d.\/\s-]*$/, "Informe dígitos do CNPJ/CPF, com ou sem pontuação.");
+
 export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: string) {
   // Q1. senado_contratos
   server.tool(
@@ -160,7 +222,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
     "Filtre antes de paginar e pare quando encontrar os contratos relevantes. Busca contratos administrativos do Senado por fornecedor, CNPJ, ano, número, objeto ou mão de obra (lista padrão da API, sem garantia de cobertura histórica, filtrada no Worker; busca parcial sem acento em objeto/fornecedor/número). Retorna `{ total, count, pagina, aviso?, contratos }`, onde cada item traz `id`, `numero`, `objeto`, `empresa {nome, cnpj}`, `subEspecie`, `dataAssinatura`, `vigencia` e `unidadeGestora`. Atenção: a fonte NÃO publica o valor do contrato (nenhum campo monetário aqui nem nas seções de detalhe; apenas a seção `aditivos` de `senado_contratacao_detalhe` traz `valor`, referente ao termo aditivo) — não gaste chamadas procurando valor. A lista mistura subespécies (CT = contratos, AC = acordos de cooperação, TD = termos de doação etc.); distinga pelo campo `subEspecie` retornado. Paginado por `limite` (padrão 50, máx. 80) e `pagina`, com `aviso` quando há mais. Use o `id` retornado em `senado_contratacao_detalhe` para itens, pagamentos, garantias ou aditivos.",
     {
       fornecedor: z.string().optional().describe("Nome do fornecedor (busca parcial)"),
-      cnpj: z.string().optional().describe("CNPJ/CPF exato do fornecedor"),
+      cnpj: documento.optional().describe("CNPJ/CPF exato do fornecedor, com ou sem pontuação"),
       ano: z.number().int().min(1990).max(2100).optional().describe("Ano do contrato"),
       numero: z.string().optional().describe("Número do contrato (busca parcial)"),
       objeto: z.string().optional().describe("Texto no objeto do contrato"),
@@ -174,14 +236,14 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         // mao-de-obra param with HTTP 400), so fetch the default list once (cached) and filter
         // in-Worker for reliable, accent-insensitive results.
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_contratos", {}, CACHE_SEMI_STATIC,
+          "senado_contratos", { admBaseUrl }, CACHE_SEMI_STATIC,
           () => admFetchLarge("/contratacoes/contratos", {}, admBaseUrl),
         );
         let filtrados = ensureArray(response).map(parseContrato);
         if (params.objeto) filtrados = filtrados.filter((c) => matchesFiltro(c.objeto, params.objeto!));
         if (params.fornecedor) filtrados = filtrados.filter((c) => matchesFiltro(c.empresa?.nome, params.fornecedor!));
         if (params.numero) filtrados = filtrados.filter((c) => matchesFiltro(c.numero, params.numero!));
-        if (params.cnpj) {
+        if (params.cnpj !== undefined) {
           const alvo = params.cnpj.replace(/\D/g, "");
           filtrados = filtrados.filter((c) => (c.empresa?.cnpj || "").replace(/\D/g, "") === alvo);
         }
@@ -238,7 +300,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_contratacao_detalhe",
-          { tipo, id: params.id, secao: params.secao },
+          { admBaseUrl, tipo, id: params.id, secao: params.secao },
           CACHE_ON_DEMAND,
           // `empty` sobrescreve o `absent` que `admFetch` passou a usar em
           // 24/09/2026: aqui o 404 é mesmo ambíguo (ver `paiExiste`), e quem
@@ -295,7 +357,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           return toolError("Informe 'numero' ou 'objeto' para a busca.", "contrato");
         }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_licitacoes", qp, CACHE_SEMI_STATIC,
+          "senado_licitacoes", { admBaseUrl, ...qp }, CACHE_SEMI_STATIC,
           () => admFetch("/contratacoes/licitacoes", qp, admBaseUrl),
         );
         const todos = ensureArray(response);
@@ -329,7 +391,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
     async (params) => {
       try {
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_terceirizados", {}, CACHE_SEMI_STATIC,
+          "senado_terceirizados", { admBaseUrl }, CACHE_SEMI_STATIC,
           () => admFetch("/contratacoes/terceirizados", {}, admBaseUrl),
         );
         let lista = ensureArray(response).map(parseTerceirizado);
@@ -356,40 +418,34 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q5. senado_empresas_contratadas
   server.tool(
     "senado_empresas_contratadas",
-    "Busca empresas que contratam com o Senado por nome (mín. 3 caracteres) ou CNPJ/CPF (busca parcial). Retorna `{ total, count, pagina, aviso?, empresas }`, cada item com `id`, `nome`, `cnpj`, `contratos` (até 30 números) e `totalContratos`. Exige `nome` ou `cnpj` (a base completa é grande); paginado por `limite` (padrão 20, máx. 100) e `pagina`. Use o `id`/número de contrato em `senado_contratos` ou `senado_contratacao_detalhe` para o detalhamento.",
+    "Busca por nome (mín. 3 caracteres) ou CNPJ/CPF parcial. `idEmpresa` e seu alias `id` identificam a empresa. Em `vinculos`, use apenas o par `tipo` e `idContratacao` preenchido para chamar `senado_contratacao_detalhe` (CT para contratos, RP para atas, NE para notas). Busque por `numero` em `senado_contratos`. `totalVinculos` e `porSubEspecie` contam ocorrências por empresa. `totalContratos` conta só CT e `contratos` resume até 30 números de CT. Consulte todos os vínculos seguindo `proximaPagina` com os mesmos filtros e limite (padrão 20 empresas, máx. 100). Em `trecho`, reúna as partes de uma mesma empresa e conte os totais uma vez.",
     {
-      nome: z.string().min(3).optional().describe("Nome da empresa (busca parcial, mín. 3 caracteres)"),
-      cnpj: z.string().optional().describe("CNPJ/CPF (busca parcial)"),
+      nome: z.string().trim().min(3).optional().describe("Nome da empresa (busca parcial, mín. 3 caracteres)"),
+      cnpj: documento
+        .optional().describe("Busca parcial por pelo menos um dígito de CNPJ/CPF, com ou sem pontuação"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Máximo de empresas por página (padrão 20, máx. 100)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
       try {
-        if (!params.nome && !params.cnpj) {
+        if (!params.nome && params.cnpj === undefined) {
           return toolError("Informe 'nome' ou 'cnpj' para a busca.", "contrato");
         }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_empresas_contratadas", {}, CACHE_SEMI_STATIC,
+          "senado_empresas_contratadas", { admBaseUrl }, CACHE_SEMI_STATIC,
           () => admFetchLarge("/contratacoes/empresas", {}, admBaseUrl),
         );
-        let empresas = ensureArray(response);
+        if (!Array.isArray(response)) return toolError("Formato inválido da lista de empresas.", "contrato");
+        let empresas = response;
         if (params.nome) empresas = empresas.filter((e: any) => matchesFiltro(e.nome, params.nome!));
-        if (params.cnpj) {
+        if (params.cnpj !== undefined) {
           const alvo = params.cnpj.replace(/\D/g, "");
           empresas = empresas.filter((e: any) =>
             typeof e.cpf_cnpj === "string" && e.cpf_cnpj.replace(/\D/g, "").includes(alvo));
         }
-        const { itens: daPagina, ...pagina } = paginar(empresas, params.limite ?? 20, params.pagina ?? 1, "empresas", "ou refine `nome`/`cnpj`");
-        // OBS-19: upstream serves identical lists in contratos/atas_registro_preco/notas_empenho
-        // for every empresa (degenerate data), so totalAtas/totalNotasEmpenho were always equal to
-        // totalContratos and semantically empty — dropped.
-        const resultado = daPagina.map((e: any) => ({
-          id: e.id ?? null,
-          nome: e.nome || "",
-          cnpj: e.cpf_cnpj || null,
-          contratos: ensureArray(e.contratos).map((c: any) => c.numero_formatado || c.numero || c.id).slice(0, 30),
-          totalContratos: ensureArray(e.contratos).length,
-        }));
+        const { itens, ...pagina } = paginarComProjecao(
+          empresas, empresaComVinculos, params.limite ?? 20, params.pagina ?? 1, "empresas", "vinculos",
+        );
         const filtrosEmpresa = [
           params.nome ? `nome=${params.nome}` : null,
           params.cnpj ? `cnpj=${params.cnpj}` : null,
@@ -400,8 +456,10 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         });
         return resultWithProvenance({
           ...pagina,
-          empresas: resultado,
-        }, prov);
+          cobertura: "A ausência na lista não comprova inexistência. Totais nulos indicam coleção indisponível.",
+          orientacao: "idEmpresa e id identificam a empresa. Para o detalhe, use tipo e idContratacao do vínculo quando ambos estiverem preenchidos. contratos resume até 30 números de CT.",
+          empresas: itens,
+        }, derivadoSe(prov, itens.length > 0, "Ocorrências por sigla no vetor contratos de cada empresa. totalContratos conta apenas CT."));
       } catch (e) {
         return errorFrom(e, "Erro ao buscar empresas contratadas");
       }
@@ -411,44 +469,55 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q6. senado_contratacoes_lista
   server.tool(
     "senado_contratacoes_lista",
-    "Lista, conforme `tipo`, atas de registro de preço, notas de empenho ou menores aprendizes do Senado, com filtro textual opcional aplicado no Worker sobre todos os campos. Retorna `{ tipo, count, total, registros }`; para `atas_registro_preco`/`notas_empenho` cada registro segue o formato de contrato (`id`, `numero`, `objeto`, `empresa`, `subEspecie`, `vigencia`...), enquanto `menores_aprendizes` vêm como registros brutos da API (campos não normalizados). Ordenação por `ordem` sobre a sequência de id do upstream: `desc` (padrão) = mais recentes primeiro, `asc` = mais antigos primeiro; `offset` pula registros para paginar a cauda. Limitado a `limite` (padrão 50, máx. 100), com `aviso` ao truncar; `tipo` sem registros retorna lista vazia. Para aprofundar uma ata/empenho, use o `id` em `senado_contratacao_detalhe`.",
+    "Lista, conforme `tipo`, atas de registro de preço, notas de empenho ou menores aprendizes do Senado, com filtro textual opcional aplicado no Worker sobre todos os campos. Retorna `{ tipo, count, total, registros }`; para `atas_registro_preco`/`notas_empenho` cada registro segue o formato de contrato (`id`, `numero`, `objeto`, `empresa`, `subEspecie`, `vigencia`...), enquanto `menores_aprendizes` vêm como registros brutos da API (campos não normalizados). Por padrão, `ordenarPor=registro` segue a sequência da fonte (asc) ou a inverte (desc, padrão), sem inferir datas. Para atas e notas, use `ordenarPor=assinatura` e `ordem=asc` para a assinatura mais antiga ou `desc` para a mais recente. Datas ausentes ou inválidas ficam no fim, com desempate por ID crescente. `offset` pula registros após ordenar. Limitado a `limite` (padrão 50, máx. 100), com `aviso` ao truncar; `tipo` sem registros retorna lista vazia. Para aprofundar uma ata/empenho, use o `id` em `senado_contratacao_detalhe`.",
     {
       tipo: z.enum(["atas_registro_preco", "notas_empenho", "menores_aprendizes"]).describe("Qual lista consultar"),
       filtro: z.string().optional().describe("Filtro textual (empresa, objeto, etc.)"),
-      ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("desc = mais recentes primeiro (padrão); asc = mais antigos primeiro (ordem de id do upstream)"),
+      ordenarPor: z.enum(["registro", "assinatura"]).optional().default("registro").describe("Sequência da fonte ou data de assinatura (apenas atas e notas)"),
+      ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("asc = crescente, desc = decrescente (padrão)"),
       offset: z.number().int().min(0).optional().default(0).describe("Registros a pular após a ordenação (paginação; padrão: 0)"),
       limite: z.number().int().min(1).max(100).optional().default(50).describe("Máximo de resultados (padrão 50, máx. 100; pagine com `offset`)"),
     },
     async (params) => {
       try {
+        const ordenarPor = params.ordenarPor ?? "registro";
+        if (ordenarPor === "assinatura" && params.tipo === "menores_aprendizes") {
+          return toolError("A ordem por assinatura só existe para atas e notas de empenho.", "contrato");
+        }
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
           "senado_contratacoes_lista",
-          { tipo: params.tipo },
+          { admBaseUrl, tipo: params.tipo },
           CACHE_SEMI_STATIC,
           () => admFetch(`/contratacoes/${params.tipo}`, {}, admBaseUrl),
         );
-        let lista = ensureArray(response);
-        if (params.tipo !== "menores_aprendizes") {
-          lista = lista.map(parseContrato);
-        }
-        if (params.filtro) {
-          const f = params.filtro;
-          lista = lista.filter((item: any) => matchesFiltro(JSON.stringify(item), f));
-        }
         const limite = params.limite ?? 50;
         const offset = params.offset ?? 0;
         const ordem = params.ordem ?? "desc";
-        const registros = ordenarEPaginar(lista, ordem, offset, limite);
+        const brutos = ensureArray(response);
+        const filtro = params.filtro;
+        const filtrar = <T>(itens: T[]) => filtro ? itens.filter(item => matchesFiltro(JSON.stringify(item), filtro)) : itens;
+        const contratos = params.tipo === "menores_aprendizes" ? null : filtrar(brutos.map(parseContrato));
+        const lista = contratos ?? filtrar(brutos);
+        const datas = ordenarPor === "assinatura" && contratos ? porAssinatura(contratos, ordem) : null;
+        const registros = datas ? datas.ordenada.slice(offset, offset + limite) : ordenarEPaginar(lista, ordem, offset, limite);
+        const proximo = offset + registros.length;
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1/contratacoes/${params.tipo}`, {
           dataset_id: `tipo=${params.tipo}`, retrieved_at: fetchedAt,
         });
         return resultWithProvenance({
           tipo: params.tipo,
+          ordenarPor, ordem, offset,
+          criterio: datas
+            ? "Assinatura, com desempate por ID crescente. Registros sem data válida ficam no fim."
+            : "Sequência da fonte, sem garantia de ordem de assinatura.",
+          ...(datas && { semDataAssinaturaValida: datas.semDataAssinaturaValida }),
           count: registros.length,
           total: lista.length,
-          ...(registros.length < lista.length ? { aviso: `Exibindo ${registros.length} de ${lista.length} registros (ordem=${ordem}, offset=${offset}). Use offset para paginar.` } : {}),
+          ...(proximo < lista.length && {
+            aviso: `Use offset=${proximo} com os mesmos filtros e ordenação para continuar.`,
+          }),
           registros,
-        }, prov);
+        }, derivadoSe(prov, !!datas, "Contagem de registros filtrados sem data de assinatura ISO válida."));
       } catch (e) {
         return errorFrom(e, "Erro ao consultar lista de contratações");
       }

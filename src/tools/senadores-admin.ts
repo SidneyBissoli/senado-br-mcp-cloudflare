@@ -75,7 +75,7 @@ export function fornecedoresCeaps(itens: any[]) {
 export function filtrarCeaps(itens: any[], f: CeapsFiltros): any[] {
   return itens.filter((d: any) => {
     if (f.mes && d.mes !== f.mes) return false;
-    if (f.codSenador && d.codSenador !== f.codSenador) return false;
+    if (f.codSenador !== undefined && d.codSenador !== f.codSenador) return false;
     if (f.nomeSenador && !(typeof d.nomeSenador === "string" && norm(d.nomeSenador).includes(norm(f.nomeSenador)))) return false;
     if (f.tipoDespesa && !(typeof d.tipoDespesa === "string" && norm(d.tipoDespesa).includes(norm(f.tipoDespesa)))) return false;
     if (f.fornecedor && !(typeof d.fornecedor === "string" && norm(d.fornecedor).includes(norm(f.fornecedor)))) return false;
@@ -203,7 +203,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
       agruparPor: z.enum(["senador", "tipo", "mes", "fornecedor"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = maior gastador), cada grupo com sua mini-distribuição. Fornecedores são agrupados por CPF/CNPJ ou, sem documento, pela grafia."),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true sem agruparPor (padrão: 10, máx: 100)"),
       mes: z.number().int().min(1).max(12).optional().describe("Filtrar por mês"),
-      codSenador: z.number().int().optional().describe("Filtrar por código do senador"),
+      codSenador: z.number().int().positive().optional().describe("Código inteiro positivo do senador"),
       nomeSenador: z.string().optional().describe("Filtrar por nome do senador (busca parcial)"),
       tipoDespesa: z.string().optional().describe("Filtrar por tipo de despesa (busca parcial)"),
       fornecedor: z.string().optional().describe("Filtrar por fornecedor (busca parcial)"),
@@ -215,7 +215,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
         // Cache the full year dataset once; filters/aggregation run per call.
         const { value: bruto, fetchedAt } = await cachedFetchWithMeta(
           "senado_ceaps",
-          { ano: params.ano },
+          { admBaseUrl, ano: params.ano },
           CACHE_STATIC,
           () => admFetchLarge(`/senadores/despesas_ceaps/${params.ano}`, {}, admBaseUrl),
         );
