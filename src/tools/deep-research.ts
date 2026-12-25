@@ -222,11 +222,23 @@ export function renderizarSenador(d: SenadorDetalhe): string {
     ? [
         "",
         "## Mandatos",
-        ...d.mandatos.map(
-          (m) =>
-            `- ${m.legislatura ? `${m.legislatura}ª legislatura` : "legislatura n/d"} — ${m.uf ?? ""} ${m.participacao ?? ""}`.trimEnd() +
-            (m.dataInicio ? ` (${m.dataInicio}${m.dataFim ? ` a ${m.dataFim}` : ""})` : ""),
-        ),
+        ...(d.criterioMandatos ? [d.criterioMandatos] : []),
+        ...d.mandatos.flatMap(m => {
+          const primeira = m.legislatura ? m.legislatura + "ª" : "n/d";
+          const segunda = m.segundaLegislatura ? " e " + m.segundaLegislatura + "ª" : "";
+          const vinculos = [m.titular, ...(m.suplentes ?? [])].flatMap(p => p
+            ? ["  - " + (p.participacao ?? "Vínculo") + " — " + (p.nome ?? "nome n/d") + (p.codigo ? " (" + p.codigo + ")" : "")]
+            : []);
+          return [
+            "- " + primeira + segunda + (segunda ? " legislaturas" : " legislatura") + " — " +
+              [m.uf, m.participacao].filter(Boolean).join(" ") +
+              (m.dataInicio ? " (" + m.dataInicio + (m.dataFim ? " a " + m.dataFim : "") + ")" : "") +
+              (m.codigoMandato ? " · mandato " + m.codigoMandato : ""),
+            ...vinculos,
+            ...(m.exercicios ?? []).map(e => "  - Exercício de " + d.nome + " — " +
+              (e.dataInicio ?? "início não informado") + " a " + (e.dataFim ?? "fim não informado")),
+          ];
+        }),
       ]
     : [];
   return [...cabecalho, ...mandatos, "", `Fonte: Senado Federal — Dados Abertos. Perfil público: ${urlPerfilSenador(d.codigo)}`].join("\n");
