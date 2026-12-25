@@ -236,6 +236,10 @@ export function retryUpstream(ctx: RetryContext): boolean {
   }
 }
 
+function reenvioInformado(response?: Response): boolean {
+  return response?.headers.get("X-MCP-Repetiu") === "1";
+}
+
 /**
  * A política no formato do pacote, com ligação TARDIA ao `fetch` global — os
  * testes dublam `globalThis.fetch` depois de este módulo carregar.
@@ -252,8 +256,17 @@ export const upstreamSenado: Upstream = createUpstream({
   random: () => upstreamIo.random(),
   fetchImpl: (input, init) => {
     const transporte = transporteSenado.getStore();
+    incr("upstreamInvocations");
     if (!transporte) return globalThis.fetch(input, init);
-    return transporte.fila.fetch(new Request(input, { ...init, redirect: "manual" }));
+    return transporte.fila.fetch(new Request(input, { ...init, redirect: "manual" })).then(response => {
+      // Antes da classificação pelo pacote, inclusive em erro ou resposta intermediária.
+      // Sem a indicação da fila, o Worker desconhece os despachos internos.
+      if (reenvioInformado(response)) {
+        incr("upstreamQueueRetries");
+        incr("upstreamRetries");
+      }
+      return response;
+    });
   },
 });
 
@@ -272,6 +285,12 @@ export function withUpstreamCall<T>(fn: () => Promise<T>): Promise<T> {
  */
 export function upstreamCall(): UpstreamCall {
   return currentCall() ?? upstreamSenado.call();
+}
+
+/** Uma ida pode invocar o transporte várias vezes, mesmo sem resposta final. */
+export function upstreamResponse(...args: Parameters<UpstreamCall["response"]>): Promise<Response> {
+  incr("upstreamTrips");
+  return upstreamCall().response(...args);
 }
 
 /** O corpo não chegou inteiro dentro do orçamento da ida (ver `PrazoDoCorpo`). */
@@ -431,15 +450,17 @@ export async function upstreamFetch(
   }
 
   const startTime = Date.now();
-  const call = upstreamCall();
   // Tentativas DESTA ida. O coletor (`call.attempts`) é da CHAMADA inteira: com idas em paralelo
   // (agenda em fatias, horas extras do ano), a diferença antes/depois somava as tentativas das
   // vizinhas — visto 01/12/2026: "retries 4" numa ida de 316 ms. O pacote chama o `retryOn` da ida
   // uma vez por tentativa que FALHA nela; uma ida que termina em sucesso teve todas as anteriores
   // falhas, então tentativas = falhas contadas + 1. A decisão continua a do `retryUpstream`.
   let falhasDaIda = 0;
+  // Só para o log desta ida. A métrica é registrada na entrega pela fila.
+  let reenviosDaIda = 0;
   const retryOnDaIda = (ctx: RetryContext): boolean => {
     falhasDaIda++;
+    if (transporte && reenvioInformado(ctx.response)) reenviosDaIda++;
     // O binding pode repetir um GET de processo sem cabeçalhos aos 6 s.
     // Não sobrepor outra política de repetição no restante dos 10 s.
     if (transporte && path === "/processo" && Date.now() - startTime >= 6000) return false;
@@ -466,7 +487,7 @@ export async function upstreamFetch(
   let response: Response;
   if (!transporte) inFlight++;
   try {
-    response = await call.response(url.toString(), {
+    response = await upstreamResponse(url.toString(), {
       method: "GET",
       headers: {
         Accept: options.accept ?? "application/json",
@@ -494,7 +515,9 @@ export async function upstreamFetch(
 
     if (err.kind === "not_found" && options.on404 && err.response) {
       incr("upstreamCalls");
-      log("upstream", api, 404, Date.now() - startTime, err.attempts - 1);
+      // O pacote entrega o 404 direto, sem passar por retryOn.
+      if (transporte && reenvioInformado(err.response)) reenviosDaIda++;
+      log("upstream", api, 404, Date.now() - startTime, err.attempts - 1 + reenviosDaIda);
       const corpo404 = await lerCorpo(err.response);
       if (rotaInexistente(corpo404)) {
         throw new UpstreamError(
@@ -520,9 +543,8 @@ export async function upstreamFetch(
   } finally {
     if (!transporte) inFlight--;
   }
-  const repetiuNaFila = transporte && response.headers.get("X-MCP-Repetiu") === "1";
-  const tentativasDaIda = falhasDaIda + 1 + Number(!!repetiuNaFila);
-  retriesFeitos(tentativasDaIda);
+  if (transporte && reenvioInformado(response)) reenviosDaIda++;
+  retriesFeitos(falhasDaIda + 1);
   options.onHeaders?.(response.headers);
 
   // Check response size via Content-Length header
@@ -546,7 +568,7 @@ export async function upstreamFetch(
 
   const latency = Date.now() - startTime;
   incr("upstreamCalls");
-  log("upstream", api, response.status, latency, tentativasDaIda - 1);
+  log("upstream", api, response.status, latency, falhasDaIda + reenviosDaIda);
 
   if (!text.trim()) {
     // `nao_encontrado`, como a frase já dava ("vazi"): um corpo vazio é como o

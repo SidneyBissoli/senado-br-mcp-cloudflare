@@ -9,6 +9,13 @@ const counters = {
   cacheL0Hits: 0,
   cacheL1Hits: 0,
   cacheMisses: 0,
+  /** Adesões à leitura de agenda já iniciada, mesmo se o consumidor desistir. */
+  cacheShared: 0,
+  /** Idas lógicas e chamadas ao transporte comum, inclusive no portal e em falhas. */
+  upstreamTrips: 0,
+  upstreamInvocations: 0,
+  /** Reenvios confirmados pela fila. Não são novas invocações pelo Worker. */
+  upstreamQueueRetries: 0,
   upstreamCalls: 0,
   upstreamErrors: 0,
   upstreamRetries: 0,
@@ -33,11 +40,16 @@ const perTool: Record<string, { calls: number; errors: number }> = {};
 export function incrTool(name: string, isError: boolean): void {
   const entry = (perTool[name] ??= { calls: 0, errors: 0 });
   entry.calls += 1;
-  if (isError) entry.errors += 1;
+  if (isError) {
+    entry.errors += 1;
+    incr("toolErrors");
+  }
 }
 
 export function getMetrics() {
-  return { ...counters, perTool: { ...perTool }, ts: new Date().toISOString() };
+  const { cacheL0Hits, cacheL1Hits, cacheMisses, cacheShared } = counters;
+  const cacheLookups = cacheL0Hits + cacheL1Hits + cacheMisses + cacheShared;
+  return { ...counters, cacheLookups, perTool: structuredClone(perTool), ts: new Date().toISOString() };
 }
 
 /** Reset all counters — test-only. */

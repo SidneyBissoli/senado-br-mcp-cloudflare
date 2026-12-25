@@ -190,10 +190,10 @@ function recordToolCall(
         cliente,
         obtencao.anomalias,
       ],
-      // double1 = error flag (error rate via avg); double2 = upstream fetches in the call;
+      // double1 = error flag (error rate via avg); double2 = completed cache-through reads per consumer;
       // double3 = how many were cache hits (fetch-level cache-hit ratio via sum/sum);
-      // double4 = distinct trips to the origin, double5 = attempts added up (retries
-      // included) — the mcp-upstream count of THIS call, 0/0 without a trip. Same
+      // double4 = logical trips, double5 = Worker attempts (internal queue retries excluded,
+      // even when signalled) — the mcp-upstream count of THIS call, 0/0 without a trip. Same
       // positions in every portfolio MCP (contract 2.0: retrieval is telemetry).
       doubles: [isError ? 1 : 0, stats.fetches, stats.hits, obtencao.idas, obtencao.tentativas],
     });
