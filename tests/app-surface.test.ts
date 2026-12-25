@@ -10,6 +10,13 @@ import {
 } from "../src/app-surface.js";
 
 describe("OpenAI app surface helpers", () => {
+  it("accepts the exact root as a full MCP endpoint without matching unknown routes", () => {
+    expect(toolProfileForRoute("/")).toBe("full");
+    expect(handlerRouteForPath("/", "full")).toBe("/");
+    expect(handlerRouteForPath("/mcp", "full")).toBe("/mcp");
+    expect(handlerRouteForPath("/other", "full")).toBe("/mcp");
+  });
+
   it("normalizes near-miss MCP app routes", () => {
     expect(normalizeMcpRoute("/mcp/openai-app-v2/")).toBe(OPENAI_APP_MCP_ROUTE);
     expect(normalizeMcpRoute("/MCP/OpenAI-App-V2")).toBe(OPENAI_APP_MCP_ROUTE);

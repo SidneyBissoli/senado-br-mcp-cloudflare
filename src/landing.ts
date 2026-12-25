@@ -109,8 +109,17 @@ export function buildLandingBody(): string {
 `;
 }
 
-export function landingResponseForPath(pathname: string): Response | null {
-  if (pathname !== "/") {
+export function landingResponseForPath(pathname: string, request: Request): Response | null {
+  if (pathname !== "/" || (request.method !== "GET" && request.method !== "HEAD")) {
+    return null;
+  }
+  // GET de Streamable HTTP segue para o mesmo handler autenticado de /mcp.
+  const acceptsStream = request.headers.get("Accept")?.split(",").some((entry) => {
+    const [type, ...params] = entry.split(";");
+    return type.trim().toLowerCase() === "text/event-stream" &&
+      !params.some((p) => /^q\s*=\s*0(?:\.0*)?$/i.test(p.trim()));
+  });
+  if (acceptsStream) {
     return null;
   }
   return new Response(htmlPage(HTML_TITLE, buildLandingBody(), "pt-BR", seoHead()), {
@@ -118,6 +127,7 @@ export function landingResponseForPath(pathname: string): Response | null {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, max-age=3600",
+      Vary: "Accept",
     },
   });
 }
