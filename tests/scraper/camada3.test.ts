@@ -87,12 +87,21 @@ describe("camada 3 — séries e mapeamentos puros", () => {
     expect(proposicoesComOrdem(props, linha.slice(0, 1)).map((p) => p.ordem)).toEqual([null, null]);
   });
 
+  it("ignora a UF ausente no último CSV e respeita a coleta de cada matéria", () => {
+    const m = votosPorUfDaC3([
+      { codigo: 1, uf: "N/INF", sim: 1, nao: 0, desde: "a", ate: "a" },
+      { codigo: 2, uf: "AC", sim: 2, nao: 0, desde: "a", ate: "a" },
+    ], new Map([[1, "b"], [2, "a"]]));
+    expect(m.has(1)).toBe(false);
+    expect(m.get(2)).toEqual({ AC: { sim: 2, nao: 0 } });
+  });
+
   it("votos por UF: a versão mais recente de cada matéria × UF", () => {
     const m = votosPorUfDaC3([
       { codigo: 1, uf: "SP", sim: 1, nao: 1, desde: "a", ate: "a" },
       { codigo: 1, uf: "SP", sim: 2, nao: 2, desde: "b", ate: "b" },
-      { codigo: 1, uf: "AC", sim: 9, nao: 0, desde: "b", ate: "b" },
-    ]);
+      { codigo: 1, uf: "AC", sim: 9, nao: 0, desde: "a", ate: "b" },
+    ], new Map([[1, "b"]]));
     expect(m.get(1)).toEqual({ AC: { sim: 9, nao: 0 }, SP: { sim: 2, nao: 2 } });
   });
 });
@@ -180,6 +189,8 @@ describe("camada 3 — leitura no D1 (SQLite com o SQL da projeção)", () => {
     expect(r.items.find((i) => i.id === 77)!.votosPorUf).toEqual({ SP: { sim: 10, nao: 2 } });
     expect(r.items.find((i) => i.id === 78)!.votosPorUf).toEqual({});
     const [cheia] = await r.completar(r.items.filter((i) => i.id === 77));
+    const [outra] = await r.completar([r.items.find(i => i.id === 78)!]);
+    expect(outra.votosPorUf).toEqual({ RJ: { sim: 1, nao: 1 } });
     expect(cheia.votosPorUf).toEqual({ RJ: { sim: 5, nao: 3 }, SP: { sim: 10, nao: 2 } });
   });
 });

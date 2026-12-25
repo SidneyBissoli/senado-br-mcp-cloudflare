@@ -130,6 +130,7 @@ export function linhasDeExemplo(): Record<string, Record<string, unknown>[]> {
       },
     ],
     "consultas_votos/votos-uf": [
+      { codigo: 78, uf: "SP", sim: 1, nao: 0, desde: "2026-10-01T00:00:00.000Z", ate: "2026-10-01T00:00:00.000Z", leituras: 1, origem: "csv" },
       { codigo: 77, uf: "SP", sim: 9, nao: 1, desde: "2026-10-01T00:00:00.000Z", ate: "2026-10-01T00:00:00.000Z", leituras: 1, origem: "csv" },
       { codigo: 77, uf: "SP", sim: 10, nao: 2, desde: D, ate: D, leituras: 1, origem: "csv" },
       { codigo: 77, uf: "RJ", sim: 5, nao: 3, desde: D, ate: D, leituras: 1, origem: "csv" },

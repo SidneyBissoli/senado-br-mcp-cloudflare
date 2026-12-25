@@ -6,6 +6,10 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [5.0.2] - 2026-12-25
+
+Em `senado_ecidadania_consultas_votos`, o filtro e o detalhe por UF agora usam a mesma coleta do total da matéria. Se uma UF sair do CSV, seu último valor fica no histórico e deixa de compor a resposta atual. No corte de 24/12/2026, por exemplo, `{"materia":"134775"}` já não inclui o antigo registro `N/INF`.
+
 ## [5.0.1] - 2026-12-25
 
 Em `senado_empresas_contratadas`, `idVinculo` preserva o identificador recebido da empresa. Apenas CT oferece `idContratacao` para abrir o detalhe diretamente. Para RP e NE esse campo é nulo, pois o mesmo número de identificação pode apontar para outro documento. Por exemplo, a ata RP-RP/20120096 tem `idVinculo: 2624`, mas a lista específica usa 2624 para a ata 20210011. Consulte `senado_contratacoes_lista` com o tipo do vínculo e confirme número e empresa antes de usar o ID dessa lista.

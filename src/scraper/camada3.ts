@@ -181,10 +181,11 @@ export function eventoDaC3(l: LinhaEventoC3): Omit<EventoResumo, "pauta" | "conv
   };
 }
 
-/** Votos por UF da versão mais recente do CSV (a linha de maior `desde` por matéria × UF). */
-export function votosPorUfDaC3(linhas: readonly VotosUfC3[]): Map<number, VotosPorUf> {
+/** Uma UF pode desaparecer da leitura atual. O histórico continua disponível no D1. */
+export function votosPorUfDaC3(linhas: readonly VotosUfC3[], coleta: ReadonlyMap<number, string>): Map<number, VotosPorUf> {
   const ultima = new Map<string, VotosUfC3>();
   for (const l of linhas) {
+    if (!l.ate || l.ate !== coleta.get(l.codigo)) continue;
     const k = `${l.codigo}|${l.uf}`;
     const a = ultima.get(k);
     if (!a || l.desde > a.desde) ultima.set(k, l);
@@ -537,7 +538,7 @@ export async function acervoDaC3(
         db.prepare(`SELECT codigo, materia, ementa, autoria, status, referencePeriod, votosSim, votosNao, totalVotos, url, origem, coletadoEm FROM ${T.materias}`).all<LinhaMateriaC3>(),
         uf ? db.prepare(`SELECT codigo, uf, sim, nao, desde, ate FROM ${T.votosUf} WHERE uf = ?`).bind(uf).all<VotosUfC3>() : Promise.resolve({ results: [] as VotosUfC3[] }),
       ]);
-      const daUf = votosPorUfDaC3(vs.results ?? []);
+      const daUf = votosPorUfDaC3(vs.results ?? [], new Map(uf ? (ms.results ?? []).map(m => [m.codigo, m.coletadoEm] as const) : []));
       const extras = await doCorpusForaDaC3(db, "consultas_votos", T.materias, "codigo");
       const doBanco = new Set<number>();
       const items: MateriaDoAcervo[] = [
@@ -554,7 +555,7 @@ export async function acervoDaC3(
           .prepare(`SELECT codigo, uf, sim, nao, desde, ate FROM ${T.votosUf} WHERE codigo IN (${codigos.map(() => "?").join(",")})`)
           .bind(...codigos)
           .all<VotosUfC3>();
-        const mapa = votosPorUfDaC3(rs.results ?? []);
+        const mapa = votosPorUfDaC3(rs.results ?? [], new Map(itens.map(i => [i.id, i.coletadoEm])));
         return itens.map((i) => (doBanco.has(i.id) ? { ...i, votosPorUf: mapa.get(i.id) ?? {} } : i));
       };
       return { items, meta: { ...meta, itensDoCorpus: extras.length }, completar };
