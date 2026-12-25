@@ -174,7 +174,7 @@ describe("compactAutoria (OBS-2)", () => {
     expect(r.autoria).toContain("e mais 1");
   });
   it("handles empty", () => {
-    expect(compactAutoria(null)).toEqual({ autoria: null, totalAutores: 0 });
+    expect(compactAutoria(null)).toEqual({ autoria: null, totalAutores: null, autoresIdentificados: null, situacaoAutoria: "indisponivel" });
   });
 });
 

@@ -77,12 +77,18 @@ describe("contract: /processo/{id} detail feeds materias' parseProcessoDetalhe",
       expect(det, `key "${k}" missing from /processo/{id}`).toHaveProperty(k);
     }
     expect(det.documento.dataApresentacao).toMatch(ISO_DATE);
-    // 2026-08: o upstream moveu a autoria do topo (autoriaIniciativa) para
-    // documento.autoria — mesmo shape interno; o parser lê as duas
-    const autoria = det.documento?.autoria ?? det.autoriaIniciativa;
-    expect(Array.isArray(autoria)).toBe(true);
-    expect(autoria.length).toBeGreaterThan(0);
-    expect(typeof autoria[0].autor).toBe("string");
+    const parsed = parseProcessoDetalhe(det);
+    for (const [origem, saida] of [
+      [det.documento?.autoria, parsed.autoriaDocumento],
+      [det.autoriaIniciativa, parsed.autoriaIniciativa],
+    ] as const) {
+      if (origem == null) expect(saida).toBeNull();
+      else {
+        expect(Array.isArray(origem)).toBe(true);
+        for (const a of origem) expect(typeof a.autor).toBe("string");
+        expect(saida?.map(a => a.autor) ?? []).toEqual(origem.map((a: any) => a.autor.trim()));
+      }
+    }
     // autuacoes[0] gives localAtual
     expect(Array.isArray(det.autuacoes)).toBe(true);
     expect(det.autuacoes.length).toBeGreaterThan(0);

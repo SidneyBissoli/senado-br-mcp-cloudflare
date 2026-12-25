@@ -222,6 +222,7 @@ describe("contract: /composicao/mesaSF", () => {
     for (const c of cargos) {
       const parsed = parseMembroMesa(c);
       expect(typeof parsed.cargo).toBe("string");
+      expect(parsed.cargo).toBe(c.Cargo[0]);
       expect(parsed.codigo).toBeTruthy();
       expect(typeof parsed.nome).toBe("string");
       expect(parsed.nome.length).toBeGreaterThan(0);
@@ -254,9 +255,8 @@ describe("contract: /composicao/mesaCN", () => {
   it("parseMembroMesa yields typed fields from each CN cargo", () => {
     for (const c of cargos) {
       const parsed = parseMembroMesa(c);
-      // cargo: the CN dump carries the role only in TipoCargo, which the parser does
-      // not read — null here today; string if the upstream ever adds Cargo/DescricaoCargo.
-      expect(parsed.cargo === null || typeof parsed.cargo === "string").toBe(true);
+      expect(typeof c.TipoCargo).toBe("string");
+      expect(parsed.cargo).toBe(c.TipoCargo);
       expect(parsed.codigo).toBeTruthy();
       expect(typeof parsed.nome).toBe("string");
       expect(parsed.nome.length).toBeGreaterThan(0);

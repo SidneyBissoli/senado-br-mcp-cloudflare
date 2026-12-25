@@ -12,6 +12,7 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
+import { normalizarNome } from "../estrutura/normalizar.js";
 import { z } from "zod";
 import { toolError, errorFrom } from "../utils/validation.js";
 import { buildProvenance, resultWithProvenance, SOURCES } from "../utils/provenance.js";
@@ -50,6 +51,36 @@ export function provenanceEstrutura() {
 /** Forma pública de um órgão (nunca expõe o código interno). */
 const formaOrgao = (o: { sigla: string | null; nome: string }) => ({ sigla: o.sigla, nome: o.nome });
 
+/** Resolve antes de consultar servidores. O portal omite algumas siglas
+ * que o índice conhece pelo cadastro. Mantemos intacto o nó do portal. */
+export function resolverUnidade(consulta: string) {
+  const indice = indiceEstrutura();
+  const alvo = resolverOrgao(indice, consulta);
+  if (alvo) {
+    const sigla = alvo.sigla ?? (indice.porSigla.has(consulta.trim().toUpperCase())
+      ? consulta.trim().toUpperCase() : null);
+    return { indice, alvo, unidade: { sigla, nome: alvo.nome } };
+  }
+  const homonimos = indice.porNomeNormalizado.get(normalizarNome(consulta));
+  if (homonimos && homonimos.length > 1) {
+    const siglas = new Map(Array.from(indice.porSigla, ([sigla, o]) => [o.cod, sigla]));
+    const caminhos = homonimos.map(o => {
+      const superiores = ancestrais(indice, o.cod).reverse().map(p => p.sigla ?? p.nome);
+      return [siglas.get(o.cod) ?? o.nome, ...superiores].join(" — ");
+    }).sort();
+    return { erro: toolError(
+      `Nome ambíguo. Informe a sigla de uma das ${homonimos.length} unidades ` +
+      `ou consulte o organograma do órgão superior. ${caminhos.join(" / ")}.`,
+      "contrato",
+    ) };
+  }
+  const sugestoes = sugerirOrgaos(indice, consulta);
+  const dica = sugestoes.length
+    ? ` Você quis dizer: ${sugestoes.map(s => s.sigla ? `${s.sigla} (${s.nome})` : s.nome).join("; ")}?`
+    : "";
+  return { erro: toolError(`Unidade '${consulta}' não encontrada na estrutura organizacional.${dica}`, "nao_encontrado") };
+}
+
 export function registerEstruturaTools(server: SenadoToolHost) {
   // T1. senado_estrutura_organizacional
   server.tool(
@@ -61,16 +92,9 @@ export function registerEstruturaTools(server: SenadoToolHost) {
     },
     async (params) => {
       try {
-        const indice = indiceEstrutura();
-        const alvo = resolverOrgao(indice, params.unidade);
-        if (!alvo) {
-          const sugestoes = sugerirOrgaos(indice, params.unidade);
-          const dica = sugestoes.length
-            ? ` Você quis dizer: ${sugestoes.map((s) => (s.sigla ? `${s.sigla} (${s.nome})` : s.nome)).join("; ")}?`
-            : "";
-          return toolError(`Unidade '${params.unidade}' não encontrada na estrutura organizacional.${dica}`, "nao_encontrado");
-        }
-
+        const resolucao = resolverUnidade(params.unidade);
+        if (resolucao.erro) return resolucao.erro;
+        const { indice, alvo, unidade } = resolucao;
         const caminho = ancestrais(indice, alvo.cod).reverse().map(formaOrgao); // da cúpula até o superior imediato
         // Subárvore com nível relativo (BFS a partir do alvo; nível 0 = o próprio alvo, omitido da lista).
         const nivelPorCod = new Map<number, number>([[alvo.cod, 0]]);
@@ -92,7 +116,7 @@ export function registerEstruturaTools(server: SenadoToolHost) {
 
         return resultWithProvenance(
           {
-            unidade: formaOrgao(alvo),
+            unidade,
             caminho,
             totalSubordinadas: todas.length,
             ...(todas.length > limite
