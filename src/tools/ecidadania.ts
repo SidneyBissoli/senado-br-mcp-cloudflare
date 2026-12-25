@@ -37,6 +37,7 @@ import { materiasOficiaisDaC3, type MateriaOficial } from "../scraper/vinculos-c
 import { tagUntrustedFields, tagUntrustedList, neutralizeUntrustedText, sanitizeScrapedText } from "../utils/untrusted.js";
 import { CACHE_ON_DEMAND } from "../types.js";
 import type { Env } from "../types.js";
+import { transporteSenado } from "../throttle/transporte.js";
 import { CAMINHO_SITUACOES_DE_AGORA, lerEventoDeAgora, lerSituacoesDeAgora } from "../scraper/eventos-listagem.js";
 import { comoNaListagem, eventoEmAberto, EVENTO_REMOVIDO, precisaDaPagina, SITUACOES_DO_EVENTO, type EventoDeAgora } from "../scraper/evento-situacao.js";
 import { paginaComFalhaNoArquivo, type ReadMeta, readCurrentStatus, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../scraper/store.js";
@@ -432,6 +433,11 @@ export function porVolume<T extends Pick<ConsultaResumo, "id" | "totalVotos">>(i
 
 /** Páginas de evento lidas por chamada da lista (as que a listagem não resolve: 2 em 15/12/2026). */
 const TETO_PAGINAS_DE_EVENTO = 10;
+
+// Uma leitura direta não comprova que a fila autorizou a consulta ao portal.
+function viaDoPortal() {
+  return transporteSenado.getStore()?.fila ? "fila" : "direta";
+}
 const CAMPOS_DA_PAGINA_DO_EVENTO = ["descricao", "data", "hora", "comissaoNomeCompleto", "local", "pauta", "convidados", "videoUrl"];
 
 function baseDeEnquete(meta: MetaC3 | ReadMeta, analisados: number, qualificados: number) {
@@ -539,7 +545,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             }, c3.meta.lastScrapedAt)), oficiais),
           );
         }
-        const { value: r, fetchedAt } = await cachedFetchWithMeta("ecidadania_consulta", { id: params.id }, CACHE_ON_DEMAND, () =>
+        const { value: r, fetchedAt } = await cachedFetchWithMeta("ecidadania_consulta", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
           obterConsultaInternal(params.id),
         );
         writeDetalheThrough(db, ctx, "consultas", params.id, r as Record<string, unknown>);
@@ -695,7 +701,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           let avisoDetalhe: string | null = null;
           if (precisaDoDetalheAoVivo(c3.linha)) {
             try {
-              const r = await cachedFetchWithMeta("ecidadania_ideia_v2", { id: params.id }, CACHE_ON_DEMAND, () => obterIdeiaInternal(params.id));
+              const r = await cachedFetchWithMeta("ecidadania_ideia_v2", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () => obterIdeiaInternal(params.id));
               lida = r.value;
               fetchedAt = r.fetchedAt;
             } catch (e) {
@@ -726,7 +732,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           return resultWithProvenance(tagUntrustedFields("ideias", detalhe), provenanceComVinculos(notas.length ? derivado(prov, notas.join(" ")) : prov, oficiais));
         }
         // v2: a chave muda com o formato — o L1 guardaria a leitura do leitor antigo.
-        const { value: lida, fetchedAt, fromCache } = await cachedFetchWithMeta("ecidadania_ideia_v2", { id: params.id }, CACHE_ON_DEMAND, () =>
+        const { value: lida, fetchedAt, fromCache } = await cachedFetchWithMeta("ecidadania_ideia_v2", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
           obterIdeiaInternal(params.id),
         );
         // A situação é a categoria do portal guardada no corpus (bucket da listagem), lida a cada chamada.
@@ -761,7 +767,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     if (!obrigatoria && !eventos.some((e) => eventoEmAberto(e.status))) return { eventos, fontes: [] };
     let listagem: { value: Array<{ id: number } & EventoDeAgora>; fetchedAt: string; fromCache: boolean };
     try {
-      listagem = await cachedFetchWithMeta("ecidadania_eventos_em_aberto", {}, CACHE_ON_DEMAND, lerSituacoesDeAgora);
+      listagem = await cachedFetchWithMeta("ecidadania_eventos_em_aberto", { via: viaDoPortal() }, CACHE_ON_DEMAND, lerSituacoesDeAgora);
     } catch (e) {
       if (obrigatoria) throw e;
       return { eventos, fontes: [] };
@@ -771,7 +777,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     const paginas = new Map<number, { value: EventoDeAgora; fetchedAt: string; fromCache: boolean }>();
     await Promise.all(aPagina.map(async (e) => {
       try {
-        paginas.set(e.id, await cachedFetchWithMeta("ecidadania_evento_de_agora", { id: e.id }, CACHE_ON_DEMAND, () => lerEventoDeAgora(e.id)));
+        paginas.set(e.id, await cachedFetchWithMeta("ecidadania_evento_de_agora", { id: e.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () => lerEventoDeAgora(e.id)));
       } catch { /* sem leitura: o evento fica como a coleta o viu, sem `statusLidoEm` */ }
     }));
     const fields = ["status", "data", "hora"];
@@ -800,7 +806,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   /** O evento em aberto inteiro, da página dele, agora; `"removido"` se ela não existe mais; null se não deu leitura. */
   async function paginaDoEventoAgora(id: number) {
     try {
-      const lida = await cachedFetchWithMeta("ecidadania_evento", { id }, CACHE_ON_DEMAND, () => obterEventoInternal(id));
+      const lida = await cachedFetchWithMeta("ecidadania_evento", { id, via: viaDoPortal() }, CACHE_ON_DEMAND, () => obterEventoInternal(id));
       return lida.value.titulo ? lida : null;
     } catch (e) {
       return ehPaginaRemovida(e) ? "removido" as const : null;
@@ -914,7 +920,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             }] : []),
           );
         }
-        const leitura = await cachedFetchWithMeta("ecidadania_evento", { id: params.id }, CACHE_ON_DEMAND, () =>
+        const leitura = await cachedFetchWithMeta("ecidadania_evento", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
           obterEventoInternal(params.id),
         );
         const r = leitura.value as Record<string, unknown>;
