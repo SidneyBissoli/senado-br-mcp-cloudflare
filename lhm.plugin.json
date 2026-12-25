@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "5.0.2",
+  "version": "6.0.0",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -29943,7 +29943,7 @@
         "readOnlyHint": true,
         "title": "Votações em comissão"
       },
-      "description": "Lista votações em comissões. O parâmetro `por` (padrão `comissao`) define o eixo da consulta: `por: comissao` → exige `siglaComissao`; lista as votações daquela comissão. `por: senador` → exige `codigoSenador`; lista os votos do senador em comissões (filtro opcional `comissao`). `por: materia` → exige `sigla`, `numero` e `ano` (ex.: PL 2630/2020); lista as votações da proposição em comissões (filtro opcional `comissao`). Em todos os casos aceita período opcional `dataInicio`/`dataFim` (YYYYMMDD, filtrado pela data da reunião) e retorna `{ por, ...contexto, total, count, pagina, aviso?, votacoes }` — `total` é o nº de votações do filtro, `count` o da página (`limite` padrão 20, máx. 25, `pagina`) —, cada votação com `codigo`, `data`, `comissao`, `reuniao`, `materia`, `descricao`, totais publicados pela fonte (`totalSim`/`totalNao`/`totalAbstencao`; contados dos votos, com `placarComputado: true`, só quando a fonte não os traz) e `votos` (senador, partido, voto). Períodos amplos podem estourar o tempo-limite da consulta (erro de timeout): prefira janelas de até 3 meses e divida períodos maiores em chamadas sucessivas. Obtenha siglas via `senado_listar_comissoes`, `codigoSenador` via `senado_listar_senadores`; para votações no plenário use `senado_votos_materia`. Atenção: o `codigo` de cada votação de comissão pertence a um espaço de numeração próprio e NÃO é válido em `senado_obter_votacao` (que é exclusivo de plenário) — podem coincidir numericamente, mas apontam para votações diferentes.",
+      "description": "Lista votações em comissões. O parâmetro `por` (padrão `comissao`) define o eixo da consulta: `por: comissao` → exige `siglaComissao`; lista as votações daquela comissão. `por: senador` → exige `codigoSenador`; lista os votos do senador em comissões (filtro opcional `comissao`). `por: materia` → exige `sigla`, `numero` e `ano` (ex.: PL 2630/2020); lista as votações da proposição em comissões (filtro opcional `comissao`). Filtre por data da reunião com `dataInicio` e `dataFim` (AAAAMMDD). Prefira janelas de até três meses. O ano da proposição identifica a matéria. Cada item de `votacoes` informa data e hora de início da reunião, comissão, matéria, descrição do objeto votado, `codigoReuniao` para senado_reuniao_comissao e votos com `codigoSenador` numérico. Sem código válido, a ligação fica nula. Em por=senador, `votoSenador` exige um registro nominal único com o código pedido. Confira o objeto de cada decisão, inclusive emendas. Use somente os totais publicados (`totalSim`, `totalNao`, `totalAbstencao`). Valor ausente fica null. A lista nominal pode ser parcial ou repetida. O total conta votações e count conta itens desta página. Siga proximaPagina com os mesmos filtros e limite enquanto temMais. Uma votação em partes (trecho de votos ou fragmento JSON) conta uma vez. Obtenha siglas via `senado_listar_comissoes`, `codigoSenador` via `senado_listar_senadores`; para votações no plenário use `senado_votos_materia`. Atenção: o `codigo` de cada votação de comissão pertence a um espaço de numeração próprio e NÃO é válido em `senado_obter_votacao` (que é exclusivo de plenário) — podem coincidir numericamente, mas apontam para votações diferentes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -29976,7 +29976,7 @@
           },
           "limite": {
             "default": 20,
-            "description": "Máximo de votações por página (padrão 20, máx. 25 — cada uma traz os votos nominais, ~3 mil caracteres)",
+            "description": "Máximo de votações por página (padrão 20, até 25). A página também é limitada pelo tamanho do texto.",
             "maximum": 25,
             "minimum": 1,
             "type": "integer"
