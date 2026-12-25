@@ -851,10 +851,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     return { eventos: lidos, fontes };
   }
 
+  function lerDetalheDoEvento(id: number) {
+    return cachedFetchWithMeta("ecidadania_evento_v2", { id, via: viaDoPortal() }, CACHE_ON_DEMAND, () => obterEventoInternal(id));
+  }
+
   /** O evento em aberto inteiro, da página dele, agora; `"removido"` se ela não existe mais; null se não deu leitura. */
   async function paginaDoEventoAgora(id: number) {
     try {
-      const lida = await cachedFetchWithMeta("ecidadania_evento", { id, via: viaDoPortal() }, CACHE_ON_DEMAND, () => obterEventoInternal(id));
+      const lida = await lerDetalheDoEvento(id);
       return lida.value.titulo ? lida : null;
     } catch (e) {
       return ehPaginaRemovida(e) ? "removido" as const : null;
@@ -970,9 +974,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             }] : []),
           );
         }
-        const leitura = await cachedFetchWithMeta("ecidadania_evento_v2", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
-          obterEventoInternal(params.id),
-        );
+        const leitura = await lerDetalheDoEvento(params.id);
         const r = leitura.value as Record<string, unknown>;
         if (r.status) writeDetalheThrough(db, ctx, "eventos", params.id, r);
         // The static detail scrape can't read the AJAX-loaded comentarios count (always 0);
