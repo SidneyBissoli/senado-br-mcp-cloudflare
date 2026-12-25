@@ -130,8 +130,10 @@ async function runCachedFetch<T>(
   // instrumentTool conta a chamada. Uma única ferramenta pode consultar o cache várias vezes.
 
   // L0: in-memory
-  const l0 = l0Get<unknown>(cacheKey);
-  if (l0 !== undefined) {
+  const l0 = l0Get<unknown>(cacheKey, category.retencao && category.l0Ttl);
+  // Depois de uma promoção, o tempo no L0 pode ser menor que a idade da coleta.
+  if (l0 !== undefined && (!category.retencao || (isEnvelope(l0) &&
+      coletaValida(l0._provMeta.fetchedAt, Date.now(), category.l1Ttl)))) {
     incr("cacheL0Hits");
     logger.info("cache_hit", { tool: toolName, layer: "L0" });
     if (isEnvelope<T>(l0)) return { value: l0.v, fetchedAt: l0._provMeta.fetchedAt, fromCache: true };
@@ -168,22 +170,27 @@ async function runCachedFetch<T>(
   return espera;
 }
 
+function coletaValida(fetchedAt: string, now: number, ttl: number): boolean {
+  const t = Date.parse(fetchedAt);
+  // O escritor usa toISOString(). Date.parse sozinho aceita até datas inexistentes.
+  return t <= now && now < t + ttl * 1000 && new Date(t).toISOString() === fetchedAt;
+}
+
 /** O L1 pode devolver um corpo gravado com atraso. Só promover pelo prazo restante desde a coleta. */
 function lerEntradaL1<T>(key: string, body: string, category: CacheCategory): CachedMeta<T> | undefined {
   const parsed: unknown = JSON.parse(body);
   const now = Date.now();
   if (!isEnvelope<T>(parsed)) {
+    if (category.retencao) return; // A chave partilhada exige idade conhecida.
     // Metadados danificados não são uma resposta legada. Sem envelope, ler sem repor L0.
     if (typeof parsed === "object" && parsed !== null && "_provMeta" in parsed) return;
     return { value: parsed as T, fetchedAt: new Date(now).toISOString(), fromCache: true };
   }
 
   const { fetchedAt } = parsed._provMeta;
-  const collected = Date.parse(fetchedAt);
-  const validUntil = collected + category.l1Ttl * 1000;
-  // O escritor usa toISOString(). Date.parse sozinho aceita até datas inexistentes.
-  if (!(collected <= now && now < validUntil) || new Date(collected).toISOString() !== fetchedAt) return;
-  l0Set(key, parsed, category.l0Ttl, body, validUntil);
+  if (!coletaValida(fetchedAt, now, category.l1Ttl)) return;
+  const prazo = category.retencao ?? category;
+  l0Set(key, parsed, prazo.l0Ttl, body, Date.parse(fetchedAt) + prazo.l1Ttl * 1000);
   return { value: parsed.v, fetchedAt, fromCache: true };
 }
 
@@ -223,8 +230,9 @@ async function lerOuBuscar<T>(
   // Populate caches — failures here are non-fatal
   try {
     const serialized = JSON.stringify(envelope);
-    l0Set(cacheKey, envelope, category.l0Ttl, serialized, collected + category.l1Ttl * 1000);
-    await l1Set(toolName, paramsHash, serialized, category.l1Ttl);
+    const prazo = category.retencao ?? category;
+    l0Set(cacheKey, envelope, prazo.l0Ttl, serialized, collected + prazo.l1Ttl * 1000);
+    await l1Set(toolName, paramsHash, serialized, prazo.l1Ttl);
   } catch {
     // Serialization or L1 put failure — result is still valid
   }

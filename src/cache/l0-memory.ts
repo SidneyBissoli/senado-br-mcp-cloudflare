@@ -21,7 +21,7 @@ function remove(key: string): void {
   }
 }
 
-export function l0Get<T>(key: string): T | undefined {
+export function l0Get<T>(key: string, maxSeconds = Infinity): T | undefined {
   const entry = store.get(key);
   if (!entry) return undefined;
   const now = Date.now();
@@ -29,6 +29,8 @@ export function l0Get<T>(key: string): T | undefined {
     remove(key);
     return undefined;
   }
+  // Uma leitura mais exigente pode falhar sem invalidar a entrada para as demais.
+  if (now - entry.storedAt >= maxSeconds * 1000) return undefined;
   return entry.value as T;
 }
 
