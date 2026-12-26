@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "5.0.1",
-    "sha256": "aea706cccd6292b4fc13d63055e687a3f63ff3432d81d66d4a4dafab0231649b",
+    "versao": "5.1.0",
+    "sha256": "a4c2207e063bcbb062dae8483a2e539ac4c325f59e45cc949b2b1ee53acf978d",
     "conteudo": {
       "full": {
         "initialize": {
@@ -11465,13 +11465,20 @@
               "readOnlyHint": true,
               "title": "Sessões do plenário"
             },
-            "description": "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e a lista paginada de discursos está disponível no perfil completo. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
+            "description": "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. O tamanho pode dividir o encontro. Siga proximaPagina até null. Reúna oradores.orador por trecho.inicio, contando a pauta repetida uma única vez. Inscrição não comprova uso da palavra. Se houver fragmento, concatene fragmento.texto em ordem e leia o JSON. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e a lista paginada de discursos está disponível no perfil completo. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
               "properties": {
                 "codigo": {
                   "description": "Código do encontro/sessão",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "pagina": {
+                  "default": 1,
+                  "description": "Página do encontro a partir de 1",
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
@@ -36296,13 +36303,20 @@
               "readOnlyHint": true,
               "title": "Sessões do plenário"
             },
-            "description": "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e a lista paginada de discursos está disponível no perfil completo. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
+            "description": "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. O tamanho pode dividir o encontro. Siga proximaPagina até null. Reúna oradores.orador por trecho.inicio, contando a pauta repetida uma única vez. Inscrição não comprova uso da palavra. Se houver fragmento, concatene fragmento.texto em ordem e leia o JSON. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e a lista paginada de discursos está disponível no perfil completo. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
               "properties": {
                 "codigo": {
                   "description": "Código do encontro/sessão",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "pagina": {
+                  "default": 1,
+                  "description": "Página do encontro a partir de 1",
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
