@@ -12,7 +12,7 @@ import { upstreamFetch } from "../throttle/upstream.js";
 import { errorFrom, buildParams, ensureArray } from "../utils/validation.js";
 import { colecaoOficial, digArrayRoot, digObjectRoot } from "../utils/upstream-parse.js";
 import { provenanceFor, resultWithProvenance } from "../utils/provenance.js";
-import { CACHE_SEMI_STATIC, CACHE_ON_DEMAND } from "../types.js";
+import { CACHE_SEMI_STATIC, CACHE_ON_DEMAND, MAX_RESPONSE_SIZE } from "../types.js";
 
 /** Convert a "DD/MM/AAAA" date to ISO "AAAA-MM-DD"; passes through other strings. */
 function brDateToISO(v: any): string | null {
@@ -225,11 +225,15 @@ export function registerComposicaoTools(server: SenadoToolHost, baseUrl: string)
           siglaTipoLideranca: params.siglaTipoLideranca,
         });
         const path = "/composicao/lideranca";
+        // A fonte devolve todo o histórico antes da paginação. CD com vigente=N
+        // retornou 8,1 MB em dezembro de 2026. Manter o limite normal nas demais consultas.
+        const historico = qp.vigente === "N" && (!qp.casa || qp.casa === "CD");
+        const maxSize = historico ? 2 * MAX_RESPONSE_SIZE : MAX_RESPONSE_SIZE;
         const { value: liderancas, fetchedAt } = await cachedFetchWithMeta(
           "senado_liderancas",
           { baseUrl, ...qp },
           CACHE_SEMI_STATIC,
-          async () => colecaoOficial(await upstreamFetch(path, qp, baseUrl), [""], "senado_liderancas",
+          async () => colecaoOficial(await upstreamFetch(path, qp, baseUrl, { maxSize }), [""], "senado_liderancas",
             l => !!(l.casa || l.codigoParlamentar || l.codigoDeputado || l.Lider || l.siglaTipoLideranca || l.SiglaTipoLideranca || l.TipoLideranca))
             .map(parseLideranca),
         );
