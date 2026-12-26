@@ -217,6 +217,12 @@ export function empresaComVinculos(e: any) {
 
 const documento = z.string().regex(/^[.\/\s-]*\d[\d.\/\s-]*$/, "Informe dígitos do CNPJ/CPF, com ou sem pontuação.");
 
+/** Só a pontuação de formatação pode desaparecer. A máscara separa trechos visíveis
+ * e impede tratar uma sequência parcial como o documento inteiro. */
+function documentoComparavel(valor: unknown): string {
+  return typeof valor === "string" ? valor.replace(/[.\/\s-]/g, "") : "";
+}
+
 export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: string) {
   // Q1. senado_contratos
   server.tool(
@@ -246,8 +252,8 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         if (params.fornecedor) filtrados = filtrados.filter((c) => matchesFiltro(c.empresa?.nome, params.fornecedor!));
         if (params.numero) filtrados = filtrados.filter((c) => matchesFiltro(c.numero, params.numero!));
         if (params.cnpj !== undefined) {
-          const alvo = params.cnpj.replace(/\D/g, "");
-          filtrados = filtrados.filter((c) => (c.empresa?.cnpj || "").replace(/\D/g, "") === alvo);
+          const alvo = documentoComparavel(params.cnpj);
+          filtrados = filtrados.filter((c) => documentoComparavel(c.empresa?.cnpj) === alvo);
         }
         if (params.ano) filtrados = filtrados.filter((c) => String(c.dataAssinatura || "").startsWith(String(params.ano)));
         if (params.maoDeObra !== undefined) filtrados = filtrados.filter((c) => c.maoDeObra === params.maoDeObra);
@@ -441,9 +447,9 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         let empresas = response;
         if (params.nome) empresas = empresas.filter((e: any) => matchesFiltro(e.nome, params.nome!));
         if (params.cnpj !== undefined) {
-          const alvo = params.cnpj.replace(/\D/g, "");
+          const alvo = documentoComparavel(params.cnpj);
           empresas = empresas.filter((e: any) =>
-            typeof e.cpf_cnpj === "string" && e.cpf_cnpj.replace(/\D/g, "").includes(alvo));
+            documentoComparavel(e.cpf_cnpj).includes(alvo));
         }
         const { itens, ...pagina } = paginarComProjecao(
           empresas, empresaComVinculos, params.limite ?? 20, params.pagina ?? 1, "empresas", "vinculos",
