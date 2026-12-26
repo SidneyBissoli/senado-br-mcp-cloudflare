@@ -279,7 +279,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         if (plano.tipo === "recusa") return toolError(plano.mensagem, "contrato");
         const { itens, fetchedAt, naoLidos } = await lerProcessos(qp, plano, baseUrl);
         const todos = itens.map(parseProcessoResumo);
-        const dataDoCorte = ordenarBusca(todos, qp);
+        const corte = ordenarBusca(todos, qp);
         const limite = params.limite ?? 20;
         const pagina = params.pagina ?? 1;
         const processos = todos.slice((pagina - 1) * limite, pagina * limite);
@@ -293,7 +293,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         const avisoAutoria = processos.some(p => p.totalAutores === null)
           ? "Autoria parcial ou indisponível nesta página. A contagem de autores identificados, quando presente, é um mínimo."
           : "";
-        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, dataDoCorte, "processos", pagina), avisoAutoria]
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, corte.data, "processos", pagina, corte.criterio), avisoAutoria]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           count: processos.length,

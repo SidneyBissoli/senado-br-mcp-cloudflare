@@ -491,7 +491,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         if (df) {
           todos = todos.filter((m) => datePart(m.dataApresentacao) <= df);
         }
-        const dataDoCorte = ordenarBusca(todos, qp, params.ordem, params.ordenarPor ??
+        const corte = ordenarBusca(todos, qp, params.ordem, params.ordenarPor ??
           (qp.dataInicioDeliberacao || qp.dataFimDeliberacao || qp.siglaTipoDeliberacao ? "dataDeliberacao" : "dataApresentacao"));
         const limite = params.limite ?? 50;
         const pagina = params.pagina ?? 1;
@@ -501,7 +501,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
           reference_period: periodoDeliberacao(qp) ?? (di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : recorte || di || df || undefined),
           retrieved_at: fetchedAt,
         });
-        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, dataDoCorte, "resultados", pagina)]
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, corte.data, "resultados", pagina, corte.criterio)]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           count: materias.length,

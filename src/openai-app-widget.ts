@@ -269,6 +269,9 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       }
 
       function labelFor(key) {
+        if (key === "dataApresentacao") return "Data de apresentação";
+        if (key === "dataDeliberacao") return "Data de deliberação";
+        if (key === "siglaTipoDeliberacao") return "Tipo de deliberação";
         return String(key)
           .replace(/([a-z])([A-Z])/g, "$1 $2")
           .replace(/[_-]+/g, " ")
@@ -372,7 +375,17 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
           });
         const rest = Object.entries(record)
           .filter(([key, value]) => !hiddenKeys.has(key) && !seen.has(key) && value !== undefined);
-        return prioritized.concat(rest).slice(0, 9);
+        // As duas chaves da decisão ficam fora dos nove campos usuais.
+        // Mostre-as junto da apresentação sem deslocar o código nem o ID do processo.
+        const entries = prioritized.concat(rest).slice(0, 9);
+        if (record.dataDeliberacao || record.siglaTipoDeliberacao) {
+          const index = entries.findIndex(([key]) => key === "dataApresentacao");
+          const decision = ["dataDeliberacao", "siglaTipoDeliberacao"]
+            .filter(key => key in record && !entries.some(([k]) => k === key))
+            .map(key => [key, record[key]]);
+          entries.splice(index + 1, 0, ...decision);
+        }
+        return entries;
       }
 
       function renderItems(data, collection, parent) {

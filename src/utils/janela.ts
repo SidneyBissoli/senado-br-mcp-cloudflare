@@ -272,6 +272,7 @@ export function avisoDeCorte<T>(
   dataDe: (x: T) => string | null | undefined,
   rotulo: string,
   pagina = 1,
+  criterio?: string,
 ): string | undefined {
   const inicio = (pagina - 1) * limite;
   const fim = Math.min(inicio + limite, todos.length);
@@ -285,10 +286,11 @@ export function avisoDeCorte<T>(
   if (!desc && !asc || fim <= inicio) {
     return `${cabeca}, fora de ordem de data: as entregues não cobrem um trecho contínuo do período. Para os demais, ${proxima}.`;
   }
+  const eixo = criterio ? ` por ${criterio}` : "";
   const primeira = datas[inicio];
   const ultima = datas[fim - 1];
   const [de, ate] = desc ? [ultima, primeira] : [primeira, ultima];
   const parcial = datas[fim] === ultima ? ` (o dia ${dataBR(ultima)} só em parte)` : "";
   const quais = pagina === 1 ? `${desc ? "os mais recentes" : "os mais antigos"}, ` : "";
-  return `${cabeca}: ${quais}de ${dataBR(de)} a ${dataBR(ate)}${parcial}. Para os demais, ${proxima}.`;
+  return `${cabeca}${eixo}: ${quais}de ${dataBR(de)} a ${dataBR(ate)}${parcial}. Para os demais, ${proxima}.`;
 }
