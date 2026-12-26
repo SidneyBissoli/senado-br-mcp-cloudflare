@@ -47,26 +47,43 @@ export const valorCeaps = (d: any): number =>
 
 const centavos = (d: any) => Math.round(valorCeaps(d) * 100);
 
-const criterioFornecedor = "Agrupamento por CPF/CNPJ, com a primeira grafia como rótulo. Sem documento, agrupa pela grafia exata sem espaços nas pontas. Registros sem ambos ficam juntos e podem representar pessoas diferentes.";
+const criterioFornecedor = "Agrupamento por CPF/CNPJ, com a primeira grafia como rótulo. Para documento mascarado com asteriscos, o grupo usa a máscara e a grafia, sem distinguir maiúsculas de minúsculas ou espaços nas pontas. Se a máscara tiver várias grafias, os números dos grupos só valem nesta consulta. Sem documento, agrupa pela grafia exata sem espaços nas pontas. Registros sem ambos ficam juntos. Máscaras e grafias não identificam pessoas de forma inequívoca.";
+
+const documento = (d: any) => String(d.cpfCnpj ?? "").replace(/[.\/\s-]/g, "");
 
 function idFornecedor(d: any) {
-  const codigo = String(d.cpfCnpj ?? "").replace(/[.\/\s-]/g, "");
+  const codigo = documento(d);
+  if (codigo.includes("*")) return "mascara:" + JSON.stringify([codigo, String(d.fornecedor ?? "").trim().toUpperCase()]);
   return codigo ? "doc:" + codigo : "nome:" + String(d.fornecedor ?? "").trim();
 }
 
 /** Acumula apenas centavos e quantidade por fornecedor. */
 export function fornecedoresCeaps(itens: any[]) {
-  const grupos = new Map<string, { id: string; chave: string; fornecedor: string | null; soma: number; quantidade: number }>();
+  type Grupo = { id: string; chave: string; fornecedor: string | null; soma: number; quantidade: number };
+  const grupos = new Map<string, Grupo>();
+  const mascaras = new Map<string, Grupo[]>();
   for (const d of itens) {
     const id = idFornecedor(d);
     let g = grupos.get(id);
     if (!g) {
-      const chave = id.startsWith("doc:") ? String(d.cpfCnpj).trim() : id;
+      const chave = id.startsWith("nome:") ? id : String(d.cpfCnpj).trim();
       g = { id, chave, fornecedor: String(d.fornecedor ?? "").trim() || null, soma: 0, quantidade: 0 };
       grupos.set(id, g);
+      if (id.startsWith("mascara:")) {
+        const codigo = documento(d);
+        const lista = mascaras.get(codigo) ?? [];
+        lista.push(g);
+        mascaras.set(codigo, lista);
+      }
     }
     g.soma += centavos(d);
     g.quantidade++;
+  }
+  // Desambiguar antes da paginação, sem incluir o nome na chave nem depender da ordem da fonte.
+  for (const [codigo, lista] of mascaras) {
+    if (lista.length < 2) continue;
+    lista.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    lista.forEach((g, i) => { g.chave = codigo + " (grupo " + (i + 1) + ")"; });
   }
   return [...grupos.values()].sort((a, b) => b.soma - a.soma);
 }
