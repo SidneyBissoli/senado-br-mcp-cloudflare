@@ -10,8 +10,8 @@ import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { errorFrom, ensureArray, safeInt } from "../utils/validation.js";
-import { colecaoOficial, digArrayRoot } from "../utils/upstream-parse.js";
+import { codigoPositivo, errorFrom, safeInt } from "../utils/validation.js";
+import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
 import { derivado, provenanceFor, resultWithProvenance, withFieldSources } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
 import {
@@ -33,7 +33,7 @@ export const DISCURSOS_SEM_PERIODO_AVISO =
   "o período explícito (YYYYMMDD), por exemplo desde o início do mandato.";
 
 interface Leitura {
-  value: unknown;
+  value: ReturnType<typeof pronunciamentosDaResposta>;
   fetchedAt: string;
   caminho: string;
   fatia?: Fatia;
@@ -41,13 +41,13 @@ interface Leitura {
 
 function cobertura(falhas: ReadonlyArray<{ fatia: Fatia }>, ...avisos: (string | undefined)[]) {
   const lacunas = camposDePeriodosNaoLidos(falhas);
-  const aviso = [...avisos, lacunas.aviso, falhas.length ? "Total parcial, limitado aos períodos lidos." : undefined]
+  const aviso = [...avisos, lacunas.aviso, falhas.length ? "Total parcial, limitado aos períodos lidos. Se a cobertura mudar, reinicie na primeira página." : undefined]
     .filter(Boolean).join(" ");
   return { ...lacunas, ...(aviso ? { aviso } : {}) };
 }
 
 /** Cita só as leituras bem-sucedidas, na ordem das fatias, mesmo quando a primeira falhou. */
-function fontesDasFalas(baseUrl: string, lidas: Leitura[], parcial: boolean, pedido?: string, dataset_id?: string) {
+function fontesDasFalas(baseUrl: string, lidas: Omit<Leitura, "value">[], parcial: boolean, pedido?: string, dataset_id?: string) {
   const periodos = lidas.flatMap(l => l.fatia ? [carimboDaJanela(l.fatia.inicio, l.fatia.fim)] : []);
   const topo = provenanceFor("SENADO_LEGIS", baseUrl, lidas[0].caminho, {
     dataset_id,
@@ -117,12 +117,15 @@ export function buildDiscursosSenadorResult(
  * Pronunciamentos (ou apartes) de uma resposta de `/senador/{cod}/{tipo}`, com o nome do
  * parlamentar — que a fonte manda uma vez só, em Parlamentar.IdentificacaoParlamentar — em cada item.
  */
-export function pronunciamentosDaResposta(response: unknown, tipo: string) {
+export function pronunciamentosDaResposta(response: unknown, tipo: string, codigoSenador?: number) {
   const r = response as any;
-  const nomeParlamentar =
-    r?.DiscursosParlamentar?.Parlamentar?.IdentificacaoParlamentar?.NomeParlamentar ??
-    r?.ApartesParlamentar?.Parlamentar?.IdentificacaoParlamentar?.NomeParlamentar ??
-    null;
+  const raiz = tipo === "apartes" ? r?.ApartesParlamentar : r?.DiscursosParlamentar;
+  const id = raiz?.Parlamentar?.IdentificacaoParlamentar;
+  if (codigoSenador !== undefined && id?.CodigoParlamentar !== undefined &&
+      codigoPositivo(id.CodigoParlamentar) !== codigoSenador) {
+    throw new RootNotFoundError("identificação do parlamentar nos pronunciamentos");
+  }
+  const nomeParlamentar = id?.NomeParlamentar ?? null;
   const caminhos = tipo === "apartes"
     ? ["ApartesParlamentar.Parlamentar.Apartes.Aparte", "Apartes.Aparte"]
     : ["DiscursosParlamentar.Parlamentar.Pronunciamentos.Pronunciamento", "Pronunciamentos.Pronunciamento"];
@@ -133,11 +136,11 @@ export function pronunciamentosDaResposta(response: unknown, tipo: string) {
 
 /** Discursos de uma resposta de `/plenario/lista/discursos/{di}/{df}` (v4: Sessoes.Sessao[].Pronunciamentos). */
 export function discursosDoPlenario(response: unknown) {
-  // Sessao/Pronunciamento come as arrays even when unitary; ensureArray defends the rest.
-  const sessoes = digArrayRoot(response, [["DiscursosSessao", "Sessoes", "Sessao"]], "senado_discursos_plenario");
-  return sessoes.flatMap((s: any) => ensureArray(s?.Pronunciamentos?.Pronunciamento).map(p => ({
-    ...parseDiscursoPlenario(p), codigoSessao: idDaSessao(s.CodigoSessao),
-  })));
+  // Sessoes nulo é o vazio conhecido (BUG-024). Uma chave renomeada deixa a leitura incompleta.
+  if ((response as any)?.DiscursosSessao?.Sessoes === null) return [];
+  const sessoes = colecaoOficial(response, ["DiscursosSessao.Sessoes.Sessao"], "sessões do plenário");
+  return sessoes.flatMap(s => colecaoOficial(s, ["Pronunciamentos.Pronunciamento"], "pronunciamentos da sessão")
+    .map(p => ({ ...parseDiscursoPlenario(p), codigoSessao: idDaSessao(s.CodigoSessao) })));
 }
 
 /**
@@ -231,9 +234,9 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           const caminho = path + ".json" + (busca.size ? "?" + busca : "");
           const leitura = await cachedFetchWithMeta(
             "senado_discursos_senador",
-            { codigo: params.codigoSenador, tipo, ...qp },
+            { baseUrl, codigo: params.codigoSenador, tipo, ...qp, formato: 2 },
             CACHE_DYNAMIC,
-            () => upstreamFetch(path, qp, baseUrl),
+            async () => pronunciamentosDaResposta(await upstreamFetch(path, qp, baseUrl), tipo, params.codigoSenador),
           );
           return { ...leitura, caminho };
         };
@@ -257,7 +260,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
         } else {
           leituras = [await ler(base)];
         }
-        let discursos = leituras.flatMap((l) => pronunciamentosDaResposta(l.value, tipo));
+        let discursos = leituras.flatMap(l => l.value);
         if (tipo === "apartes") discursos = filtrarPeriodo(discursos, (d) => d.data, params.dataInicio, params.dataFim);
         const pedido = params.dataInicio && params.dataFim ? carimboDaJanela(params.dataInicio, params.dataFim)
           : params.dataInicio ? `desde ${paraISO(params.dataInicio)}`
@@ -296,13 +299,13 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
         const { lidas, falhas } = await lerFatias(fatias, (f) =>
           cachedFetchWithMeta(
             "senado_discursos_plenario",
-            { dataInicio: paraCompacta(f.inicio), dataFim: paraCompacta(f.fim) },
+            { baseUrl, dataInicio: paraCompacta(f.inicio), dataFim: paraCompacta(f.fim), formato: 2 },
             CACHE_DYNAMIC,
-            () => upstreamFetch(caminho(f), {}, baseUrl),
+            async () => discursosDoPlenario(await upstreamFetch(caminho(f), {}, baseUrl)),
           ),
         );
         if (lidas.length === 0 && falhas.length > 0) throw falhas[0].erro;
-        const todos = lidas.flatMap(({ valor }) => discursosDoPlenario(valor.value));
+        const todos = lidas.flatMap(({ valor }) => valor.value);
         const { discursos, ...pagina } = paginarDiscursos(todos, params.limite ?? 20, params.pagina ?? 1);
         const leituras = lidas.map(({ valor, fatia }) => ({ ...valor, fatia, caminho: caminho(fatia) + ".json" }));
         const { prov, recorte } = fontesDasFalas(baseUrl, leituras, falhas.length > 0,
