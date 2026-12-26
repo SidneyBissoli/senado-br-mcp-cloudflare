@@ -14,7 +14,7 @@ import { paginar } from "../utils/paginar.js";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { codigoPositivo, dig, errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validation.js";
-import { colecaoOficial, digObjectRoot } from "../utils/upstream-parse.js";
+import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
 import { derivado, leituraDoCache, provenanceFor, resultWithProvenance, toBrasiliaIso, withFieldSources, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
 import { FILIACOES_PARTIDARIAS } from "../data/filiacoes-partidarias.js";
@@ -461,6 +461,23 @@ export function matchesNome(s: { nome: string; nomeCompleto: string }, nome: str
   return normalizeText(s.nomeCompleto).includes(alvo) || normalizeText(s.nome).includes(alvo);
 }
 
+/** Só o envelope de ausência observado em /senador/999999.json autoriza negar a existência.
+ * O fetch traduz RootNotFoundError em documento ausente. Outros formatos indicam falha da fonte. */
+function ausenciaDeParlamentar(resposta: unknown): boolean {
+  if (!resposta || typeof resposta !== "object" || Array.isArray(resposta)) return false;
+  const raiz = dig(resposta, "DetalheParlamentar");
+  return !!raiz && typeof raiz === "object" && !Array.isArray(raiz) &&
+    Object.keys(resposta).length === 1 &&
+    Object.keys(raiz).every(k => k === "Metadados" || k === "noNamespaceSchemaLocation") &&
+    dig(raiz, "Metadados", "VersaoServico") === "6" &&
+    dig(raiz, "noNamespaceSchemaLocation") ===
+      "https://legis.senado.leg.br/dadosabertos/dados/DetalheParlamentarv6.xsd";
+}
+
+class FalhaNaFicha extends Error {
+  readonly classe = "fonte";
+}
+
 /**
  * A leitura de `senado_obter_senador`: detalhe biográfico + mandatos (sub-endpoint,
  * se indisponível, mantém a biografia e sinaliza leitura parcial). Exportada porque o `fetch` do Deep Research
@@ -475,15 +492,16 @@ export async function fetchSenadorDetalhe(codigoSenador: number, baseUrl: string
     { baseUrl, codigo: codigoSenador },
     CACHE_ON_DEMAND,
     async () => {
-      // Para um código inexistente a fonte responde 200 com metadados, sem Parlamentar.
-      const dados = digObjectRoot(
-        await upstreamFetch(path, {}, baseUrl),
-        [["DetalheParlamentar", "Parlamentar"], ["Parlamentar"]],
-        "senado_obter_senador",
-        { notFoundMessage: `Senador com código ${codigoSenador} não encontrado.` },
-      );
+      const resposta = await upstreamFetch(path, {}, baseUrl);
+      if (ausenciaDeParlamentar(resposta)) {
+        throw new RootNotFoundError("senado_obter_senador", `Senador com código ${codigoSenador} não encontrado.`);
+      }
+      const dados = dig(resposta, "DetalheParlamentar", "Parlamentar") ?? dig(resposta, "Parlamentar");
+      if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+        throw new FalhaNaFicha("Estrutura inesperada da fonte oficial. Não foi possível confirmar a ficha do senador.");
+      }
       const ficha = parseSenadorDetalhe(dados);
-      if (ficha.codigo !== codigoSenador) throw new Error("Código divergente ou ausente na ficha da fonte oficial.");
+      if (ficha.codigo !== codigoSenador) throw new FalhaNaFicha("Código divergente ou ausente na ficha da fonte oficial.");
       return ficha;
     },
   );

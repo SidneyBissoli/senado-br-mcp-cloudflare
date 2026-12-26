@@ -721,6 +721,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         if (codigo !== undefined && ehReuniaoInexistente(e)) {
           return toolError(mensagemCodigoInexistente(codigo), "nao_encontrado");
         }
+        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
         return errorFrom(e, "Falha na leitura da reunião de comissão");
       }
     },
