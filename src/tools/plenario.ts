@@ -778,19 +778,15 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         const path = secao === "detalhes"
           ? `/plenario/encontro/${params.codigo}`
           : `/plenario/encontro/${params.codigo}/${secao}`;
-        const { value: listaDaFonte, fetchedAt } = await cachedFetchWithMeta(
-          "senado_encontro_plenario", { baseUrl, path, formato: 2 }, CACHE_ON_DEMAND,
-          async () => lerEncontros(await upstreamFetch(path, {}, baseUrl), secao, params.codigo),
+        const { value: encontros, fetchedAt } = await cachedFetchWithMeta(
+          "senado_encontro_plenario", { baseUrl, path, formato: 3 }, CACHE_ON_DEMAND,
+          async () => {
+            const dados = await upstreamFetch(path, {}, baseUrl);
+            // O detalhe repete pauta e falas em encontroRealizado. Descarte a cópia
+            // antes do cache para não reler a sessão inteira a cada página.
+            return lerEncontros(dados, secao, params.codigo).map(({ encontroRealizado: _omit, ...resto }) => resto);
+          },
         );
-        // OBS-15: `detalhes` embeds the full `encontroRealizado` (42+ usos da palavra, pauta
-        // duplicada — ~275 KB), which is already served by the pauta/resultado seções. Prune it.
-        const encontros = listaDaFonte.map((e: any) => {
-          if (e && typeof e === "object" && !Array.isArray(e) && "encontroRealizado" in e) {
-            const { encontroRealizado: _omit, ...rest } = e;
-            return rest;
-          }
-          return e;
-        });
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json", {
           dataset_id: `encontro=${params.codigo}; secao=${secao}`, retrieved_at: fetchedAt,
         });
