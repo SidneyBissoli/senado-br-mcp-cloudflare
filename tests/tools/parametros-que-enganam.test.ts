@@ -19,7 +19,7 @@ describe("filtroForaDaSecao (senado_processo_detalhe)", () => {
     expect(filtroForaDaSecao("relatorias", { codigoParlamentarAutor: 5672 })).toContain("`codigoParlamentar` (o RELATOR)");
   });
   it("filtro de outra seção em prazos: recusa dizendo onde ele vale", () => {
-    expect(filtroForaDaSecao("prazos", { codigoColegiado: 34 })).toContain("`codigoColegiado` (só em secao=relatorias)");
+    expect(filtroForaDaSecao("prazos", { codigoParlamentar: 34 })).toContain("`codigoParlamentar` (só em secao=relatorias)");
   });
   it("filtros da própria seção passam", () => {
     expect(filtroForaDaSecao("emendas", { idProcesso: 1, codigoParlamentarAutor: 5672, dataInicio: "20230101" })).toBeNull();

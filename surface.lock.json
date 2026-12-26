@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "5.0.1",
-    "sha256": "aea706cccd6292b4fc13d63055e687a3f63ff3432d81d66d4a4dafab0231649b",
+    "versao": "5.1.0",
+    "sha256": "4ec97a028d4f9f199f62affa8880f192a51fa0fdcbeb6608c528b3c2d6d67982",
     "conteudo": {
       "full": {
         "initialize": {
@@ -20858,15 +20858,15 @@
               "readOnlyHint": true,
               "title": "Detalhes do processo"
             },
-            "description": "Detalha um aspecto de processos legislativos conforme o parâmetro `secao`: `emendas` → emendas apresentadas (`id`, `identificacao`, `numero`, `tipo`, `autoria`, `data`, `colegiado`, `descricao`, `decisoes` (objetos com `casa`/`data`/`tipo`/`comissao`/`nomeComissao`), `url`; aceita filtro `codigoParlamentarAutor`); `relatorias` → relatorias designadas (`idProcesso`, `processo`, `relator`, `partido`, `uf`, `tipoRelator`, `comissao`, `dataDesignacao`, `dataDestituicao`, `motivoEncerramento`; aceita `codigoParlamentar`/`codigoColegiado`/`dataReferencia`); `prazos` → prazos regimentais/constitucionais (registros brutos da API; aceita `dataReferencia`). Todos aceitam `idProcesso` e/ou `codigoMateria` e período `dataInicio`/`dataFim` (YYYYMMDD ou ISO) — informe pelo menos um filtro. Retorna `{ secao, count, total, pagina, aviso?, itens }`, paginado por `limite` (padrão e máx. 100) e `pagina`. Obtenha o `idProcesso` via `senado_search_processos`; tipos de prazo via `senado_tabelas_processo`. Ex.: `{ secao: 'emendas', codigoMateria: 137999 }` ou `{ secao: 'relatorias', codigoParlamentar: 4994, dataReferencia: '2025-06-01' }`.",
+            "description": "Detalha um aspecto de processos legislativos conforme o parâmetro `secao`: `emendas` → emendas apresentadas (`id` da emenda, `idDocumentoEmenda`, `idProcesso`, `codigoColegiado`, `identificacao`, `numero`, `tipo`, `autoria`, `data`, `colegiado`, `descricao`, `decisoes` (objetos com `casa`/`data`/`tipo`/`comissao`/`nomeComissao`), `url`; aceita `codigoParlamentarAutor` e `codigoColegiado`); `relatorias` → relatorias designadas (`idProcesso`, `processo`, `relator`, `partido`, `uf`, `tipoRelator`, `comissao`, `dataDesignacao`, `dataDestituicao`, `motivoEncerramento`; aceita `codigoParlamentar`/`codigoColegiado`/`dataReferencia`); `prazos` → prazos regimentais/constitucionais (registros da API com `idProcesso`, `codigoColegiado` e `idTipoPrazo` quando disponíveis. Aceita filtros de colegiado, tipo e `dataReferencia`). Todos aceitam `idProcesso` e/ou `codigoMateria` e período `dataInicio`/`dataFim` (YYYYMMDD ou ISO) — informe pelo menos um filtro. Retorna `{ secao, count, total, pagina, aviso?, itens }`, paginado por `limite` (padrão e máx. 100) e `pagina`. Obtenha o `idProcesso` via `senado_search_processos`; tipos de prazo via `senado_tabelas_processo`. Ex.: `{ secao: 'emendas', codigoMateria: 137999 }` ou `{ secao: 'relatorias', codigoParlamentar: 4994, dataReferencia: '2025-06-01' }`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
               "properties": {
                 "codigoColegiado": {
-                  "description": "Só em secao=relatorias: código do colegiado (em outra seção é recusado)",
+                  "description": "Código do colegiado da apresentação da emenda, da relatoria ou do prazo",
+                  "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
-                  "minimum": -9007199254740991,
                   "type": "integer"
                 },
                 "codigoMateria": {
@@ -20901,6 +20901,12 @@
                 },
                 "idProcesso": {
                   "description": "ID do processo",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "idTipoPrazo": {
+                  "description": "Tipo de prazo de senado_tabelas_processo (tipos-prazo), só em secao=prazos",
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
