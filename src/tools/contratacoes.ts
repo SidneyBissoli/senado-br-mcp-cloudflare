@@ -71,6 +71,15 @@ export function matchesFiltro(value: unknown, filtro: string): boolean {
   return normalizeText(value).includes(normalizeText(filtro));
 }
 
+/** Busca nos valores exibidos, sem incluir chaves (como "maoDeObra") ou a sintaxe do JSON. */
+function contemValor(valor: unknown, termo: string): boolean {
+  if (valor == null) return false;
+  if (typeof valor === "object") {
+    return Object.values(valor).some(item => contemValor(item, termo));
+  }
+  return normalizeText(valor).includes(termo);
+}
+
 /**
  * Match a filter against a value that may be a plain string OR a nested object
  * exposing `sigla`/`nome` (e.g. lotacao {sigla,nome}, cargo {nome}). Matching such
@@ -496,8 +505,8 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         const offset = params.offset ?? 0;
         const ordem = params.ordem ?? "desc";
         const brutos = ensureArray(response);
-        const filtro = params.filtro;
-        const filtrar = <T>(itens: T[]) => filtro ? itens.filter(item => matchesFiltro(JSON.stringify(item), filtro)) : itens;
+        const filtro = normalizeText(params.filtro);
+        const filtrar = <T>(itens: T[]) => filtro ? itens.filter(item => contemValor(item, filtro)) : itens;
         const contratos = params.tipo === "menores_aprendizes" ? null : filtrar(brutos.map(parseContrato));
         const lista = contratos ?? filtrar(brutos);
         const datas = ordenarPor === "assinatura" && contratos ? porAssinatura(contratos, ordem) : null;
