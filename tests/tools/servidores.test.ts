@@ -200,7 +200,7 @@ describe("estatisticasRemuneracoes", () => {
     expect(Array.isArray(pcts)).toBe(true);
     expect(pcts.map((p: any) => p.percentil)).toEqual([25, 50, 75, 90, 95, 99]);
     const p99 = pcts.find((p: any) => p.percentil === 99);
-    expect(p99.rotulo).toMatch(/99% dos valores/);
+    expect(p99.rotulo).toMatch(/99º percentil/);
     expect(p99.rotulo).toContain("R$");
     // The old shorthand object shape must be gone.
     expect(pcts.p99).toBeUndefined();
