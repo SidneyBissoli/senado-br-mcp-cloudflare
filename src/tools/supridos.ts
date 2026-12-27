@@ -172,6 +172,22 @@ function avisosDosAtos(atos: any[], campo: string): string[] {
   return avisos;
 }
 
+// A relação anual não garante que um número identifique uma linha. Comparamos
+// o JSON completo após o filtro, sem depender da ordem das chaves dos objetos.
+function avisoDeEmpenhos(lista: unknown[]): string | undefined {
+  if (lista.length < 2) return;
+  const distintos = new Set<string>();
+  for (const linha of lista) {
+    distintos.add(JSON.stringify(linha, (_, valor) =>
+      valor && typeof valor === "object" && !Array.isArray(valor)
+        ? Object.fromEntries(Object.keys(valor).sort().map(k => [k, valor[k]]))
+        : valor));
+  }
+  if (distintos.size === lista.length) return;
+  const quantidade = distintos.size === 1 ? "1 conteúdo distinto" : `${distintos.size} conteúdos distintos`;
+  return `Há linhas idênticas na seleção de empenhos. As ${lista.length} linhas têm ${quantidade}. A soma das linhas não comprova o gasto.`;
+}
+
 function avisosDasMovimentacoes(lista: any[]) {
   const ids = new Set<string>();
   let repetido = false, divergente = false;
@@ -230,7 +246,12 @@ export function estatisticasSuprimento(
 
   // Avisos are user-facing: describe adjustments in plain words, never with raw field/param names.
   const avisos: string[] = [];
-  if (campoInvalido) avisos.push(`A medida solicitada não está disponível para esta relação; a estatística usa: ${CAMPO_ROTULO[campo] ?? campo}.`);
+  const repeticao = opts.tipo === "empenhos" ? avisoDeEmpenhos(lista) : undefined;
+  const rotulo = repeticao
+    ? (campo === "valorExecutado" ? "valor executado por linha" : "valor concedido por linha")
+    : CAMPO_ROTULO[campo] ?? campo;
+  if (repeticao) avisos.push(repeticao, "Cada linha com valor entra no cálculo, inclusive as repetições.");
+  if (campoInvalido) avisos.push(`A medida solicitada não está disponível para esta relação; a estatística usa: ${rotulo}.`);
   if (agruparInvalido) avisos.push(`O agrupamento solicitado não se aplica a esta relação; os resultados não foram agrupados.`);
   if (excluidos > 0) avisos.push(`${excluidos} de ${lista.length} registros sem valor informado foram excluídos das estatísticas.`);
 
@@ -284,7 +305,7 @@ export function estatisticasSuprimento(
     }) as EstatisticasPorGrupo;
     const aviso = [resultado.aviso, ...avisos].filter(Boolean).join(" ");
     return {
-      campoAnalisado: CAMPO_ROTULO[campo] ?? campo,
+      campoAnalisado: rotulo,
       agrupadoPorRotulo: opts.agruparPor ? (AGRUPAR_ROTULO[opts.agruparPor] ?? opts.agruparPor) : undefined,
       totalGrupos: resultado.totalGrupos,
       ...(aviso ? { aviso } : {}),
@@ -297,7 +318,7 @@ export function estatisticasSuprimento(
     identificar,
   }) as Estatisticas;
   return {
-    campoAnalisado: CAMPO_ROTULO[campo] ?? campo,
+    campoAnalisado: rotulo,
     ...(avisos.length ? { aviso: avisos.join(" ") } : {}),
     ...cobertura,
     distribuicao: arredondarEstatisticas(e),
@@ -427,8 +448,8 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
         }
         const listar = () => {
           const pag = paginarPorTamanho(lista, params.limite ?? 50, params.pagina ?? 1, "linhas da fonte", "atosConcessao");
-          if (tipo !== "movimentacoes") return pag;
-          const aviso = avisosDasMovimentacoes(lista);
+          const aviso = tipo === "empenhos" ? avisoDeEmpenhos(lista)
+            : tipo === "movimentacoes" ? avisosDasMovimentacoes(lista) : undefined;
           return aviso ? { ...pag, aviso: [aviso, pag.aviso].filter(Boolean).join(" ") } : pag;
         };
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
