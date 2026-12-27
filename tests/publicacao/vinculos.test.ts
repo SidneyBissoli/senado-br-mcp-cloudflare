@@ -116,6 +116,27 @@ describe("tabelasDosVinculos", () => {
     expect(r3.materias[0]).toMatchObject({ situacao: "pendente", processos: "9133965" });
   });
 
+  it.each(["ausente", "404", "inválido", "outra matéria", "completo"])(
+    "P20 só publica os autores do primeiro processo se o segundo conferir (%s)",
+    (segundo) => {
+      n = 0;
+      const detalhe = (id: number, codigoMateria = 1) => JSON.stringify({
+        id, codigoMateria, autoriaIniciativa: [{ autor: "Autor " + id }],
+      });
+      const obs = fundir([], [
+        ...leitura(S + "/processo?codigoMateria=1", JSON.stringify([{ id: 10, codigoMateria: 1 }, { id: 11, codigoMateria: 1 }])),
+        ...leitura(S + "/processo/10", detalhe(10)),
+        ...(segundo === "ausente" ? [] : leitura(S + "/processo/11",
+          segundo === "inválido" ? "{" : detalhe(11, segundo === "outra matéria" ? 2 : 1), segundo === "404" ? 404 : 200)),
+      ]);
+      const r = tabelasDosVinculos(obs, { consultas: [{ id: "1", autoria: null }], proposicoes: [], acervo: [] });
+      const completa = segundo === "completo";
+      expect(r.incoerentes).toBe(Number(segundo === "outra matéria"));
+      expect(r.materias[0]).toMatchObject({ processos: "10,11", situacao: completa ? "lida" : "pendente" });
+      expect(r.autores.map(a => a.autor)).toEqual(completa ? ["Autor 10", "Autor 11"] : []);
+    },
+  );
+
   it("vale a leitura mais recente da lista", () => {
     n = 0;
     const obs = fundir([], [
