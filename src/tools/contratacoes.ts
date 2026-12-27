@@ -7,6 +7,7 @@
  * Responses are flat snake_case JSON arrays.
  */
 
+import { filtrarPorValores } from "../utils/filtro-valores.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { paginarComProjecao } from "../utils/paginar-tamanho.js";
 import { paginar } from "../utils/paginar.js";
@@ -69,15 +70,6 @@ export function parseTerceirizado(t: any) {
 export function matchesFiltro(value: unknown, filtro: string): boolean {
   if (typeof value !== "string") return false;
   return normalizeText(value).includes(normalizeText(filtro));
-}
-
-/** Busca nos valores exibidos, sem incluir chaves (como "maoDeObra") ou a sintaxe do JSON. */
-function contemValor(valor: unknown, termo: string): boolean {
-  if (valor == null) return false;
-  if (typeof valor === "object") {
-    return Object.values(valor).some(item => contemValor(item, termo));
-  }
-  return normalizeText(valor).includes(termo);
 }
 
 /**
@@ -505,10 +497,8 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         const offset = params.offset ?? 0;
         const ordem = params.ordem ?? "desc";
         const brutos = ensureArray(response);
-        const filtro = normalizeText(params.filtro);
-        const filtrar = <T>(itens: T[]) => filtro ? itens.filter(item => contemValor(item, filtro)) : itens;
-        const contratos = params.tipo === "menores_aprendizes" ? null : filtrar(brutos.map(parseContrato));
-        const lista = contratos ?? filtrar(brutos);
+        const contratos = params.tipo === "menores_aprendizes" ? null : filtrarPorValores(brutos.map(parseContrato), params.filtro);
+        const lista = contratos ?? filtrarPorValores(brutos, params.filtro);
         const datas = ordenarPor === "assinatura" && contratos ? porAssinatura(contratos, ordem) : null;
         const registros = datas ? datas.ordenada.slice(offset, offset + limite) : ordenarEPaginar(lista, ordem, offset, limite);
         const proximo = offset + registros.length;

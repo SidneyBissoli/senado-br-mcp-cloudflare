@@ -6,6 +6,7 @@
  * with concession acts, commitments, movements and card transactions.
  */
 
+import { filtrarPorValores } from "../utils/filtro-valores.js";
 import { codigoPositivo, rankingRegistros } from "../utils/ranking-registros.js";
 import { paginarPorTamanho } from "../utils/paginar-tamanho.js";
 import type { SenadoToolHost } from "../tool-host.js";
@@ -22,7 +23,6 @@ import {
   type EstatisticasPorGrupo,
 } from "../utils/estatisticas.js";
 import { CACHE_STATIC } from "../types.js";
-import { matchesFiltro } from "./contratacoes.js";
 
 const PATHS: Record<string, (ano: number) => string> = {
   "supridos": (ano) => `/supridos/${ano}`,
@@ -357,8 +357,7 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
         const { value, fetchedAt, fromCache } = await lerRelacao(tipo, params.ano, admBaseUrl);
         let lista = value;
         if (params.filtro) {
-          const f = params.filtro;
-          lista = lista.filter((item: any) => matchesFiltro(JSON.stringify(item), f));
+          lista = filtrarPorValores(lista, params.filtro);
         }
         const listar = () => paginarPorTamanho(lista, params.limite ?? 50, params.pagina ?? 1, "linhas da fonte", "atosConcessao");
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
