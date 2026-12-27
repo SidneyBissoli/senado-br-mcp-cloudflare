@@ -225,7 +225,7 @@ export function campoDasMateriasOficiais(oficiais: MateriaOficial[] | null) {
   return {
     materiasOficiais: oficiais,
     ...(lida ? {
-      avisoVinculos: "A autoria em materiasOficiais corresponde à leitura indicada em conferidoEm. A lista pode ter mudado. Para confirmar a composição atual, consulte a fonte oficial da matéria.",
+      avisoVinculos: "A autoria em materiasOficiais pode ter mudado. No Senado, conferidoEm indica quando foi consultada a lista de processos. Os autores podem ter sido lidos em data diferente. Para confirmar a composição atual, consulte a fonte oficial da matéria.",
     } : {}),
   };
 }

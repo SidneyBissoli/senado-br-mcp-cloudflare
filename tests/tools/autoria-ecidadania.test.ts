@@ -20,7 +20,7 @@ it.each(["full", "openai-app"] as const)("P20 distingue a autoria arquivada de u
       situacao: "lida", conferidoEm: consulta.conferidoEm,
       autores: [expect.objectContaining({ papel: "iniciativa" }), expect.objectContaining({ papel: "texto" })],
     });
-    const aviso = /autoria.*conferidoEm.*fonte oficial/i;
+    const aviso = /autoria.*conferidoEm.*lista de processos.*data diferente.*fonte oficial/i;
     const detalhe = await obter("consulta", 5000);
     expect(detalhe).toHaveProperty("avisoVinculos", expect.stringMatching(aviso));
     expect(detalhe).toHaveProperty("materiasOficiais", [lida]);
