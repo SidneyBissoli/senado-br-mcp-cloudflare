@@ -77,9 +77,9 @@ const CAMPO_ROTULO: Record<string, string> = {
   valorExecutado: "valor executado (gasto)",
   valorConcedido: "valor concedido (autorizado)",
   valorTotalTransacoes: "total de transações informado nos atos",
-  valorTotalEmpenhos: "total empenhado (autorizado)",
-  valorTotalElementosDespesa: "total dos elementos de despesa",
-  valorTotalMovimentacoes: "total movimentado",
+  valorTotalEmpenhos: "total empenhado informado nos atos (autorizado)",
+  valorTotalElementosDespesa: "total dos elementos de despesa informado nos atos",
+  valorTotalMovimentacoes: "total de movimentações informado nos atos",
 };
 
 /** Human label for the grouping dimension (`agruparPor`). */
@@ -125,6 +125,67 @@ export function suprimentoValor(r: any, campo: string): number {
   if (typeof v !== "number" && (typeof v !== "string" || !/^-?\d+(?:\.\d+)?$/.test(v.trim()))) return NaN;
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : NaN;
+}
+
+// A conferência é aritmética. Não deduz a regra contábil nem altera a estatística.
+const DETALHE_DO_ATO: Record<string, [string, string, string]> = {
+  valorTotalMovimentacoes: ["movimentacoes", "valor", "movimentações"],
+  valorTotalTransacoes: ["transacoes", "valor", "transações"],
+  valorTotalEmpenhos: ["empenhos", "valorConcedido", "valores concedidos nos empenhos"],
+};
+
+function centavos(valor: unknown): number | undefined {
+  if (typeof valor !== "number" && typeof valor !== "string") return;
+  const texto = String(valor).trim();
+  if (!/^-?\d+(?:\.\d{1,2}0*)?$/.test(texto)) return;
+  const [reais, fracao = ""] = texto.split(".");
+  const inteiro = Number(reais + fracao.slice(0, 2).padEnd(2, "0"));
+  if (Number.isSafeInteger(inteiro)) return inteiro;
+}
+
+function compararLinhas(total: unknown, linhas: unknown, campo: string) {
+  const informado = centavos(total);
+  if (informado == null || !Array.isArray(linhas) || !linhas.length) return "incompleto";
+  let soma = 0;
+  for (const linha of linhas) {
+    const valor = centavos(linha?.[campo]);
+    if (valor == null || !Number.isSafeInteger(soma + valor)) return "incompleto";
+    soma += valor;
+  }
+  return soma === informado ? "igual" : "diferente";
+}
+
+function avisosDosAtos(atos: any[], campo: string): string[] {
+  const detalhe = DETALHE_DO_ATO[campo];
+  if (!detalhe) return []; // A lista de elementos não informa uma medida para rateio.
+  const [vetor, coluna, rotulo] = detalhe;
+  let diferentes = 0, incompletos = 0;
+  for (const ato of atos) {
+    const resultado = compararLinhas(ato[campo], ato[vetor], coluna);
+    if (resultado === "diferente") diferentes++;
+    if (resultado === "incompleto") incompletos++;
+  }
+  if (!diferentes && !incompletos) return [];
+  const avisos = [`Os cálculos preservam os totais informados nos atos. A conferência usa as linhas de ${rotulo} de cada ato, inclusive repetições.`];
+  if (diferentes) avisos.push(`Atos com diferença entre o total informado e a soma das linhas: ${diferentes}.`);
+  if (incompletos) avisos.push(`Sem detalhe suficiente para conferir: ${incompletos}. A falta de linhas ou valores não comprova gasto zero.`);
+  return avisos;
+}
+
+function avisosDasMovimentacoes(lista: any[]) {
+  const ids = new Set<string>();
+  let repetido = false, divergente = false;
+  for (const m of lista) {
+    const id = codigoPositivo(m.id);
+    if (id && ids.has(id)) repetido = true;
+    if (id) ids.add(id);
+    if (compararLinhas(m.valor, m.subTipos, "valor") === "diferente") divergente = true;
+    if (repetido && divergente) break;
+  }
+  return [
+    repetido && "Há ID repetido na seleção. Todas as linhas foram mantidas.",
+    divergente && "Na seleção, há movimentação cujo valor difere da soma dos subtipos. Não use essa soma como valor da movimentação.",
+  ].filter(Boolean).join(" ");
 }
 
 /**
@@ -178,6 +239,10 @@ export function estatisticasSuprimento(
   let cobertura: { atosSemCodigo: number; atosSemNome: number; codigosSemNome: number } | undefined;
   if (opts.tipo === "atos-concessao") {
     avisos.push("Um ato de concessão por si só não comprova gasto realizado. Confira a medida e as transações.");
+    if (campo === "valorTotalTransacoes") {
+      avisos.push("A relação anual de transações pode incluir linhas sem ato correspondente nesta seleção. Consulte essa relação para conferir a cobertura.");
+    }
+    avisos.push(...avisosDosAtos(validos, campo));
     if (camposComNomeDeSuprido(opts.agruparPor).length) {
       const semNome = validos.filter(r => !nomeSuprido(r));
       const atosSemCodigo = validos.filter(r => !codigo(r)).length;
@@ -360,7 +425,12 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
           const f = params.filtro;
           lista = lista.filter((item: any) => matchesFiltro(JSON.stringify(item), f));
         }
-        const listar = () => paginarPorTamanho(lista, params.limite ?? 50, params.pagina ?? 1, "linhas da fonte", "atosConcessao");
+        const listar = () => {
+          const pag = paginarPorTamanho(lista, params.limite ?? 50, params.pagina ?? 1, "linhas da fonte", "atosConcessao");
+          if (tipo !== "movimentacoes") return pag;
+          const aviso = avisosDasMovimentacoes(lista);
+          return aviso ? { ...pag, aviso: [aviso, pag.aviso].filter(Boolean).join(" ") } : pag;
+        };
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
           dataset_id: `suprimento; tipo=${tipo}; ano=${params.ano}`,
           reference_period: String(params.ano),
