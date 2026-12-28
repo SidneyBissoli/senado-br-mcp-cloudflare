@@ -10,6 +10,7 @@
 
 import type { SenadoToolHost } from "../tool-host.js";
 import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
+import { lerEncontros, paginaEncontro } from "./pagina-encontro.js";
 import { paginar } from "../utils/paginar.js";
 import { continuacao, paginarPorTamanho, partesDoTexto } from "../utils/paginar-tamanho.js";
 import { z } from "zod";
@@ -783,9 +784,10 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F6. senado_encontro_plenario
   server.tool(
     "senado_encontro_plenario",
-    "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e a lista paginada de discursos está disponível no perfil completo. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
+    "Detalhes de um encontro legislativo (sessão de plenário). Retorna `{ codigo, secao, encontro }`, onde `encontro` é o objeto bruto da API (ou array, quando o upstream traz vários) cujos campos variam conforme a `secao` escolhida: `detalhes` (padrão) traz dados gerais da sessão (tipo, data, situação, presença); `pauta` traz as matérias previstas; `resultado` traz os itens apreciados e seus resultados; `resumo` traz uma síntese. O tamanho pode dividir o encontro. Siga proximaPagina até null. Reúna oradores.orador por trecho.inicio, contando a pauta repetida uma única vez. Inscrição não comprova uso da palavra. Se houver fragmento, concatene fragmento.texto em ordem e leia o JSON. Os usos da palavra (quem falou) são omitidos em todas as seções — vêm contados em `usosDaPalavraOmitidos`, com `aviso`, e a lista paginada de discursos está disponível no perfil completo. `encontro` pode vir vazio se a seção não tiver dados, e a chamada retorna erro se o `codigo` não existir. Obtenha o `codigo` via `senado_agenda_plenario` ou `senado_resultado_plenario`.",
     {
-      codigo: z.number().int().positive().describe("Código do encontro/sessão"),
+      codigo: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).describe("Código do encontro/sessão"),
+      pagina: z.number().int().positive().default(1).describe("Página do encontro a partir de 1"),
       secao: z.enum(["detalhes", "pauta", "resultado", "resumo"]).optional().default("detalhes").describe("Qual seção do encontro consultar"),
     },
     async (params) => {
@@ -794,40 +796,31 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         const path = secao === "detalhes"
           ? `/plenario/encontro/${params.codigo}`
           : `/plenario/encontro/${params.codigo}/${secao}`;
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_encontro_plenario", { path }, CACHE_ON_DEMAND,
-          () => upstreamFetch(path, {}, baseUrl),
+        const { value: encontros, fetchedAt } = await cachedFetchWithMeta(
+          "senado_encontro_plenario", { baseUrl, path, formato: 3 }, CACHE_ON_DEMAND,
+          async () => {
+            const dados = await upstreamFetch(path, {}, baseUrl);
+            // O detalhe repete pauta e falas em encontroRealizado. Descarte a cópia
+            // antes do cache para não reler a sessão inteira a cada página.
+            return lerEncontros(dados, secao, params.codigo).map(({ encontroRealizado: _omit, ...resto }) => resto);
+          },
         );
-        const listaDaFonte = colecaoOficial(response, ["ServicoPlenario.encontros.encontro",
-          "encontros.encontro", "encontro", ""], "encontro do plenário");
-        // OBS-15: `detalhes` embeds the full `encontroRealizado` (42+ usos da palavra, pauta
-        // duplicada — ~275 KB), which is already served by the pauta/resultado seções. Prune it.
-        const encontros = listaDaFonte.map((e: any) => {
-          if (e && typeof e === "object" && !Array.isArray(e) && "encontroRealizado" in e) {
-            const { encontroRealizado: _omit, ...rest } = e;
-            return rest;
-          }
-          return e;
-        });
-        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
+        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json", {
           dataset_id: `encontro=${params.codigo}; secao=${secao}`, retrieved_at: fetchedAt,
         });
         const { podado, codigos } = podarUsosPalavra(encontros);
         const lista = podado as unknown[];
+        const parte = paginaEncontro(lista.length === 1 ? lista[0] : lista, params.pagina);
+        const nota = codigos.size === 0 ? undefined :
+          `${codigos.size} usos da palavra (quem falou e o resumo) foram omitidos. ` +
+          (server.toolProfile === "openai-app"
+            ? "Consulte senado_notas_taquigraficas com tipo=sessao e id igual ao código da sessão, se houver notas disponíveis. A lista de discursos exige o perfil completo."
+            : "Liste-os em senado_discursos_plenario com a data da sessão. Para o texto integral, use senado_discurso_texto.");
+        const aviso = [nota, parte.aviso].filter(Boolean).join(" ");
         return resultWithProvenance({
-          codigo: params.codigo,
-          secao,
-          encontro: lista.length === 1 ? lista[0] : lista,
-          ...(codigos.size > 0
-            ? {
-                usosDaPalavraOmitidos: codigos.size,
-                aviso:
-                  `${codigos.size} usos da palavra (quem falou e o resumo) foram omitidos — passavam do tamanho que o cliente recebe. ` +
-                  (server.toolProfile === "openai-app"
-                    ? "Consulte senado_notas_taquigraficas com tipo=sessao e id igual ao código da sessão, se houver notas disponíveis. A lista de discursos exige o perfil completo."
-                    : "Liste-os em senado_discursos_plenario com a data da sessão. Para o texto integral, use senado_discurso_texto."),
-              }
-            : {}),
+          codigo: params.codigo, secao, ...parte,
+          ...(codigos.size > 0 && { usosDaPalavraOmitidos: codigos.size }),
+          ...(aviso && { aviso }),
         }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter encontro do plenário");
