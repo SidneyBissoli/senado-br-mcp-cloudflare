@@ -130,7 +130,8 @@ function materia(series: Map<string, Observacao[]>, casa: Casa, codigo: string, 
   if (lista.v("erroLeitura") !== null) return vazia;
   const processos = lista.varios("processo").sort(compararIds);
   if (processos.length === 0) return { ...vazia, situacao: "sem-processo", conferidoEm: lista.r };
-  const out: Materia = { ...vazia, situacao: "lida", processos, conferidoEm: lista.r };
+  // Se um detalhe falhar, a matéria pendente deve continuar sem autores dos processos anteriores.
+  const out: Materia = { ...vazia, situacao: "lida", processos, conferidoEm: lista.r, autores: [] };
   for (const p of processos) {
     const d = ultima(series, "processo", p);
     if (!d || d.v("statusHttp") !== "200" || d.v("erroLeitura") !== null) return { ...vazia, processos };
