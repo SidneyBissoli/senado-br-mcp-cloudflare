@@ -6,7 +6,7 @@ const codigoSenador = 5672;
 const sigla = "CCJ";
 const vazia = { AgendaReuniao: { reunioes: { reuniao: [] } } };
 const despesas = () => corpo("execucao_orcamentaria-despesas-2023-por-grupo");
-const receitas = () => ({ receitas: [{ ano: "2023", origem_cod_desc: "Serviços", receita_arrecadada: 3 }] });
+const receitas = () => ({ receitas: [{ ano: "2023", mes: "01", origem_cod_desc: "Serviços", receita_anual_prevista: 0, receita_arrecadada: 3 }] });
 const votos = () => corpo("votacao_comissao-ccj-2023-11");
 const busca = { dataFimApresentacao: "20231231" };
 
