@@ -9,13 +9,13 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
-import { colecaoOficial } from "../utils/upstream-parse.js";
+import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
 import { paginar } from "../utils/paginar.js";
 import { continuacao, paginarPorTamanho, partesDoTexto } from "../utils/paginar-tamanho.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { toolError, errorFrom, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
+import { codigoPositivo, toolError, errorFrom, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
 import { derivado, NOTA_DERIVACAO_APURACAO_VETOS, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND, CACHE_STATIC } from "../types.js";
 import { carimboDaJanela, carimboDoDia, carimboDoMes, lerFatias, maisAntigo, hojeEmBrasilia, paraCompacta, paraISO, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
@@ -85,8 +85,22 @@ export function sessoesDaAgenda(response: unknown) {
 export function listaDeVetos(response: unknown) {
   // O nome externo varia com a rota. O par interno Vetos.Veto identifica a coleção.
   const raizes = Object.keys(response ?? {}).filter(k => /^(Lista)?Vetos/i.test(k));
-  return colecaoOficial(response, ["Vetos.Veto", ...raizes.map(k => k + ".Vetos.Veto")],
-    "lista de vetos", v => Boolean(v.Codigo || v.Materia)).map(parseVeto);
+  const vetos = colecaoOficial(response, ["Vetos.Veto", ...raizes.map(k => k + ".Vetos.Veto")],
+    "lista de vetos", v => Boolean(v.Codigo || v.Materia));
+  const vistos = new Set<number>();
+  for (const v of vetos) {
+    // Um veto sem código segue para naoLidos. Uma chave inválida ou repetida corrompe a contagem.
+    if (v.Codigo == null) continue;
+    const codigo = codigoPositivo(v.Codigo);
+    if (codigo === null || vistos.has(codigo)) throw new RootNotFoundError("códigos da lista de vetos");
+    vistos.add(codigo);
+  }
+  return vetos.map(parseVeto);
+}
+
+function lerVetos(path: string, baseUrl: string) {
+  return cachedFetchWithMeta("senado_vetos", { baseUrl, path, formato: 2 }, CACHE_ON_DEMAND,
+    async () => listaDeVetos(await upstreamFetch(path, {}, baseUrl)));
 }
 
 function tabelaPlenario(response: unknown, tabela: string) {
@@ -287,12 +301,12 @@ export function parseVeto(v: any) {
   const mat = v.Materia || {};
   const vetada = v.MateriaVetada || {};
   return {
-    codigo: safeInt(v.Codigo) || null,
+    codigo: codigoPositivo(v.Codigo),
     identificacao: mat.Sigla ? `${mat.Sigla} ${mat.Numero}/${mat.Ano}` : null,
     ementa: mat.Ementa || null,
     emTramitacao: mat.EmTramitacao === "Sim",
     materiaVetada: vetada.Sigla ? {
-      codigo: safeInt(vetada.Codigo) || null,
+      codigo: codigoPositivo(vetada.Codigo),
       identificacao: `${vetada.Sigla} ${vetada.Numero}/${vetada.Ano}`,
     } : null,
     // Real fields: Total ("Sim"=veto total / "Nao"=parcial) and DataSobrestacaoPauta
@@ -353,10 +367,17 @@ export function desfechoDoVeto(c: ContagemDispositivos): DesfechoVeto {
 }
 
 /** O que a apuração guarda do resultado de um veto: contagem e a última sessão com votação. */
-export function enxugarResultadoVeto(resposta: unknown): { dispositivos: ContagemDispositivos; ultimaSessao: string | null } {
+export function enxugarResultadoVeto(resposta: unknown, codigoVeto?: number): { dispositivos: ContagemDispositivos; ultimaSessao: string | null } {
   // Caminho explícito: `stripWrapper` desembrulharia chaves únicas até dentro do dispositivo de
   // um veto total (Veto > Dispositivos > Dispositivo, cada um com uma chave só).
   const vazio = resposta && typeof resposta === "object" && !Array.isArray(resposta) && Object.keys(resposta).length === 0;
+  if (!vazio && codigoVeto !== undefined) {
+    const r = resposta as any;
+    const veto = r?.ResultadoVetoItemCN?.Veto ?? r?.Veto;
+    if (codigoPositivo(veto?.Codigo) !== codigoVeto) {
+      throw new RootNotFoundError("resultado do veto", "Código ausente ou divergente no resultado do veto da fonte oficial.");
+    }
+  }
   const lista = vazio ? [] : colecaoOficial(resposta,
     ["ResultadoVetoItemCN.Veto.Dispositivos.Dispositivo", "Veto.Dispositivos.Dispositivo"], "dispositivos do veto");
   const datas = lista.map((d: any) => d?.DataSessao).filter((x: unknown): x is string => typeof x === "string" && x.length > 0).sort();
@@ -434,17 +455,13 @@ export function podarUsosPalavra(o: unknown, codigos: Set<string> = new Set()): 
  */
 async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUrl: string) {
   const pathLista = `/materia/vetos/${ano}`;
-  const { value: response, fetchedAt: listaEm } = await cachedFetchWithMeta(
-    "senado_vetos", { path: pathLista }, CACHE_ON_DEMAND,
-    () => upstreamFetch(pathLista, {}, baseUrl),
-  );
-  const lista = listaDeVetos(response);
-  const comCodigo = lista.filter((v) => v.codigo != null);
+  const { value: lista, fetchedAt: listaEm } = await lerVetos(pathLista, baseUrl);
+  const comCodigo = lista.filter((v): v is typeof v & { codigo: number } => v.codigo != null);
   const { lidas, falhas } = await lerFatias(comCodigo, async (v) => {
     const path = `/plenario/resultado/veto/${v.codigo}`;
     const { value, fetchedAt } = await cachedFetchWithMeta(
-      "senado_resultado_veto_enxuto", { codigo: v.codigo, formato: 2 }, CACHE_STATIC,
-      async () => enxugarResultadoVeto(await upstreamFetch(path, {}, baseUrl)),
+      "senado_resultado_veto_enxuto", { baseUrl, codigo: v.codigo, formato: 3 }, CACHE_STATIC,
+      async () => enxugarResultadoVeto(await upstreamFetch(path, {}, baseUrl), v.codigo),
     );
     return { ...value, fetchedAt: fetchedAt as string | null };
   });
@@ -474,10 +491,10 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
   const { itens: vetos, aviso: avisoDaPagina, ...cabecalho } = paginar(apurados, limite, pagina, "vetos");
   const avisos = [
     naoLidos.length
-      ? `ATENÇÃO: o resultado de ${naoLidos.length} de ${lista.length} vetos não pôde ser lido agora (${naoLidos.join(", ")}); os totais estão INCOMPLETOS — repita a chamada.`
+      ? `ATENÇÃO: o resultado de ${naoLidos.length} de ${lista.length} vetos não pôde ser lido agora (${naoLidos.join(", ")}); os totais estão INCOMPLETOS. Repita a consulta. Se a cobertura mudar, reinicie na primeira página.`
       : "",
     totais.desfechos.indeterminado
-      ? `Desfecho indeterminado em ${totais.desfechos.indeterminado} veto(s) por situação ausente ou desconhecida. Confira dispositivos.outras.`
+      ? `Desfecho indeterminado em ${totais.desfechos.indeterminado} veto(s) por situação ausente ou desconhecida. Confira dispositivos.outras nos vetos das páginas da apuração.`
       : "",
     avisoDaPagina ?? "",
   ].filter(Boolean).join(" ");
@@ -708,11 +725,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
             : params.status === "encerrados"
               ? "/materia/vetos/encerrados"
               : "/materia/vetos/aposrcn";
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_vetos", { path }, CACHE_ON_DEMAND,
-          () => upstreamFetch(path, {}, baseUrl),
-        );
-        const todos = listaDeVetos(response);
+        const { value: todos, fetchedAt } = await lerVetos(path, baseUrl);
         const { itens: vetos, ...pagina } = paginar(todos, params.limite ?? 50, params.pagina ?? 1, "vetos");
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           reference_period: params.ano ? String(params.ano) : undefined,
@@ -723,6 +736,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           vetos,
         }, prov);
       } catch (e) {
+        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
         return errorFrom(e, "Erro ao listar vetos");
       }
     },
@@ -747,16 +761,20 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
             ? `/plenario/resultado/veto/dispositivo/${params.codigo}`
             : `/plenario/resultado/veto/${params.codigo}`;
         const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_resultado_veto", { path }, CACHE_ON_DEMAND,
-          () => upstreamFetch(path, {}, baseUrl),
+          "senado_resultado_veto", { baseUrl, path, formato: 2 }, CACHE_ON_DEMAND,
+          async () => {
+            const bruto = await upstreamFetch(path, {}, baseUrl);
+            // Matéria e dispositivo têm chaves próprias. Só a rota direta pede Veto.Codigo.
+            enxugarResultadoVeto(bruto, tipo === "veto" ? params.codigo : undefined);
+            return bruto;
+          },
         );
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json", {
           dataset_id: `${tipo}=${params.codigo}`, retrieved_at: fetchedAt,
         });
-        // Valida o mesmo invólucro usado na contagem anual, inclusive o objeto vazio conhecido.
-        enxugarResultadoVeto(response);
         return resultWithProvenance({ codigo: params.codigo, tipo, ...paginaDoVeto(response, params.pagina, params.limite) }, prov);
       } catch (e) {
+        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
         return errorFrom(e, "Erro ao obter resultado do veto");
       }
     },
