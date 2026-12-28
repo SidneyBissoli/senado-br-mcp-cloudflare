@@ -49,7 +49,7 @@ import type { SenadoToolHost } from "../tool-host.js";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { provenanceExtras, provenanceFor, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC } from "../types.js";
-import { extractParlamentares, lerParlamentares, fetchSenadorDetalhe, parseSenadorResumo, provenanceSenadorDetalhe } from "./senadores.js";
+import { extractParlamentares, lerSenadoresAtuais, fetchSenadorDetalhe, parseSenadorResumo, provenanceSenadorDetalhe } from "./senadores.js";
 import { RootNotFoundError } from "../utils/upstream-parse.js";
 import { codigoPositivo } from "../utils/validation.js";
 import { classifyThrown } from "../call-shape.js";
@@ -90,7 +90,7 @@ interface IndiceCarregado {
    * guardado repetiria por um dia a contagem de idas da chamada que o construiu.
    */
   extraidoEm: { senadores: string; colegiados: string };
-  criadoEm: number;
+  coletaMaisAntiga: number;
 }
 
 /** O índice muda com posse, licença e criação de colegiado — nada que um dia não absorva. */
@@ -144,9 +144,7 @@ async function construirIndice(baseUrl: string): Promise<IndiceCarregado> {
   // As mesmas chaves de cache de `senado_listar_senadores`/`senado_listar_comissoes`:
   // quem já listou pelo tool aquece o índice, e vice-versa.
   const [sen, com] = await Promise.all([
-    cachedFetchWithMeta("senado_listar_senadores", { baseUrl, path: PATH_SENADORES }, CACHE_SEMI_STATIC, () =>
-      lerParlamentares(PATH_SENADORES, baseUrl),
-    ),
+    lerSenadoresAtuais(baseUrl, "cadastro"),
     cachedFetchWithMeta("senado_listar_comissoes", { baseUrl }, CACHE_SEMI_STATIC, () =>
       lerColegiados(baseUrl),
     ),
@@ -156,7 +154,8 @@ async function construirIndice(baseUrl: string): Promise<IndiceCarregado> {
   return {
     index: createIndex([...entradasSenadores(senadores), ...entradasComissoes(comissoes)]),
     extraidoEm: { senadores: sen.fetchedAt, colegiados: com.fetchedAt },
-    criadoEm: Date.now(),
+    // Reconstruir o índice com listas do cache não renova a idade das fontes.
+    coletaMaisAntiga: Math.min(Date.parse(sen.fetchedAt), Date.parse(com.fetchedAt)),
   };
 }
 
@@ -179,7 +178,10 @@ function provenanciaDoIndice(baseUrl: string, indice: IndiceCarregado): Provenan
  */
 export async function obterIndice(baseUrl: string): Promise<IndiceCarregado> {
   const atual = indices.get(baseUrl);
-  if (atual && Date.now() - atual.criadoEm < INDICE_TTL_MS) return atual;
+  if (atual) {
+    const idade = Date.now() - atual.coletaMaisAntiga;
+    if (idade >= 0 && idade < INDICE_TTL_MS) return atual;
+  }
   let promessa = carregando.get(baseUrl);
   if (!promessa) {
     promessa = construirIndice(baseUrl)
