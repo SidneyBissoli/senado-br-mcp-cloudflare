@@ -8,8 +8,8 @@ import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { errorFrom, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
-import { digArrayRoot } from "../utils/upstream-parse.js";
+import { codigoPositivo, errorFrom, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
+import { colecaoOficial, digArrayRoot } from "../utils/upstream-parse.js";
 import { derivadoSe, NOTA_DERIVACAO_SOMAS, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, MAX_RESPONSE_SIZE_LARGE } from "../types.js";
 
@@ -32,6 +32,19 @@ export function parseEmenda(e: any) {
     dataOperacao: e.DataOperacao || null,
     ativo: normalizeText(e.IndicadorAtivo) === "sim",
   };
+}
+
+// Validar a coleção inteira antes do cache e do recorte anual. Há ofícios
+// sem o campo emendas. Uma emenda presente precisa identificar o orçamento.
+function lerOficios(resposta: unknown) {
+  return colecaoOficial(resposta, ["OrcamentoOficios.Oficios.Oficio", ""], "ofícios do orçamento", oficio =>
+    codigoPositivo(oficio.id) !== null &&
+    ("nome" in oficio || "dataInclusao" in oficio || "numeroProtocoloApresentacao" in oficio || "emendas" in oficio) &&
+    ensureArray(oficio.emendas).every(emenda => {
+      const ano = codigoPositivo(emenda?.ano);
+      return ano !== null && ano >= 1000 && ano <= 9999 &&
+        ("numero" in emenda || "tipo" in emenda || "nomeFavorecido" in emenda || "notaEmpenho" in emenda);
+    }));
 }
 
 /**
@@ -164,20 +177,15 @@ export function registerOrcamentoTools(server: SenadoToolHost, baseUrl: string) 
         if (tipo === "oficios") {
           // ~8 MB flat array — raise the fetch guard, then project/paginate so the response
           // stays small (the bulk is each oficio's emendas[] detail).
-          const { value: response, fetchedAt } = await cachedFetchWithMeta(
+          const { value: oficiosValidos, fetchedAt } = await cachedFetchWithMeta(
             "senado_orcamento_oficios",
-            {},
+            { baseUrl, formato: 2 },
             CACHE_SEMI_STATIC,
-            () => upstreamFetch("/orcamento/oficios", {}, baseUrl, { maxSize: MAX_RESPONSE_SIZE_LARGE }),
+            async () => lerOficios(await upstreamFetch("/orcamento/oficios", {}, baseUrl, { maxSize: MAX_RESPONSE_SIZE_LARGE })),
           );
-          let todos = digArrayRoot(
-            response,
-            [["OrcamentoOficios", "Oficios", "Oficio"], []],
-            "senado_orcamento_parlamentar:oficios",
-          );
-          if (params.ano) {
-            todos = todos.filter((o: any) => ensureArray(o.emendas).some((e: any) => String(e.ano) === String(params.ano)));
-          }
+          const todos = params.ano
+            ? oficiosValidos.filter(o => ensureArray(o.emendas).some(e => String(e.ano) === String(params.ano)))
+            : oficiosValidos;
           const limite = params.incluirEmendas ? Math.min(params.limite ?? 50, LIMITE_OFICIOS_COM_EMENDAS) : params.limite ?? 50;
           const { itens: oficios, ...pagina } = paginarComProjecao(
             todos, o => parseOficio(o, params.ano, params.incluirEmendas), limite, params.pagina ?? 1, "ofícios", "emendas",
