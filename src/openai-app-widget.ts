@@ -189,6 +189,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
 
     .source {
       display: grid;
+      overflow-wrap: anywhere;
       gap: 4px;
       padding: 12px 16px 16px;
       border-top: 1px solid var(--line);

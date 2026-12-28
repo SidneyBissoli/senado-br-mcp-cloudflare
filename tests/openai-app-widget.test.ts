@@ -23,6 +23,11 @@ describe("OpenAI app widget", () => {
     expect(OPENAI_APP_WIDGET_META["openai/widgetDomain"]).toBe(OPENAI_APP_WIDGET_DOMAIN);
   });
 
+  it("lets long official URLs wrap inside the source footer on narrow screens", () => {
+    const source = OPENAI_APP_WIDGET_HTML.match(/\.source\s*\{([^}]*)\}/)?.[1];
+    expect(source).toMatch(/overflow-wrap:\s*anywhere\s*;/);
+  });
+
   it("renders from the Apps SDK bridge without external scripts", () => {
     expect(OPENAI_APP_WIDGET_HTML).toContain("window.openai");
     expect(OPENAI_APP_WIDGET_HTML).toContain("toolOutput");

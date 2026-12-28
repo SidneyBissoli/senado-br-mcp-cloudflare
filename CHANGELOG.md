@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format based on
 
 ## [6.3.2] - 2026-12-28
 
+- No painel do aplicativo, endereços longos da fonte oficial continuam na linha seguinte em telas estreitas.
 - Nas consultas do e-Cidadania, consenso e polarização usam as contagens de votos antes de ordenar, paginar e arredondar para exibição. Dois percentuais iguais na tela podem representar proporções diferentes. O detalhe conserva a apuração com aviso quando a série não está disponível. No painel, confira primeiro o placar, as datas das coletas e os vínculos oficiais, depois os pontos mais recentes da série.
 - Em receitas próprias, use `modo=por-ano` para o total previsto no exercício e `modo=detalhe` para conferir o mês de lançamento. O mês pode variar conforme o exercício. O cálculo permanece o mesmo.
 
