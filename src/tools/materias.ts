@@ -578,9 +578,14 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
             CACHE_ON_DEMAND,
             () => upstreamFetch("/processo/documento", { codigoMateria: String(params.codigoMateria) }, baseUrl),
           );
-          const todos = ensureArray(response)
-            .map(parseDocumentoProcesso)
-            .sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")));
+          const todos = [...ensureArray(response)]
+            // A fonte varia a ordem de documentos empatados, inclusive sem data.
+            // Desempatar antes da projeção, que não expõe o ID do documento.
+            .sort((a: any, b: any) =>
+              String(b.dataDocumento || "").localeCompare(String(a.dataDocumento || "")) ||
+              safeInt(b.id) - safeInt(a.id) ||
+              String(a.urlDocumento || "").localeCompare(String(b.urlDocumento || "")))
+            .map(parseDocumentoProcesso);
           const { itens: textos, ...pagina } = paginar(todos, params.limite ?? 50, params.pagina ?? 1, "documentos");
           const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/processo/documento", {
             dataset_id: `codigoMateria=${params.codigoMateria}`,
