@@ -252,7 +252,8 @@ export function percentualDeVotos(parte: number, total: number): number {
  */
 export function comPercentuaisDeUmaCasa<T extends { votosSim?: unknown; votosNao?: unknown; totalVotos?: unknown }>(c: T): T {
   const { votosSim, votosNao, totalVotos } = c;
-  if (typeof votosSim !== "number" || typeof votosNao !== "number" || typeof totalVotos !== "number" || totalVotos <= 0)
+  if (typeof votosSim !== "number" || typeof votosNao !== "number" || typeof totalVotos !== "number" ||
+      votosSim < 0 || votosNao < 0 || totalVotos <= 0 || votosSim + votosNao !== totalVotos)
     return { ...c, percentualSim: null, percentualNao: null };
   return { ...c, percentualSim: percentualDeVotos(votosSim, totalVotos), percentualNao: percentualDeVotos(votosNao, totalVotos) };
 }

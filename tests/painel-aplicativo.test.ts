@@ -124,3 +124,37 @@ it("P13 no detalhe mantém prazo e ausências com série e avisos", () => {
   expect(texto).toContain("Sem leitura.");
   expect(texto).toContain("Série parcial.");
 });
+
+const consulta = {
+  id: 5000, materia: "PL 10/2026", ementa: "Uma proposta", votosSim: 13, votosNao: 0,
+  totalVotos: 13, percentualSim: 100, percentualNao: 0, status: "aberta",
+  url: "https://exemplo.invalid/consulta", coletadoEmResumo: "2026-11-20T00:00:00Z",
+};
+it.each([true, false])("P06 preserva a consulta e o vínculo oficial com série=%s", comSerie => {
+  const { texto } = painel({
+    ...consulta, comentarios: null, autor: null, coletadoEmDetalhe: "2026-11-18T00:00:00Z",
+    serieVotos: comSerie ? Array.from({ length: 11 }, (_, i) => ({ em: "instante-" + i, votosSim: i, votosNao: 0 })) : [],
+    materiasOficiais: [{ casa: "SF", codigo: 5000, identificacao: "PL 10/2026 (SF)", situacao: "lida" }],
+    avisoSeries: ["Série parcial."],
+  });
+  expect(texto).toContain("Total de votos\n13");
+  expect(texto).toContain("Status\naberta");
+  expect(texto).toContain("Votos NÃO\n0");
+  expect(texto).toContain("PL 10/2026 (SF)");
+  expect(texto).toContain("2026-11-20T00:00:00Z");
+  expect(texto).toContain("2026-11-18T00:00:00Z");
+  expect(texto).toContain("Série parcial.");
+  if (comSerie) {
+    expect(texto).toContain("instante-10");
+    expect(texto).not.toContain("instante-0");
+    expect(texto.indexOf("Total de votos")).toBeLessThan(texto.indexOf("instante-10"));
+  }
+});
+it("P06 no painel da lista identifica a consulta, o denominador e a situação desconhecida", () => {
+  const { texto } = painel({ consultas: [{ ...consulta, status: null, percentualNao: null }], count: 1, total: null });
+  expect(texto).toContain("ID\n5000");
+  expect(texto).toContain("Status\nNão informado");
+  expect(texto).toContain("Total de votos\n13");
+  expect(texto).toContain("Percentual NÃO\nNão informado");
+  expect(texto).toContain("2026-11-20T00:00:00Z");
+});

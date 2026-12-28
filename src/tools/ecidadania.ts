@@ -444,7 +444,7 @@ export function serieDaConsulta(linhas: Parameters<typeof pontosDeVotos>[0]) {
 }
 
 /** Detalhe da consulta lido da camada 3, nos campos de `obter_consulta` + origens + série. */
-export function consultaDetalheDaC3(c: Parameters<typeof consultaDaC3>[0], serie: Parameters<typeof pontosDeVotos>[0]): Record<string, unknown> {
+export function consultaDetalheDaC3(c: Parameters<typeof consultaDaC3>[0], serie: Parameters<typeof pontosDeVotos>[0] | null): Record<string, unknown> {
   const r = consultaDaC3(c);
   conferirVotos(r);
   return {
@@ -453,7 +453,9 @@ export function consultaDetalheDaC3(c: Parameters<typeof consultaDaC3>[0], serie
     autor: c.autoria, relator: c.relator, comissao: null, dataAbertura: null, dataEncerramento: null, comentarios: null, linkMateria: null,
     aviso: OBTER_CONSULTA_DATAS_AVISO,
     ...origensDa(c),
-    ...serieDaConsulta(serie),
+    ...(serie === null
+      ? { avisoSeries: ["Série de votos indisponível. A apuração vem do resumo da consulta."] }
+      : serieDaConsulta(serie)),
     avisoCamada3: AVISO_CAMADA3,
   };
 }
@@ -520,8 +522,9 @@ function viaDoPortal() {
 }
 const CAMPOS_DA_PAGINA_DO_EVENTO = ["descricao", "data", "hora", "comissaoNomeCompleto", "local", "pauta", "convidados", "videoUrl"];
 
-function comPercentuais(c: ConsultaResumo): c is ConsultaResumo & { totalVotos: number; percentualSim: number; percentualNao: number } {
-  return c.totalVotos != null && c.totalVotos > 0 && c.percentualSim != null && c.percentualNao != null;
+function comPercentuais(c: ConsultaResumo): c is ConsultaResumo & { votosSim: number; votosNao: number; totalVotos: number; percentualSim: number; percentualNao: number } {
+  return c.votosSim != null && c.votosNao != null && c.totalVotos != null && c.totalVotos > 0 &&
+    c.percentualSim != null && c.percentualNao != null;
 }
 
 function avisoAdicional(pagina: { aviso?: string }, aviso: string) {
@@ -679,8 +682,13 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         });
         if ("isError" in leitura) return leitura;
         const { value: r, fetchedAt } = leitura;
-        const detalhe = { ...buildConsultaDetalheResult(r as Record<string, unknown>), ...campoDasMateriasOficiais(oficiais) };
-        // Não substituir a última apuração identificada por leitura incompleta.
+        const detalhe = {
+          ...buildConsultaDetalheResult(r as Record<string, unknown>), ...campoDasMateriasOficiais(oficiais),
+          origemResumo: "ao-vivo", coletadoEmResumo: fetchedAt,
+          origemDetalhe: "ao-vivo", coletadoEmDetalhe: fetchedAt,
+          avisoColeta: "Os votos vêm da página da consulta. A lista e o ranking podem ter outra coleta. Compare as datas antes de comparar os valores.",
+        };
+        // Só gravar após validar a apuração, sem substituir o registro por leitura incompleta.
         if (r.status && r.totalVotos != null) writeDetalheThrough(db, ctx, "consultas", params.id, r);
         return resultWithProvenance(
           tagUntrustedFields("consultas", detalhe),
@@ -719,11 +727,12 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const percentualMinimo = params.percentualMinimo ?? 85;
         const numPagina = params.pagina ?? 1;
         const criterio = modo === "volume" ? `Total de votos decrescente, desempate por ID crescente, mínimo ${minimoVotos} votos`
-          : modo === "polarizada" ? `Diferença sim/não ≤ ${margem}%, mínimo ${minimoVotos} votos`
-          : `≥${percentualMinimo}% numa direção, mínimo ${minimoVotos} votos`;
+          : modo === "polarizada" ? `Diferença sim/não ≤ ${margem} pontos percentuais, mínimo ${minimoVotos} votos, antes de arredondar`
+          : `≥${percentualMinimo}% numa direção, mínimo ${minimoVotos} votos, antes de arredondar`;
         const ranking = await rankingConsultasDaC3(db, corpusStaleMaxMin(), {
           modo, status: statusFiltro, minimo: minimoVotos, margem, percentual: percentualMinimo, limite, pagina: numPagina,
         });
+        if (ranking?.inconsistente) placarInconsistente("As parcelas do recorte não conferem com o total.");
         async function semProjecao() {
           const { items, meta } = await consultasOuCorpus();
           const all = (items as ConsultaResumo[]).filter(
@@ -732,14 +741,19 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           let filtered: ConsultaResumo[];
           if (modo === "volume") {
             filtered = porVolume(all, minimoVotos);
-          } else if (modo === "polarizada") {
-            filtered = all.filter(comPercentuais)
-              .filter((c) => c.totalVotos > 0 && c.totalVotos >= minimoVotos && Math.abs(c.percentualSim - c.percentualNao) <= margem)
-              .sort((a, b) => Math.abs(a.percentualSim - a.percentualNao) - Math.abs(b.percentualSim - b.percentualNao) || b.id - a.id);
           } else {
-            filtered = all.filter(comPercentuais)
-              .filter((c) => c.totalVotos >= minimoVotos && Math.max(c.percentualSim, c.percentualNao) >= percentualMinimo)
-              .sort((a, b) => Math.max(b.percentualSim, b.percentualNao) - Math.max(a.percentualSim, a.percentualNao) || b.id - a.id);
+            for (const c of all) {
+              if (c.totalVotos != null && c.totalVotos >= minimoVotos) conferirVotos(c);
+            }
+            const consenso = modo === "consenso";
+            const medidos = all.filter(comPercentuais).filter(c => c.totalVotos >= minimoVotos).map(c => ({
+              c, parte: consenso ? Math.max(c.votosSim, c.votosNao) : Math.abs(c.votosSim - c.votosNao),
+            }));
+            filtered = medidos.filter(({ c, parte }) => consenso
+              ? 100 * parte >= percentualMinimo * c.totalVotos
+              : 100 * parte <= margem * c.totalVotos)
+              .sort((a, b) => (consenso ? -1 : 1) * (a.parte / a.c.totalVotos - b.parte / b.c.totalVotos) || b.c.id - a.c.id)
+              .map(({ c }) => c);
           }
           return { items: filtered.slice((numPagina - 1) * limite, numPagina * limite),
             total: filtered.length, universo: items.length, meta,

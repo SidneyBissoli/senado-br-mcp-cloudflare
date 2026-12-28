@@ -299,7 +299,14 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
         return Object.entries(data).filter(([key]) => !hiddenKeys.has(key));
       }
 
+      function consultaPublica(row) {
+        return row && typeof row === "object" && "id" in row && "materia" in row &&
+          "totalVotos" in row && "percentualSim" in row && "percentualNao" in row;
+      }
+
       function firstCollection(data) {
+        // A série não representa o total da consulta. Os vínculos também têm seção própria.
+        if (consultaPublica(data)) return null;
         // O quadro por Casa pode aparecer antes da lista das comissões.
         const listas = publicEntries(data).filter(([key, value]) => !/^aviso/i.test(key) && Array.isArray(value));
         return listas.find(([key]) => key === "comissoes" || key === "sessoes") ||
@@ -316,6 +323,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       }
 
       function titleFor(data, collection) {
+        if (consultaPublica(data)) return "Consulta pública";
         if (data?.identificacao || data?.nome || data?.titulo) {
           return titleFromRecord(data, "Resultado do Senado");
         }
@@ -324,6 +332,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       }
 
       function subtitleFor(data, collection) {
+        if (consultaPublica(data)) return data.materia || "Consulta " + data.id;
         if (detalheDeIdeia(data)) {
           if (!collection) return "Ideia legislativa";
           const n = collection[1].length;
@@ -371,7 +380,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
 
       function metricEntries(data, collection) {
         // No detalhe o cartão principal já traz os valores, inclusive zeros e ausências.
-        if (detalheDeIdeia(data)) return [];
+        if (detalheDeIdeia(data) || consultaPublica(data)) return [];
         const skip = new Set(collection ? [collection[0]] : []);
         const metrics = publicEntries(data)
           .filter(([key, value]) => !skip.has(key) && !/^aviso/i.test(key) && (typeof value === "number" || typeof value === "boolean" || typeof value === "string"))
@@ -408,6 +417,13 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
         return entries;
       }
 
+      const consultaLabels = {
+        id: "ID", materia: "Matéria", votosSim: "Votos SIM", votosNao: "Votos NÃO", totalVotos: "Total de votos",
+        percentualSim: "Percentual SIM", percentualNao: "Percentual NÃO", status: "Status",
+        coletadoEmResumo: "Coleta do resumo", coletadoEmDetalhe: "Coleta do detalhe",
+        origemResumo: "Origem do resumo", origemDetalhe: "Origem do detalhe", autor: "Autor", url: "URL",
+      };
+
       function renderItems(data, collection, parent) {
         const section = el("section", "items");
         const rows = collection ? collection[1].slice(0, 10) : [data];
@@ -419,7 +435,10 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
           const grid = el("div", "kv");
           const detalhe = !collection && detalheDeIdeia(row);
           const ideia = collection?.[0] === "ideias" || detalhe;
-          const entries = detalhe
+          const consulta = (!collection || collection[0] === "consultas") && consultaPublica(row);
+          const entries = consulta
+            ? Object.keys(consultaLabels).filter(k => k in row).map(k => [k, row[k]])
+            : detalhe
             ? ["id", "dataProposta", "prazoApoios", "apoios", "status", "url", "autor", "plConvertido", "descricao"]
                 .filter(k => k in row).map(k => [k, row[k]])
             : detailEntries(row, ideia ? ideaKeys : priorityDetailKeys);
@@ -428,10 +447,14 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
             grid.appendChild(el("span", "v", asText(row)));
           } else {
             for (const [key, value] of entries) {
-              const label = ideia && key === "dataProposta" ? "Data da proposta" :
+              const label = consulta ? consultaLabels[key] :
+                collection?.[0] === "serieVotos" && key === "votosNao" ? "Votos NÃO" :
+                ideia && key === "dataProposta" ? "Data da proposta" :
                 ideia && key === "prazoApoios" ? "Prazo para apoios" : labelFor(key);
               grid.appendChild(el("span", "k", label));
-              grid.appendChild(el("span", "v", asText(value)));
+              const codigo = (consulta && key === "id") || (collection?.[0] === "materiasOficiais" && key === "codigo");
+              const text = codigo && value != null ? String(value) : asText(value);
+              grid.appendChild(el("span", "v", consulta && key.startsWith("percentual") && typeof value === "number" ? text + "%" : text));
             }
           }
           card.appendChild(grid);
@@ -439,6 +462,22 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
         }
 
         parent.appendChild(section);
+      }
+
+      function renderConsulta(data, parent) {
+        renderItems(data, null, parent);
+        const vinculos = data.materiasOficiais;
+        if (Array.isArray(vinculos) && vinculos.length) {
+          parent.appendChild(el("h2", null, "Matérias oficiais"));
+          renderItems(data, ["materiasOficiais", vinculos], parent);
+        }
+        const serie = data.serieVotos;
+        if (Array.isArray(serie) && serie.length) {
+          const ultimos = serie.slice(-10);
+          parent.appendChild(el("h2", null, "Série de votos"));
+          parent.appendChild(el("p", "sub", "Pontos mais recentes — " + ultimos.length + " de " + serie.length + " recebidos"));
+          renderItems(data, ["serieVotos", ultimos], parent);
+        }
       }
 
       function renderSource(data, parent) {
@@ -487,7 +526,9 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
         // A primeira coleção pode ser de proposições, acontecimentos ou apoios.
         // Conservar esses cartões depois do resumo da própria ideia.
         if (collection && detalheDeIdeia(data)) renderItems(data, null, appRoot);
-        if (data.integra && typeof data.texto === "string") {
+        if (consultaPublica(data)) {
+          renderConsulta(data, appRoot);
+        } else if (data.integra && typeof data.texto === "string") {
           appRoot.appendChild(el("p", "notice", data.texto));
         } else if (!collection || collection[1].length) {
           renderItems(data, collection, appRoot);
