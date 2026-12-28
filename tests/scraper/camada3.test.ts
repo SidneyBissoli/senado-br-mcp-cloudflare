@@ -282,7 +282,8 @@ describe("camada 3 — as ferramentas leem a cópia (servidor real, transporte e
     expect(c.consultas.map((x: any) => x.id)).toEqual([5000, 4000]);
     const i = await chamar("senado_ecidadania_listar_ideias", { ordenarPor: "apoios", limite: 2 });
     expect(i.ideias.map((x: any) => x.id)).toEqual([100, 200]);
-    expect(i.ideias[0].dataCriacaoEstimada).toBe("2020-01-02");
+    expect(i.ideias[0]).toMatchObject({ dataProposta: "2020-01-02", prazoApoios: "2020-05-01", dataCriacaoEstimada: null });
+    expect(i.ideias[0]).not.toHaveProperty("dataPublicacao");
     const e = await chamar("senado_ecidadania_listar_eventos");
     expect(e.eventos[0]).toMatchObject({ id: 900, origemResumo: "listagem" });
     const daSituacao = e.eventos[0].status;

@@ -4,6 +4,7 @@ import type { IdeiaResumo } from "./ecidadania.js";
 export type IdeiaDaLista = Omit<IdeiaResumo, "apoios"> & {
   apoios: number | null;
   dataProposta?: string | null;
+  prazoApoios?: string | null;
 };
 
 export type OrdemIdeias = {

@@ -11,8 +11,22 @@ describe.each(["full", "openai-app"] as const)("Pauta e detalhes do encontro em 
   it.each([{ bruto: item }, { bruto: [item] }, { bruto: [] }])("lê a coleção própria da pauta", async ({ bruto }) => {
     const r = await pedir(pauta(bruto));
     expect(r.encontro.itensPauta.itemPauta).toEqual(Array.isArray(bruto) ? bruto : [bruto]);
+    expect(r.total).toBe(1);
+    expect(r.totalItensPauta).toBe(Array.isArray(bruto) ? bruto.length : 1);
     expect(r.proximaPagina).toBeNull();
     expect(urls).toEqual(["/plenario/encontro/10/pauta.json"]);
+  });
+
+  it("conta os itens da pauta inteira, inclusive se o envelope precisar de fragmentos", async () => {
+    const origem = pauta([item, { ...item, codigo: "9", texto: "x".repeat(62000) }]);
+    const r = await pedir(origem);
+    expect(r).toMatchObject({ total: 1, totalItensPauta: 2, proximaPagina: 2 });
+    expect(r.fragmento).toBeDefined();
+    expect((await pedir(origem, "pauta", 2)).totalItensPauta).toBe(2);
+  });
+
+  it("não chama de vazia a pauta de um encontro sem coleção identificável", async () => {
+    expect((await pedir({ encontro: { codigo: "10" } })).totalItensPauta).toBeNull();
   });
 
   it.each([null, "10x", "9"])("recusa uma sessão divergente e relê a pauta", async codigoEncontroLegislativo => {

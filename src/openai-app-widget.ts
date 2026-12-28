@@ -383,7 +383,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
       }
 
       // A data da proposta pode vir depois das nove primeiras chaves. O prazo é outro campo.
-      const ideaKeys = ["id", "dataProposta", "dataPublicacao", "apoios", "status", "url", "autorUf", "plConvertido", "descricao"];
+      const ideaKeys = ["id", "dataProposta", "prazoApoios", "apoios", "status", "url", "autorUf", "plConvertido", "descricao"];
       function detailEntries(record, keys) {
         if (!record || typeof record !== "object" || Array.isArray(record)) return [];
         const seen = new Set();
@@ -429,7 +429,7 @@ export const OPENAI_APP_WIDGET_HTML = String.raw`<!doctype html>
           } else {
             for (const [key, value] of entries) {
               const label = ideia && key === "dataProposta" ? "Data da proposta" :
-                ideia && (key === "dataPublicacao" || key === "prazoApoios") ? "Prazo para apoios" : labelFor(key);
+                ideia && key === "prazoApoios" ? "Prazo para apoios" : labelFor(key);
               grid.appendChild(el("span", "k", label));
               grid.appendChild(el("span", "v", asText(value)));
             }

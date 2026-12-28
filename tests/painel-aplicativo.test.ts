@@ -71,7 +71,7 @@ it("T02 preserva o aviso e a ressalva de amostra mesmo quando há outro aviso", 
 
 it("P19 mostra a data usada na ordenação e identifica o prazo no mesmo cartão", () => {
   const ideia = {
-    id: 100, titulo: "Ideia", apoios: 0, dataPublicacao: "2027-01-01", autorUf: "RJ",
+    id: 100, titulo: "Ideia", apoios: 0, prazoApoios: "2027-01-01", autorUf: "RJ",
     descricao: "Texto", plConvertido: null, status: "aberta", url: "https://exemplo.invalid",
     proposicoes: [], origemDetalhe: "arquivo", dataProposta: "2020-03-02",
   };
@@ -84,7 +84,7 @@ it("P19 mostra a data usada na ordenação e identifica o prazo no mesmo cartão
 });
 
 it("P13 no painel não confunde apoios ausentes com zero nem estima a data ausente", () => {
-  const ideias = [{ titulo: "Ideia", apoios: null, status: null, dataProposta: null, dataPublicacao: "2027-01-01" }];
+  const ideias = [{ titulo: "Ideia", apoios: null, status: null, dataProposta: null, prazoApoios: "2027-01-01" }];
   const { texto } = painel({ ideias, count: 1, ordenacao: { campo: "apoios", ordem: "desc" }, avisoDatas: "Confira o prazo." });
   expect(texto).toContain("Ordem decrescente por apoios");
   expect(texto).toContain("Data da proposta\nNão informado");

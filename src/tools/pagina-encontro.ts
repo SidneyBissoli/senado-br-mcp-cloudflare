@@ -32,3 +32,18 @@ export function paginaEncontro(encontro: any, pagina: number) {
   const { itens, ...p } = paginarPorTamanho([encontro], 1, pagina, "resultados", "", 52_000);
   return { ...p, encontro: itens[0] ?? null };
 }
+
+/** Conte os itens na pauta completa, antes de separar o envelope em páginas.
+ * Um formato antigo sem a coleção identificável não comprova uma pauta vazia. */
+export function totalItensPauta(encontros: Record<string, unknown>[]): number | null {
+  let total = 0;
+  for (const encontro of encontros) {
+    const pauta = encontro.itensPauta;
+    if (!pauta || typeof pauta !== "object" || !("itemPauta" in pauta)) return null;
+    const itens = pauta.itemPauta;
+    if (Array.isArray(itens)) total += itens.length;
+    else if (itens && typeof itens === "object") total++;
+    else return null;
+  }
+  return encontros.length ? total : null;
+}

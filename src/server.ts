@@ -177,7 +177,7 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
     const profiledCallback: ToolCallback = async (...args: unknown[]) => {
       const params = (args[0] ?? {}) as Record<string, unknown>;
       const result = anexarAvisoDeParametros(await (cb as ToolCallback)(...args), parametrosSemEfeito(name, params, padroes));
-      return minimizeToolResultForProfile(result, toolProfile);
+      return minimizeToolResultForProfile(result, toolProfile, !!env.CATALOGOS && name !== "search" && name !== "fetch");
     };
 
     return registerTool(

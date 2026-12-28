@@ -139,6 +139,9 @@ export function instrumentTool(
       if (isError) {
         try { transporteSenado.getStore()?.erroFerramenta?.(); } catch { /* telemetria opcional */ }
       }
+      try {
+        transporteSenado.getStore()?.registrarResultado?.(isError ? classe || "outro" : "ok", stats.fetches, stats.hits);
+      } catch { /* A falha do monitor não deve invalidar a resposta. */ }
       recordToolCall(name, isError, stats, analytics, tag, classe, paramNames(args), "", obtencao);
       // Recibo desta requisicao: e contra ele que recordProtocolMethods
       // reconcilia. Fica no `finally` junto da gravacao, para os dois nunca

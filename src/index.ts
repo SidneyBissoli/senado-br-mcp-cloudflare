@@ -220,6 +220,7 @@ export default {
     const doHandler = await (env.FILA_SENADO
       ? transporteSenado.run({
           fila: env.FILA_SENADO,
+          registrarResultado: env.registrarResultado,
           erroFerramenta: env.ERRO_FERRAMENTA && (() => {
             // Pulso privado sem nome, parâmetros, resposta ou identificador da sessão.
             ctx.waitUntil(env.ERRO_FERRAMENTA!.fetch(new Request("https://erro.invalid/"))

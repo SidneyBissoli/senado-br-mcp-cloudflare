@@ -27,7 +27,27 @@ describe("C10 no perfil completo", () => {
     expect(p.provenance.source_url).toBe(g.interacoes[0].url);
     expect(fontes.has(p.vetos[0].urlResultado)).toBe(true);
     expect(p).toMatchObject({ totalVetos: 62, vetosApurados: perda ? 61 : 62, totaisCompletos: !perda, count: 1, proximaPagina: 2 });
+    // O resultado deliberadamente omitido (12365) é parcial, com 125 dispositivos.
+    expect(p).toMatchObject({ vetosTotais: 21, vetosSemTipo: 0,
+      dispositivosVetosParciais: perda ? 494 : 619, unidadesApuracao: perda ? 515 : 640 });
+    expect(p.dispositivos.total).toBe(p.unidadesApuracao);
     expect(p.aviso).toContain("pagina=2");
     if (perda) expect(p.aviso).toMatch(/INCOMPLETOS/);
+  });
+
+  it("mantém a mesma composição nas duas páginas da apuração de 2019 e separa o modo de listagem", async () => {
+    const fontes = new Map(captura("vetos-2019-apuracao").interacoes.map(i => [i.url, i.json]));
+    const fonte = (u: URL) => fontes.get(u.href);
+    const lista = await chamar("vetos", { ano: 2019 }, fonte);
+    expect(lista.unidadesApuracao).toBeUndefined();
+    const ids = new Set();
+    for (const pagina of [1, 2]) {
+      const r = await chamar("vetos", { ano: 2019, apuracao: true, pagina }, fonte);
+      expect(r).toMatchObject({ pagina, count: pagina === 1 ? 50 : 12, totalVetos: 62, vetosTotais: 21,
+        dispositivosVetosParciais: 619, unidadesApuracao: 640, vetosSemTipo: 0, totaisCompletos: true });
+      expect(r.dispositivos).toMatchObject({ total: 640, mantidos: 559, rejeitados: 81 });
+      for (const v of r.vetos) ids.add(v.codigo);
+    }
+    expect(ids.size).toBe(62);
   });
 });

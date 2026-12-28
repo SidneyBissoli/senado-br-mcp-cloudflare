@@ -61,8 +61,18 @@ for (const perfil of ["full", "openai-app"] as const) {
   it(perfil + " filtra antes de ordenar e separa o prazo da proposta", async () => {
     const s = await listar(perfil, banco(true), { ordenarPor: "data", status: "aberta" });
     expect(s.ideias.map((i: any) => i.id)).toEqual([400, 200]);
-    expect(s.ideias[1]).toMatchObject({ dataProposta: "2020-03-02", dataPublicacao: "2027-01-01" });
+    expect(s.ideias[1]).toMatchObject({ dataProposta: "2020-03-02", prazoApoios: "2027-01-01", dataCriacaoEstimada: null });
+    for (const i of s.ideias) expect(i).not.toHaveProperty("dataPublicacao");
+    expect(s.avisoDatas).toContain("prazoApoios");
+    expect(s.avisoDatas).not.toContain("dataPublicacao");
     expect(s.avisoDatas).toMatch(/limite/);
+  });
+
+  it(perfil + " usa o prazo histórico só no corpus sem prazoApoios e sem inventar uma proposta", async () => {
+    const s = await listar(perfil, banco(false), { ordenarPor: "data", ordem: "asc" });
+    const semData = s.ideias.find((i: { id: number }) => i.id === 300);
+    expect(semData).toMatchObject({ dataProposta: null, prazoApoios: "2001-02-03", dataCriacaoEstimada: "2000-10-06" });
+    expect(semData).not.toHaveProperty("dataPublicacao");
   });
 
   it(perfil + " comentários sem base não viram ranking", async () => {
@@ -86,6 +96,8 @@ for (const perfil of ["full", "openai-app"] as const) {
     expect(s.aviso).toContain("pagina=2");
     expect(s.ordenacao.campo).toBe("id");
     expect(s.total).toBeNull();
+    expect(s.ideias[0]).toMatchObject({ dataProposta: null, prazoApoios: null, dataCriacaoEstimada: null });
+    expect(s.ideias[0]).not.toHaveProperty("dataPublicacao");
     const a = await listar(perfil, undefined, { ordenarPor: "apoios", ordem: "asc" });
     expect(a.ideias.map((i: any) => i.apoios)).toEqual([0, 10, null]);
   });

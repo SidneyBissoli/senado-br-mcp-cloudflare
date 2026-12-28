@@ -6,6 +6,17 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-28
+
+Atualize o catálogo MCP dos dois perfis. O DataSenado dispensa a compatibilidade com clientes antigos. O acervo persistido continua legível.
+
+- Em `senado_ecidadania_listar_ideias`, troque `dataPublicacao` por `prazoApoios`. Use `dataProposta` para ordenar pela data real. Por exemplo, com `{"ordenarPor":"data","ordem":"desc","limite":3}` a ideia 271156 tem proposta em 23/12/2026 e prazo em 22/04/2027. Se falta a proposta, o campo fica nulo e a estimativa é separada. Apoio desconhecido é nulo. O detalhe e o armazenamento mantêm seus campos próprios.
+- Em `senado_ceaps`, use `{"ano":2025,"mes":1,"estatisticas":true,"agruparPor":"fornecedor","limiteGrupos":3}` para receber os três maiores de 784 grupos, mantendo os totais da seleção. O limite vai de 1 a 50 e vale 50 por padrão. O filtro textual precede o agrupamento. `topN` continua destinado aos extremos individuais.
+- Em `senado_vetos`, use `{"ano":2019,"apuracao":true}` ou `{"status":"encerrados"}`. A apuração de 2019 conta 21 vetos totais e 619 dispositivos dos vetos parciais, 640 unidades. Confira `totaisCompletos`, `naoLidos` e `vetosSemTipo` antes de concluir. Os totais da apuração são globais entre os lidos. Use `proximaPagina` para continuar a lista sem somar totais repetidos.
+- Em `senado_resultado_plenario`, cada item conserva o resultado publicado. Textos inequívocos permitem apresentar turnos, placares e encaminhamento. Com `{"data":"20261202","escopo":"sf"}`, a matéria 166999 tem dois turnos, 59 a 1 e 63 a 0. O escopo mensal refere-se ao mês civil. Confira página e aviso. A pauta de `senado_encontro_plenario` informa `totalItensPauta` quando identificável.
+- A busca vazia orienta tentativas com vocabulário alternativo. A CPI distingue resposta sem corpo de ausência comprovada. No detalhe de processo, use `{"idProcesso":8503515}`. São fluxos de leitura e não há repetição automática de POST.
+- No catálogo compacto do Prodasen há esquemas de saída seletivos. O primeiro bloco de texto de sucesso traz o mesmo JSON do conteúdo estruturado com origem, atribuição e avisos. As operações `search` e `fetch` conservam o texto de Deep Research. Erros continuam no fluxo próprio.
+
 ## [6.0.1] - 2026-12-28
 
 O CSV Arquimedes deixa uma das parcelas de votos em branco quando a outra

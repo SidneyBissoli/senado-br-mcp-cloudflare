@@ -47,7 +47,8 @@ export const valorCeaps = (d: any): number =>
 
 const centavos = (d: any) => Math.round(valorCeaps(d) * 100);
 
-const criterioFornecedor = "Agrupamento por CPF/CNPJ, com a primeira grafia como rótulo. Para documento mascarado com asteriscos, o grupo usa a máscara e a grafia, sem distinguir maiúsculas de minúsculas ou espaços nas pontas. Se a máscara tiver várias grafias, os números dos grupos só valem nesta consulta. Sem documento, agrupa pela grafia exata sem espaços nas pontas. Registros sem ambos ficam juntos. Máscaras e grafias não identificam pessoas de forma inequívoca.";
+const MAX_GRUPOS_CEAPS = 50;
+const criterioFornecedor = "Os filtros, inclusive o de grafia do fornecedor, são aplicados antes do agrupamento. Agrupamento por CPF/CNPJ, com a primeira grafia como rótulo. Para documento mascarado com asteriscos, o grupo usa a máscara e a grafia, sem distinguir maiúsculas de minúsculas ou espaços nas pontas. Se a máscara tiver várias grafias, os números dos grupos só valem nesta consulta. Sem documento, agrupa pela grafia exata sem espaços nas pontas. Registros sem ambos ficam juntos. Máscaras e grafias não identificam pessoas de forma inequívoca.";
 
 const documento = (d: any) => String(d.cpfCnpj ?? "").replace(/[.\/\s-]/g, "");
 
@@ -158,12 +159,13 @@ const AGRUPAR_ROTULO: Record<string, string> = {
  */
 export function estatisticasCeaps(
   filtrado: any[],
-  opts: { agruparPor?: "senador" | "tipo" | "mes" | "fornecedor"; topN: number },
+  opts: { agruparPor?: "senador" | "tipo" | "mes" | "fornecedor"; topN: number; limiteGrupos?: number },
 ) {
+  const limiteGrupos = opts.limiteGrupos ?? MAX_GRUPOS_CEAPS;
   if (opts.agruparPor === "fornecedor") {
     const todos = fornecedoresCeaps(filtrado);
     // Só as distribuições devolvidas precisam dos valores individuais.
-    const maiores = todos.slice(0, 50);
+    const maiores = todos.slice(0, limiteGrupos);
     const valores = new Map(maiores.map(g => [g.id, [] as typeof filtrado]));
     for (const d of filtrado) valores.get(idFornecedor(d))?.push(d);
     const grupos = maiores.map(g => {
@@ -180,7 +182,7 @@ export function estatisticasCeaps(
     const resultado = computarEstatisticas(filtrado, valorCeaps, {
       agruparPor: CHAVE_GRUPO_CEAPS[opts.agruparPor],
       topN: 0, // groups already sorted by total desc = ranking; no per-group extremes
-      maxGrupos: 50,
+      maxGrupos: limiteGrupos,
     }) as EstatisticasPorGrupo;
     return {
       agrupadoPorRotulo: AGRUPAR_ROTULO[opts.agruparPor] ?? opts.agruparPor,
@@ -212,18 +214,19 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
   // O1. senado_ceaps
   server.tool(
     "senado_ceaps",
-    "Despesas da Cota para Exercício da Atividade Parlamentar (CEAPS) dos senadores em um ano. Prefira os agrupamentos e filtros disponíveis a percorrer lançamentos individuais. A fonte também publica lançamentos NEGATIVOS, sem rótulo próprio (a maioria em passagens aéreas, com jeito de crédito ou estorno): eles entram nas somas e totais como desconto e, nas estatísticas, aparecem como mínimo e no `bottom` — não leia um valor negativo como erro nem como 'a menor despesa'. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem gastou mais CEAPS', 'gasto mediano', 'distribuição das despesas') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as despesas filtradas e devolve `top`/`bottom` (padrão 10) com identificadores — os modos agregados só somam por grupo e não revelam a distribuição nem o extremo individual. Sem `agruparPor` → `distribuicao` das despesas individuais + `top`/`bottom`; com `agruparPor` (`senador`/`tipo`/`mes`/`fornecedor`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = maior gastador), cada um com sua mini-distribuição. Sem `estatisticas`: nos modos agregados (`por-senador`/`por-tipo`/`por-mes`/`por-fornecedor`, padrão `por-senador`) traz `agregado[]` ordenado por `total` desc com `chave`, `total` e `despesas` (contagem); em `modo='detalhe'` traz `despesas[]` (mês, data, senador, tipoDespesa, fornecedor, cnpjCpf, valor). Filtre por `mes`, `codSenador`, `nomeSenador`, `tipoDespesa` ou `fornecedor` (busca parcial); detalhe e modos agregados paginam por `limite` (padrão 100, máx. 150) e `pagina` — `total` é o nº de despesas (detalhe) ou de grupos (agregados), com `aviso` quando há mais. Obtenha `codSenador` via `senado_listar_senadores`.",
+    "Despesas da Cota para Exercício da Atividade Parlamentar (CEAPS) dos senadores em um ano. Prefira os agrupamentos e filtros disponíveis a percorrer lançamentos individuais. A fonte também publica lançamentos NEGATIVOS, sem rótulo próprio (a maioria em passagens aéreas, com jeito de crédito ou estorno): eles entram nas somas e totais como desconto e, nas estatísticas, aparecem como mínimo e no `bottom` — não leia um valor negativo como erro nem como 'a menor despesa'. Para perguntas de **maior/menor/média/mediana/distribuição/ranking** ('quem gastou mais CEAPS', 'gasto mediano', 'distribuição das despesas') use `estatisticas=true`: computa min/máx/média/mediana/desvio/percentis sobre TODAS as despesas filtradas e devolve `top`/`bottom` (padrão 10) com identificadores — os modos agregados só somam por grupo e não revelam a distribuição nem o extremo individual. Sem `agruparPor` → `distribuicao` das despesas individuais + `top`/`bottom`; com `agruparPor` (`senador`/`tipo`/`mes`/`fornecedor`) → `grupos[]` ranqueados por soma decrescente (`grupos[0]` = maior gastador), cada um com sua mini-distribuição. Para os três maiores, use `limiteGrupos=3`. Os filtros são aplicados antes do agrupamento. Sem `estatisticas`: nos modos agregados (`por-senador`/`por-tipo`/`por-mes`/`por-fornecedor`, padrão `por-senador`) traz `agregado[]` ordenado por `total` desc com `chave`, `total` e `despesas` (contagem); em `modo='detalhe'` traz `despesas[]` (mês, data, senador, tipoDespesa, fornecedor, cnpjCpf, valor). Filtre por `mes`, `codSenador`, `nomeSenador`, `tipoDespesa` ou `fornecedor` (busca parcial); detalhe e modos agregados paginam por `limite` (padrão 100, máx. 150) e `pagina` — `total` é o nº de despesas (detalhe) ou de grupos (agregados), com `aviso` quando há mais. Obtenha `codSenador` via `senado_listar_senadores`.",
     {
       ano: z.number().int().min(2008).max(2100).describe("Ano das despesas"),
       modo: z.enum(["por-senador", "por-tipo", "por-mes", "por-fornecedor", "detalhe"]).optional().default("por-senador").describe("Agregação ou detalhe (padrão: por-senador). Ignorado quando estatisticas=true"),
       estatisticas: z.boolean().optional().default(false).describe("Computa estatísticas (min/máx/média/mediana/percentis) + ranking top/bottom sobre todas as despesas filtradas. Use para 'quem gastou mais/menos', 'gasto médio/mediano', 'distribuição', 'ranking'"),
       agruparPor: z.enum(["senador", "tipo", "mes", "fornecedor"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = maior gastador), cada grupo com sua mini-distribuição. Fornecedores são agrupados por CPF/CNPJ. Com asteriscos, usa a máscara e a grafia. Sem documento, usa a grafia."),
+      limiteGrupos: z.number().int().min(1).max(MAX_GRUPOS_CEAPS).optional().default(MAX_GRUPOS_CEAPS).describe("Com estatisticas=true e agruparPor, devolve os primeiros grupos após somar e ordenar (1 a 50, padrão 50). totalGrupos, totalDespesas e valorTotal abrangem toda a seleção filtrada."),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true sem agruparPor (padrão: 10, máx: 100)"),
       mes: z.number().int().min(1).max(12).optional().describe("Filtrar por mês"),
       codSenador: z.number().int().positive().optional().describe("Código inteiro positivo do senador"),
       nomeSenador: z.string().optional().describe("Filtrar por nome do senador (busca parcial)"),
       tipoDespesa: z.string().optional().describe("Filtrar por tipo de despesa (busca parcial)"),
-      fornecedor: z.string().optional().describe("Filtrar por fornecedor (busca parcial)"),
+      fornecedor: z.string().optional().describe("Busca parcial na grafia de cada lançamento antes de agrupar. Pode excluir outras grafias do mesmo fornecedor."),
       limite: z.number().int().min(1).max(150).optional().default(100).describe("Máximo de linhas (detalhe) ou grupos (modos agregados) por página (padrão 100, máx. 150)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1; ignorada quando estatisticas=true)"),
     },
@@ -257,7 +260,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
             modo: "estatisticas",
             totalDespesas: filtrado.length,
             valorTotal: totalGeral,
-            ...estatisticasCeaps(filtrado, { agruparPor: params.agruparPor, topN: params.topN ?? 10 }),
+            ...estatisticasCeaps(filtrado, { agruparPor: params.agruparPor, topN: params.topN ?? 10, limiteGrupos: params.limiteGrupos }),
           }, derivadoDeEstatisticas(prov));
         }
 

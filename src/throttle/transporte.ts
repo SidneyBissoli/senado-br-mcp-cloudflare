@@ -6,6 +6,7 @@ import type { Env } from "../types.js";
 export const transporteSenado = new AsyncLocalStorage<{
   fila: NonNullable<Env["FILA_SENADO"]>;
   signal: AbortSignal;
+  registrarResultado?: (classe: string, consultas: number, acertos: number) => void;
   erroFerramenta?: () => void;
   waitUntil?: (p: Promise<void>) => void;
 }>();

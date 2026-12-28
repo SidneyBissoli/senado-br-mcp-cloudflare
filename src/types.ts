@@ -1,4 +1,5 @@
 export interface Env {
+  registrarResultado?: (classe: string, consultas: number, acertos: number) => void;
   CONTEXT_PATH?: string;
   CATALOGOS?: Record<import("./app-surface.js").SenadoToolProfile, import("./app-surface.js").Catalogo>;
   OBSERVAR_MCP?: {

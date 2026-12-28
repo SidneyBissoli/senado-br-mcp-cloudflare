@@ -63,6 +63,21 @@ describe("C05 · validação do veto antes de guardar o resultado", () => {
     },
   );
 
+  it("não classifica um valor desconhecido de Total como veto parcial", async () => {
+    const r = await chamar("vetos", apurar, u => u.pathname.includes("materia")
+      ? { Vetos: { Veto: [{ Codigo: "1", Total: "?" }] } } : resultado("1"));
+    expect(r).toMatchObject({ vetosTotais: 0, dispositivosVetosParciais: 0, vetosSemTipo: 1,
+      unidadesApuracao: null, dispositivos: { total: 1 } });
+    expect(r.aviso).toMatch(/sem tipo/);
+  });
+
+  it("um veto total vale uma unidade mesmo se não houver dispositivo cadastrado", async () => {
+    const r = await chamar("vetos", apurar, u => u.pathname.includes("materia")
+      ? { Vetos: { Veto: [{ Codigo: "1", Total: "Sim" }] } } : {});
+    expect(r).toMatchObject({ vetosTotais: 1, dispositivosVetosParciais: 0,
+      unidadesApuracao: 1, dispositivos: { total: 0 } });
+  });
+
   it("preserva o objeto vazio conhecido e a lista vazia explícita", async () => {
     const r = await chamar("vetos", apurar, u => u.pathname.includes("materia") ? lista("1", "2")
       : u.pathname.endsWith("/1.json") ? {} : { Veto: { Codigo: "2", Dispositivos: { Dispositivo: [] } } });

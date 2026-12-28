@@ -83,7 +83,6 @@ import {
   ehPaginaRemovida,
   obterEventoInternal,
   estimarCriacaoIdeia,
-  AVISO_DATAS_IDEIA,
   AVISO_DATAS_IDEIA_DETALHE,
   IDEIA_PRAZO_APOIOS_DIAS,
   type ConsultaResumo,
@@ -95,7 +94,6 @@ import {
 // Re-export the scraper's pure/IO helpers so existing unit tests keep importing them from here.
 export {
   estimarCriacaoIdeia,
-  AVISO_DATAS_IDEIA,
   AVISO_DATAS_IDEIA_DETALHE,
   IDEIA_PRAZO_APOIOS_DIAS,
   ECIDADANIA_BASE,
@@ -113,6 +111,18 @@ export {
   listarEventosInternal,
   obterEventoInternal,
 };
+
+export const AVISO_DATAS_IDEIA =
+  "Use dataProposta para a data real da proposta e para ordenar. prazoApoios é a data limite para receber os 20.000 apoios. " +
+  "Só quando falta dataProposta, dataCriacaoEstimada traz uma estimativa de 120 dias antes do prazo, se disponível.";
+
+/** O corpus antigo guarda o prazo em dataPublicacao. A projeção já separa as datas. */
+function ideiaNaLista({ dataPublicacao, prazoApoios = dataPublicacao, dataProposta = null, ...item }: IdeiaDaLista) {
+  return {
+    ...item, apoios: item.apoios ?? null, dataProposta, prazoApoios: prazoApoios ?? null,
+    dataCriacaoEstimada: dataProposta == null ? estimarCriacaoIdeia(prazoApoios) : null,
+  };
+}
 
 /** Format an integer with pt-BR thousands separators ("253804" → "253.804").
  *  Avoids toLocaleString, whose Intl data is not guaranteed on Workers (OBS-12). */
@@ -696,7 +706,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G5. senado_ecidadania_listar_ideias
   server.tool(
     "senado_ecidadania_listar_ideias",
-    "Lista ideias legislativas do e-Cidadania no acervo disponível ou na amostra de destaques. Filtre por status. O total vale para o recorte disponível e fica nulo na amostra. Use ordenarPor=data para a data real da proposta (dataProposta) ou apoios para a contagem. Apoios ausentes ficam nulos. Valores ausentes ficam no fim. Empates usam ID decrescente. Sem critério, ordena por ID. Confira ordenacao e aviso, pois comentários não estão disponíveis e pode faltar a data. dataPublicacao é o prazo para os 20.000 apoios, dataCriacaoEstimada é uma estimativa. A lista traz id, título, apoios, status, url e, quando disponíveis, descrição, autorUf e proposicoes. plConvertido identifica a Sugestão da CDH. Para o detalhe e a linha do tempo use senado_ecidadania_obter_ideia com o id.",
+    "Lista ideias legislativas do e-Cidadania no acervo disponível ou na amostra de destaques. Filtre por status. O total vale para o recorte disponível e fica nulo na amostra. Use ordenarPor=data para a data real da proposta (dataProposta) ou apoios para a contagem. Apoios ausentes ficam nulos. Valores ausentes ficam no fim. Empates usam ID decrescente. Sem critério, ordena por ID. Confira ordenacao e aviso, pois comentários não estão disponíveis e pode faltar a data. prazoApoios é a data limite dos 20.000 apoios. Se faltar dataProposta, dataCriacaoEstimada pode vir calculada a partir do prazo. A lista traz id, título, apoios, status, url e, quando disponíveis, descrição, autorUf e proposicoes. plConvertido identifica a Sugestão da CDH. Para o detalhe e a linha do tempo use senado_ecidadania_obter_ideia com o id.",
     {
       status: z.enum(["aberta", "encerrada", "convertida", "removida", "todas"]).optional().describe("Aberta inclui Na comissão e Aguardando envio à CDH. Encerrada inclui as sem apoio suficiente e não acatadas. Convertida indica transformação em proposição e removida indica retirada do portal."),
       ordenarPor: z.enum(["apoios", "data", "comentarios"]).optional().describe("Apoios ou data da proposta. Comentários indisponíveis, opção mantida por compatibilidade."),
@@ -734,10 +744,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           total = arr.length;
           arr = arr.slice(offset, offset + limite);
         }
-        const ideias = arr.map(i => ({
-          ...i, apoios: i.apoios ?? null, dataProposta: i.dataProposta ?? null,
-          dataCriacaoEstimada: estimarCriacaoIdeia(i.dataPublicacao),
-        }));
+        const ideias = arr.map(ideiaNaLista);
         const num = params.pagina ?? 1;
         const pagina = cabecalhoDaLista(meta, total, ideias.length, limite, num, "ideias");
         const avisos = [pagina.aviso];

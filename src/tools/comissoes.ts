@@ -765,7 +765,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E7. senado_requerimentos_cpi
   server.tool(
     "senado_requerimentos_cpi",
-    "Lista requerimentos pela sigla da CPI em atividade (senado_listar_comissoes com tipo=cpi). Comece em pagina=0 e mantenha tamanho (5 a 30, padrão 20). recebidosNaPagina conta os registros da fonte nessa página e count os itens em requerimentos nesta parte. O total é desconhecido. Siga proximaParte na mesma página antes de tentar proximaPaginaPossivel com parte=1. Reúna fragmento.texto em ordem para recuperar um registro extenso. Uma página cheia pode ser a última. Uma página vazia não comprova ausência de requerimentos nem fim da lista.",
+    "Lista requerimentos pela sigla da CPI em atividade (senado_listar_comissoes com tipo=cpi). Comece em pagina=0 e mantenha tamanho (5 a 30, padrão 20). recebidosNaPagina conta os registros da fonte nessa página e count os itens em requerimentos nesta parte. O total é desconhecido. Siga proximaParte na mesma página antes de tentar proximaPaginaPossivel com parte=1. Reúna fragmento.texto em ordem para recuperar um registro extenso. Uma página cheia pode ser a última. Em situacaoFonte, sem_corpo significa que não houve coleção para ler e colecao_vazia significa que a página veio vazia. Em ambos os casos, total=null. Não afirme inexistência, fim da lista nem identifique o primeiro requerimento sem registro.",
     {
       siglaCpi: z.string().trim().min(3).regex(/^[A-Za-z0-9-]+$/).describe("Sigla da CPI, como CPIVD ou CPIPED"),
       pagina: z.number().int().min(0).max(PAGINA_MAX_CPI).optional().default(0).describe("Página na fonte, a partir de 0"),
@@ -794,9 +794,10 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         dados.situacaoFonte = semCorpo ? "sem_corpo" : requerimentos.length ? "registros" : "colecao_vazia";
         if (semCorpo) {
           dados.aviso = "A fonte respondeu sem corpo. Isso não significa que a CPI não tenha requerimentos. " +
-            "O total e a existência da próxima página são desconhecidos.";
+            "Não é possível confirmar o primeiro requerimento, o total nem a próxima página. " +
+            "Consulte a página oficial da comissão ou retome esta página quando a fonte voltar a fornecer registros.";
         }
-        if (parte > 1 && !dados.primeiroRegistro) {
+        if (!semCorpo && parte > 1 && !dados.primeiroRegistro) {
           return toolError(`A página ${pagina} não tem parte ${parte}. Informe parte=1 e siga proximaParte.`, "contrato");
         }
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, `${path}.json?${new URLSearchParams(consulta)}`, {

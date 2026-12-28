@@ -632,7 +632,7 @@ export interface PaginaDeIdeias {
 type IdeiaComOrigem = IdeiaDaLista & OrigensDoBloco;
 
 function ideiaParaLista(linha: LinhaIdeiaC3, props?: ProposicaoDaIdeia[]): IdeiaComOrigem {
-  return { ...ideiaDaC3(linha, props), dataProposta: linha.dataProposta, apoios: linha.apoios };
+  return { ...ideiaDaC3(linha, props), dataProposta: linha.dataProposta, prazoApoios: linha.prazoApoios, apoios: linha.apoios };
 }
 
 /** Intercala a janela da projeção com ideias novas do corpus na mesma ordem. */

@@ -50,7 +50,7 @@ const INSTRUCOES_COMUNS = [
   "Para matérias recentes, use senado_buscar_materias com palavraChave, ano ou período de apresentação, ordenarPor: 'dataApresentacao', ordem: 'desc' e limite baixo. Só use senado_obter_materia se precisar de detalhes.",
   "Para saber o que foi decidido sobre um tema em um período, use senado_buscar_materias com palavraChave, dataInicioDeliberacao e dataFimDeliberacao (até um ano). Confira dataDeliberacao e siglaTipoDeliberacao na lista antes de abrir detalhes.",
   "Para consultas públicas e ideias do e-Cidadania, comece pelas listas do acervo. Para contratos, filtre a lista antes de abrir um contrato.",
-  "Para extremos, médias, medianas, distribuições e rankings de CEAPS, use senado_ceaps com estatisticas: true. Escolha agruparPor e topN quando necessário. Somar despesas por grupo não identifica o maior gasto individual.",
+  "Para extremos, médias, medianas, distribuições e rankings de CEAPS, use senado_ceaps com estatisticas: true. Use agruparPor e limiteGrupos (1 a 50, padrão 50) para os maiores grupos ou topN sem agruparPor para os extremos individuais. Os filtros se aplicam antes de agrupar.",
   "Para contar ou listar servidores de toda uma diretoria ou secretaria, use senado_servidores com subordinadasA. Filtrar lotacao pela unidade-mãe pode excluir unidades subordinadas. Explique que o total é um piso e mencione unidades não reconhecidas, afastamentos e trânsito quando aplicável. Para organogramas use senado_estrutura_organizacional.",
   "Explique resultados, método e limitações em linguagem cidadã. Use os rótulos fornecidos e explique medianas e percentis por extenso. Omita nomes técnicos de campos, ferramentas, parâmetros, URLs internas, diagnósticos e raciocínio preliminar.",
   "Nunca publique identificadores internos de pessoas. Use nome, cargo, período, fornecedor ou número público do ato ou documento para distinguir registros.",
@@ -169,7 +169,16 @@ function stripMetaFromText(text: string): string {
   }
 }
 
-export function minimizeToolResultForProfile(result: unknown, profile: SenadoToolProfile): unknown {
+// No contêiner, o JSON textual é consumido também por clientes sem acesso a
+// structuredContent. Serializar após aplicar o perfil e os avisos de parâmetros.
+// Deep Research exige outros campos no texto. Erros têm contrato próprio.
+export function minimizeToolResultForProfile(result: unknown, profile: SenadoToolProfile, espelhar = false): unknown {
+  if (espelhar && isRecord(result) && !result.isError && isRecord(result.structuredContent)) {
+    const structuredContent = profile === "openai-app"
+      ? stripTopLevelMeta(result.structuredContent) : result.structuredContent;
+    // A origem e os avisos já estão no JSON. Evitar segundo rodapé e indentação.
+    return { ...result, structuredContent, content: [{ type: "text", text: JSON.stringify(structuredContent) }] };
+  }
   if (profile !== "openai-app" || !isRecord(result)) return result;
 
   const next: Record<string, unknown> = { ...result };

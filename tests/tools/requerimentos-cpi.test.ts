@@ -11,6 +11,15 @@ const lista = (n: number) => Array.from({ length: n }, (_, i) => ({ numero: i + 
 describe("C09 — páginas da fonte e partes da resposta de requerimentos", () => {
   const { chamar, recusar, urls } = fonteLocal("full", true);
 
+  it.each([0, 1])("distingue falta de corpo de parte inválida na página %i", async pagina => {
+    const r = await chamar(nome, { ...cpi, pagina, parte: 2 }, () => new Response(""));
+    expect(r).toMatchObject({ situacaoFonte: "sem_corpo", total: null, count: 0, proximaParte: null, proximaPaginaPossivel: null });
+    expect(r.aviso).toMatch(/não é possível confirmar o primeiro requerimento/i);
+    const ok = await chamar(nome, { ...cpi, pagina }, () => lista(1));
+    expect(urls).toHaveLength(1);
+    expect(ok.count).toBe(1);
+  });
+
   it("mantém a gravação do HTTP 200 sem corpo e a ressalva na primeira página", async () => {
     const [i] = captura("requerimentos_cpi-cpivd").interacoes;
     const r = await chamar(nome, cpi, () => new Response(i.texto, { status: i.status }));
