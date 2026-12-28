@@ -421,7 +421,7 @@ export const TOOL_CASES: ToolCase[] = [
     check: (s) => {
       algum(
         s.votacoes,
-        (v: Json) => v.reuniao === "12078" && v.descricao === "Emenda nº 702 à PEC 45/2019" && v.totalSim === 10 && v.totalNao === 16,
+        (v: Json) => v.reuniao === "12078" && v.codigoReuniao === 12078 && v.codigo === "35443" && v.descricao === "Emenda nº 702 à PEC 45/2019" && v.totalSim === 10 && v.totalNao === 16,
         "votacoes",
       );
     },

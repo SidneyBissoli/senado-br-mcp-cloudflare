@@ -394,9 +394,6 @@ export const NOTA_DERIVACAO_SUBORDINADAS =
 /** Placar de votação do plenário contado dos votos nominais (votação aberta sem totais na fonte). */
 export const NOTA_DERIVACAO_PLACAR =
   "Totais de votos contados pelo servidor a partir dos votos nominais, porque a fonte não publica o placar desta votação.";
-/** Placar de votação de comissão contado dos votos, quando a fonte não traz os totais. */
-export const NOTA_DERIVACAO_PLACAR_COMISSAO =
-  "Totais de votos de pelo menos uma votação contados pelo servidor a partir dos votos de cada parlamentar, porque a fonte não publicou o placar dela.";
 /** Percentuais (e o total, quando ausente) das consultas públicas do e-Cidadania. */
 export const NOTA_DERIVACAO_PERCENTUAIS =
   "Percentuais de sim e não, e o total de votos quando a fonte não o publica, calculados pelo servidor a partir dos votos da fonte.";
