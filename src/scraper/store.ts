@@ -150,6 +150,7 @@ export async function readCurrentItem(db: D1Database, entidade: Entidade, id: nu
 export async function readCurrent(
   db: D1Database,
   entidade: Entidade,
+  comOrigemResumo = false,
 ): Promise<{ items: any[]; lastScrapedAt: string | null }> {
   const res = await db
     .prepare("SELECT scraped_at, payload_json FROM ecidadania_current WHERE entidade = ?")
@@ -159,7 +160,12 @@ export async function readCurrent(
   let lastScrapedAt: string | null = null;
   const items = rows.map((r) => {
     if (!lastScrapedAt || r.scraped_at > lastScrapedAt) lastScrapedAt = r.scraped_at;
-    return JSON.parse(r.payload_json);
+    const item = JSON.parse(r.payload_json);
+    if (comOrigemResumo) {
+      item.origemResumo = "corpus";
+      item.coletadoEmResumo = r.scraped_at;
+    }
+    return item;
   });
   return { items, lastScrapedAt };
 }
@@ -210,7 +216,7 @@ export async function resolveList(
   staleMaxMin: number,
   liveScrape: () => Promise<any[]>,
   now: Date = new Date(),
-  opts: { fallbackOnStale?: boolean; entityId?: number } = {},
+  opts: { fallbackOnStale?: boolean; entityId?: number; comOrigemResumo?: boolean } = {},
 ): Promise<{ items: any[]; meta: ReadMeta }> {
   const fallbackOnStale = opts.fallbackOnStale ?? true;
   let d1Items: any[] = [];
@@ -221,7 +227,7 @@ export async function resolveList(
     try {
       // A busca histórica exata deve continuar indexada mesmo sem a projeção diária.
       const cur = await lerD1ComRetentativa(`readCurrent:${entidade}`, async () => {
-        if (opts.entityId === undefined) return { ...await readCurrent(db, entidade), semCorrespondencia: false };
+        if (opts.entityId === undefined) return { ...await readCurrent(db, entidade, opts.comOrigemResumo), semCorrespondencia: false };
         const linha = await readCurrentItem(db, entidade, opts.entityId);
         // Ausência do código num acervo existente e acervo vazio têm avisos diferentes.
         const semCorrespondencia = !linha && !!await db.prepare("SELECT 1 FROM ecidadania_current WHERE entidade = ? LIMIT 1")
