@@ -14,12 +14,13 @@ import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { paginar } from "../utils/paginar.js";
 import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
+import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { toolError, errorFrom, buildParams, ensureArray, safeInt } from "../utils/validation.js";
 import { derivado, NOTA_DERIVACAO_POR_PARTIDO, provenanceFor, resultWithProvenance, type FieldSource } from "../utils/provenance.js";
-import { CACHE_ON_DEMAND, CACHE_DYNAMIC } from "../types.js";
+import { CACHE_ON_DEMAND } from "../types.js";
 import { avisoDeCorte, carimboDaJanela, dataBR, fatiar, hojeEmBrasilia, lerFatias, maisAntigo, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
 
 /** Convert YYYYMMDD → YYYY-MM-DD when needed (v3 endpoints require ISO dates). */
@@ -539,12 +540,10 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
 
         if (secao === "tramitacao") {
           const { item: resumo } = await resolveProcesso(params.codigoMateria, baseUrl);
-          const { value: detalheRes, fetchedAt } = await cachedFetchWithMeta(
-            "senado_tramitacao_materia",
-            { idProcesso: resumo.id },
-            CACHE_DYNAMIC,
-            () => upstreamFetch(`/processo/${resumo.id}`, {}, baseUrl),
-          );
+          const { value: detalheRes, fetchedAt } = await lerDetalheProcesso(baseUrl, resumo.id, "tramitacao");
+          if (detalheRes.codigoMateria != null && String(detalheRes.codigoMateria) !== String(params.codigoMateria)) {
+            return toolError("Vínculo indisponível. A fonte devolveu uma matéria divergente do pedido.", "fonte");
+          }
           const todas = parseInformesTramitacao(detalheRes as any);
           const limite = params.limite ?? 100;
           const pagina = params.pagina ?? 1;
@@ -605,7 +604,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         const resolucao = resolveProcesso(params.codigoMateria, baseUrl);
         const [resumoRes, dados, relatoriasRes] = await Promise.all([
           resolucao,
-          resolucao.then(({ item }) => lerFonteProcesso(baseUrl, `/processo/${item.id}`)),
+          resolucao.then(({ item }) => lerDetalheProcesso(baseUrl, item.id)),
           lerFonteProcesso(baseUrl, "/processo/relatoria", { codigoMateria: String(params.codigoMateria) })
             .catch(() => null),
         ]);

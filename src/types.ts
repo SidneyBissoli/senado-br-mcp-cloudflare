@@ -47,6 +47,9 @@ export interface Env {
 export interface CacheCategory {
   l0Ttl: number; // seconds
   l1Ttl: number; // seconds
+  /** Se a chave serve leitores com prazos diferentes, reter pelo maior.
+   * Os TTLs acima continuam limitando o que este leitor pode receber. */
+  retencao?: { l0Ttl: number; l1Ttl: number };
 }
 
 export const CACHE_STATIC: CacheCategory = { l0Ttl: 300, l1Ttl: 600 };

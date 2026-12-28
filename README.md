@@ -539,6 +539,11 @@ scripts/apply-d1.sh scripts/ingest-ecidadania/out.sql
 | **DYNAMIC** | 30s | 60s | Agendas, recent votes, meeting lists |
 | **ON_DEMAND** | 30s | 120s | Specific bill/senator/vote lookups |
 
+The two detail tools and the legislative history share a projection of each
+`/processo/{id}` response per upstream base. The entry keeps the original
+collection time. History accepts up to 60 seconds in L1, the details up to
+120 seconds. All three use a 30-second L0 and retain every history item.
+
 ### POST caching approach
 
 MCP uses POST for all `tools/call` requests. Caching POST responses is not natively supported by the Cache API, which requires GET requests. The solution:
