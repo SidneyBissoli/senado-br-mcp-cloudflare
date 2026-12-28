@@ -179,12 +179,38 @@ describe("rotularPercentis", () => {
     const lista = rotularPercentis(raw);
     const p99 = lista.find((p) => p.percentil === 99)!;
     expect(p99.valor).toBe(90026.29);
-    expect(p99.rotulo).toBe("99% dos valores são iguais ou inferiores a R$ 90.026,29");
+    expect(p99.rotulo).toBe("99º percentil — R$ 90.026,29");
   });
 
   it("flags p50 as the median", () => {
     const p50 = rotularPercentis(raw).find((p) => p.percentil === 50)!;
-    expect(p50.rotulo).toBe("mediana — metade dos valores é igual ou inferior a R$ 55.659,56");
+    expect(p50.rotulo).toBe("mediana (50º percentil) — R$ 55.659,56");
+  });
+
+  it.each([
+    { valores: [10, 30], esperado: 25 },
+    { valores: [10, 30, 30, 30], esperado: 30 },
+    { valores: [30], esperado: 30 },
+    { valores: [-40, -20], esperado: -25 },
+  ])("identifica o percentil sem afirmar uma frequência observada em $valores", ({ valores, esperado }) => {
+    const e = computarEstatisticas(valores.map(v => ({ v })), valorDe) as Estatisticas;
+    const lista = rotularPercentis(e.percentis);
+    expect(lista.find(p => p.percentil === 75)).toEqual({
+      percentil: 75, valor: esperado, rotulo: `75º percentil — ${formatarBRL(esperado)}`,
+    });
+    for (const p of lista) {
+      expect(p.rotulo).toContain(`${p.percentil}º percentil`);
+      expect(p.rotulo).not.toMatch(/%|metade/);
+    }
+  });
+
+  it("preserva a ausência de medidas quando não há observações", () => {
+    const e = computarEstatisticas([], valorDe) as Estatisticas;
+    for (const p of rotularPercentis(e.percentis)) {
+      expect(p.valor).toBeNull();
+      expect(p.rotulo).toContain("indefinid");
+      expect(p.rotulo).not.toContain("R$");
+    }
   });
 
   it("accepts an injectable value formatter for non-BRL units", () => {

@@ -1,9 +1,8 @@
 /**
  * pt-BR adapter over `@sbissoli/mcp-stats` — the statistics core that used to live
- * here was generalized into that package (Fase 0 of the portfolio; the package's
- * `ptBR` locale and its senado-compat test reproduce this module's response shape
- * byte-for-byte). This module keeps the senado's original pt-BR API (names, field
- * keys, union return) so the five statistics tools and their tests are untouched:
+ * here was generalized into that package. Keep the original pt-BR API
+ * (names, field keys, union return) and adapt the percentile labels here
+ * for all five statistics tools.
  *   - `valorDe`/`identificar`/`desempate`/`agruparPor` accessors → package options;
  *   - `Estatisticas`/`EstatisticasPorGrupo` with pt-BR field names (`soma`,
  *     `desvioPadrao`, `Entrada.valor`, `grupos`/`aviso`) mapped from the core's
@@ -170,6 +169,15 @@ function r2(n: number | null): number | null {
  */
 export const formatarBRL = formatBRL;
 
+// O percentil interpolado é uma posição na distribuição. Com empates ou
+// poucos registros, a fração de valores até esse limite pode ser outra.
+const rotulosPercentis = {
+  ...ptBR,
+  percentileLabel(p: number, valor: string) {
+    return p === 50 ? `mediana (50º percentil) — ${valor}` : `${p}º percentil — ${valor}`;
+  },
+};
+
 /**
  * Turn the raw `{p25..p99}` block into a self-documenting labeled list (p50 is
  * flagged as the median). `formatarValor` defaults to BRL but is injectable for
@@ -179,7 +187,7 @@ export function rotularPercentis(
   p: Percentis,
   formatarValor: (n: number) => string = formatarBRL,
 ): PercentilRotulado[] {
-  return labeledPercentiles(p, { formatValue: formatarValor }) as unknown as PercentilRotulado[];
+  return labeledPercentiles(p, { locale: rotulosPercentis, formatValue: formatarValor }) as unknown as PercentilRotulado[];
 }
 
 /**
