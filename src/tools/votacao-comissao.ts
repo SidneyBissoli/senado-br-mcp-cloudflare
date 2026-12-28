@@ -97,8 +97,8 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
     "senado_votacao_comissao",
     "Lista votações em comissões, no máximo 25 por página. Copie `argumentosProximaPagina` para continuar. O parâmetro `por` (padrão `comissao`) define o eixo da consulta: " +
       "`por: comissao` → exige `siglaComissao`; lista as votações daquela comissão. " +
-      "`por: senador` → exige `codigoSenador`; lista os votos do senador em comissões (filtro opcional `comissao`). " +
-      "`por: materia` → exige `sigla`, `numero` e `ano` (ex.: PL 2630/2020); lista as votações da proposição em comissões (filtro opcional `comissao`). " +
+      "`por: senador` → exige `codigoSenador`; lista votações retornadas para o senador (filtro opcional `comissao`). Só atribua voto com `votoSenador` confirmado. " +
+      "`por: materia` → exige `sigla`, `numero` e `ano` (ex.: PL 2630/2020); lista votações vinculadas à proposição (filtro opcional `comissao`). A fonte pode omitir emendas. Confira `avisoCobertura`. " +
       "Filtre por data da reunião com `dataInicio` e `dataFim` (AAAAMMDD). Prefira janelas de até três meses. O ano da proposição identifica a matéria. " +
       "Cada item de `votacoes` informa data e hora de início da reunião, comissão, matéria, descrição do objeto votado, `codigoReuniao` para senado_reuniao_comissao e votos com `codigoSenador` numérico. Sem código válido, a ligação fica nula. Em por=senador, `votoSenador` exige um registro nominal único com o código pedido. Confira o objeto de cada decisão, inclusive emendas. " +
       "Use somente os totais publicados (`totalSim`, `totalNao`, `totalAbstencao`). Valor ausente fica null. A lista nominal pode ser parcial ou repetida. " +
@@ -184,6 +184,12 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
         return resultWithProvenance({
           por, ...contexto, ...pagina, votacoes: itens,
           argumentosProximaPagina: pagina.temMais ? { ...params, limite: params.limite ?? 20, pagina: pagina.proximaPagina } : null,
+          ...(por === "materia" && {
+            avisoCobertura: "O total cobre as votações que a fonte vinculou à matéria. Decisões sobre emendas podem ficar de fora. Confira por=comissao com siglaComissao e as datas da reunião.",
+          }),
+          ...(por === "senador" && {
+            avisoCobertura: "O total conta as votações retornadas pela fonte. A presença na lista não comprova participação. Para atribuir um voto, confira votoSenador em cada decisão.",
+          }),
           ...(parcial && { avisoPlacar: "Placar incompleto. Totais ausentes ficam nulos. A lista nominal pode ser parcial ou repetida." }),
           ...(semVoto && { avisoVoto: "Voto individual não confirmado. Falta um registro nominal único com o código consultado e o voto." }),
         }, prov);
