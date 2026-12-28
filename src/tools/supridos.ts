@@ -77,9 +77,9 @@ const CAMPO_ROTULO: Record<string, string> = {
   valorExecutado: "valor executado (gasto)",
   valorConcedido: "valor concedido (autorizado)",
   valorTotalTransacoes: "total de transações informado nos atos",
-  valorTotalEmpenhos: "total empenhado (autorizado)",
-  valorTotalElementosDespesa: "total dos elementos de despesa",
-  valorTotalMovimentacoes: "total movimentado",
+  valorTotalEmpenhos: "total empenhado informado nos atos (autorizado)",
+  valorTotalElementosDespesa: "total dos elementos de despesa informado nos atos",
+  valorTotalMovimentacoes: "total de movimentações informado nos atos",
 };
 
 /** Human label for the grouping dimension (`agruparPor`). */
@@ -127,6 +127,83 @@ export function suprimentoValor(r: any, campo: string): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
+// A conferência é aritmética. Não deduz a regra contábil nem altera a estatística.
+const DETALHE_DO_ATO: Record<string, [string, string, string]> = {
+  valorTotalMovimentacoes: ["movimentacoes", "valor", "movimentações"],
+  valorTotalTransacoes: ["transacoes", "valor", "transações"],
+  valorTotalEmpenhos: ["empenhos", "valorConcedido", "valores concedidos nos empenhos"],
+};
+
+function centavos(valor: unknown): number | undefined {
+  if (typeof valor !== "number" && typeof valor !== "string") return;
+  const texto = String(valor).trim();
+  if (!/^-?\d+(?:\.\d{1,2}0*)?$/.test(texto)) return;
+  const [reais, fracao = ""] = texto.split(".");
+  const inteiro = Number(reais + fracao.slice(0, 2).padEnd(2, "0"));
+  if (Number.isSafeInteger(inteiro)) return inteiro;
+}
+
+function compararLinhas(total: unknown, linhas: unknown, campo: string) {
+  const informado = centavos(total);
+  if (informado == null || !Array.isArray(linhas) || !linhas.length) return "incompleto";
+  let soma = 0;
+  for (const linha of linhas) {
+    const valor = centavos(linha?.[campo]);
+    if (valor == null || !Number.isSafeInteger(soma + valor)) return "incompleto";
+    soma += valor;
+  }
+  return soma === informado ? "igual" : "diferente";
+}
+
+function avisosDosAtos(atos: any[], campo: string): string[] {
+  const detalhe = DETALHE_DO_ATO[campo];
+  if (!detalhe) return []; // A lista de elementos não informa uma medida para rateio.
+  const [vetor, coluna, rotulo] = detalhe;
+  let diferentes = 0, incompletos = 0;
+  for (const ato of atos) {
+    const resultado = compararLinhas(ato[campo], ato[vetor], coluna);
+    if (resultado === "diferente") diferentes++;
+    if (resultado === "incompleto") incompletos++;
+  }
+  if (!diferentes && !incompletos) return [];
+  const avisos = [`Os cálculos preservam os totais informados nos atos. A conferência usa as linhas de ${rotulo} de cada ato, inclusive repetições.`];
+  if (diferentes) avisos.push(`Atos com diferença entre o total informado e a soma das linhas: ${diferentes}.`);
+  if (incompletos) avisos.push(`Sem detalhe suficiente para conferir: ${incompletos}. A falta de linhas ou valores não comprova gasto zero.`);
+  return avisos;
+}
+
+// A relação anual não garante que um número identifique uma linha. Comparamos
+// o JSON completo após o filtro, sem depender da ordem das chaves dos objetos.
+function avisoDeEmpenhos(lista: unknown[]): string | undefined {
+  if (lista.length < 2) return;
+  const distintos = new Set<string>();
+  for (const linha of lista) {
+    distintos.add(JSON.stringify(linha, (_, valor) =>
+      valor && typeof valor === "object" && !Array.isArray(valor)
+        ? Object.fromEntries(Object.keys(valor).sort().map(k => [k, valor[k]]))
+        : valor));
+  }
+  if (distintos.size === lista.length) return;
+  const quantidade = distintos.size === 1 ? "1 conteúdo distinto" : `${distintos.size} conteúdos distintos`;
+  return `Há linhas idênticas na seleção de empenhos. As ${lista.length} linhas têm ${quantidade}. A soma das linhas não comprova o gasto.`;
+}
+
+function avisosDasMovimentacoes(lista: any[]) {
+  const ids = new Set<string>();
+  let repetido = false, divergente = false;
+  for (const m of lista) {
+    const id = codigoPositivo(m.id);
+    if (id && ids.has(id)) repetido = true;
+    if (id) ids.add(id);
+    if (compararLinhas(m.valor, m.subTipos, "valor") === "diferente") divergente = true;
+    if (repetido && divergente) break;
+  }
+  return [
+    repetido && "Há ID repetido na seleção. Todas as linhas foram mantidas.",
+    divergente && "Na seleção, há movimentação cujo valor difere da soma dos subtipos. Não use essa soma como valor da movimentação.",
+  ].filter(Boolean).join(" ");
+}
+
 /**
  * Build the `estatisticas=true` response for suprimento de fundos. `lista` are the raw
  * admin records already filtered by `filtro`. Records whose value column is null/non-numeric
@@ -169,7 +246,12 @@ export function estatisticasSuprimento(
 
   // Avisos are user-facing: describe adjustments in plain words, never with raw field/param names.
   const avisos: string[] = [];
-  if (campoInvalido) avisos.push(`A medida solicitada não está disponível para esta relação; a estatística usa: ${CAMPO_ROTULO[campo] ?? campo}.`);
+  const repeticao = opts.tipo === "empenhos" ? avisoDeEmpenhos(lista) : undefined;
+  const rotulo = repeticao
+    ? (campo === "valorExecutado" ? "valor executado por linha" : "valor concedido por linha")
+    : CAMPO_ROTULO[campo] ?? campo;
+  if (repeticao) avisos.push(repeticao, "Cada linha com valor entra no cálculo, inclusive as repetições.");
+  if (campoInvalido) avisos.push(`A medida solicitada não está disponível para esta relação; a estatística usa: ${rotulo}.`);
   if (agruparInvalido) avisos.push(`O agrupamento solicitado não se aplica a esta relação; os resultados não foram agrupados.`);
   if (excluidos > 0) avisos.push(`${excluidos} de ${lista.length} registros sem valor informado foram excluídos das estatísticas.`);
 
@@ -178,6 +260,10 @@ export function estatisticasSuprimento(
   let cobertura: { atosSemCodigo: number; atosSemNome: number; codigosSemNome: number } | undefined;
   if (opts.tipo === "atos-concessao") {
     avisos.push("Um ato de concessão por si só não comprova gasto realizado. Confira a medida e as transações.");
+    if (campo === "valorTotalTransacoes") {
+      avisos.push("A relação anual de transações pode incluir linhas sem ato correspondente nesta seleção. Consulte essa relação para conferir a cobertura.");
+    }
+    avisos.push(...avisosDosAtos(validos, campo));
     if (camposComNomeDeSuprido(opts.agruparPor).length) {
       const semNome = validos.filter(r => !nomeSuprido(r));
       const atosSemCodigo = validos.filter(r => !codigo(r)).length;
@@ -219,7 +305,7 @@ export function estatisticasSuprimento(
     }) as EstatisticasPorGrupo;
     const aviso = [resultado.aviso, ...avisos].filter(Boolean).join(" ");
     return {
-      campoAnalisado: CAMPO_ROTULO[campo] ?? campo,
+      campoAnalisado: rotulo,
       agrupadoPorRotulo: opts.agruparPor ? (AGRUPAR_ROTULO[opts.agruparPor] ?? opts.agruparPor) : undefined,
       totalGrupos: resultado.totalGrupos,
       ...(aviso ? { aviso } : {}),
@@ -232,7 +318,7 @@ export function estatisticasSuprimento(
     identificar,
   }) as Estatisticas;
   return {
-    campoAnalisado: CAMPO_ROTULO[campo] ?? campo,
+    campoAnalisado: rotulo,
     ...(avisos.length ? { aviso: avisos.join(" ") } : {}),
     ...cobertura,
     distribuicao: arredondarEstatisticas(e),
@@ -360,7 +446,12 @@ export function registerSupridosTools(server: SenadoToolHost, admBaseUrl: string
           const f = params.filtro;
           lista = lista.filter((item: any) => matchesFiltro(JSON.stringify(item), f));
         }
-        const listar = () => paginarPorTamanho(lista, params.limite ?? 50, params.pagina ?? 1, "linhas da fonte", "atosConcessao");
+        const listar = () => {
+          const pag = paginarPorTamanho(lista, params.limite ?? 50, params.pagina ?? 1, "linhas da fonte", "atosConcessao");
+          const aviso = tipo === "empenhos" ? avisoDeEmpenhos(lista)
+            : tipo === "movimentacoes" ? avisosDasMovimentacoes(lista) : undefined;
+          return aviso ? { ...pag, aviso: [aviso, pag.aviso].filter(Boolean).join(" ") } : pag;
+        };
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
           dataset_id: `suprimento; tipo=${tipo}; ano=${params.ano}`,
           reference_period: String(params.ano),
