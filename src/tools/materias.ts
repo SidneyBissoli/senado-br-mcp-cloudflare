@@ -34,10 +34,10 @@ function datePart(d: string | null | undefined): string {
 
 /** Parse a /processo search result item (flat camelCase). */
 export function parseProcessoResumo(p: any) {
-  const m = typeof p.identificacao === "string" ? p.identificacao.match(/^(\S+)\s+(\d+)\/(\d{4})/) : null;
+  const m = typeof p.identificacao === "string" ? p.identificacao.match(/^(\S+)\s+(\d+|S\/NRO)\/(\d{4})/) : null;
   return {
     sigla: p.sigla || (m ? m[1] : ""),
-    numero: safeInt(p.numero ?? (m ? m[2] : 0)),
+    numero: p.numero == null && m?.[2] === "S/NRO" ? null : safeInt(p.numero ?? m?.[2]),
     ano: safeInt(p.ano ?? (m ? m[3] : 0)),
     identificacao: p.identificacao || null,
     dataApresentacao: p.dataApresentacao || null,
