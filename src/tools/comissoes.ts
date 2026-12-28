@@ -48,14 +48,26 @@ export const REQUERIMENTOS_CPI_AVISO_VAZIO =
 const TAMANHO_CPI = 20;
 const PAGINA_MAX_CPI = 2_147_483_647; // int32 na API do Senado
 
+class ColecaoCpiAusente extends RootNotFoundError {
+  constructor() {
+    super("requerimentos da CPI", "Estrutura inesperada da fonte oficial. Coleção de requerimentos ausente.");
+  }
+}
+
 // O esquema da rota não descreve os campos dos itens. Não tomar a primeira
 // lista arbitrária (p.ex., documentos ou mensagens) como a página.
 function paginaDeRequerimentos(data: unknown) {
   const envelope = (valor: unknown): valor is Record<string, unknown> =>
     !!valor && typeof valor === "object" && !Array.isArray(valor) && !("erro" in valor || "error" in valor);
   let lista = data;
-  if (envelope(lista)) lista = lista.requerimentos ?? lista.Requerimentos;
-  if (envelope(lista)) lista = lista.requerimento ?? lista.Requerimento;
+  if (envelope(lista)) {
+    if (!("requerimentos" in lista || "Requerimentos" in lista)) throw new ColecaoCpiAusente();
+    lista = lista.requerimentos ?? lista.Requerimentos;
+  }
+  if (envelope(lista)) {
+    if (!("requerimento" in lista || "Requerimento" in lista)) throw new ColecaoCpiAusente();
+    lista = lista.requerimento ?? lista.Requerimento;
+  }
   return colecaoOficial(lista, [""], "requerimentos da CPI", envelope);
 }
 
@@ -767,19 +779,23 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         const path = `/comissao/cpi/${sigla}/requerimentos`;
         const consulta: Record<string, string> = { pagina: String(pagina) };
         if (tamanho !== TAMANHO_CPI) consulta.tamanho = String(tamanho);
+        // Só a coleção validada, inclusive [], pode entrar no cache. Um corpo
+        // vazio não comprova ausência e precisa permitir uma nova leitura imediata.
+        let semCorpo = false;
         const { value: requerimentos, fetchedAt } = await cachedFetchWithMeta(
-          "senado_requerimentos_cpi", { baseUrl, sigla, pagina, tamanho }, CACHE_DYNAMIC,
-          async () => {
-            try {
-              return paginaDeRequerimentos(await upstreamFetch(path, consulta, baseUrl));
-            } catch (e) {
-              // O HTTP 200 sem corpo observado nesta rota recebe o aviso de lista vazia.
-              if (e instanceof UpstreamError && e.message.endsWith("Resposta upstream vazia")) return [];
-              throw e;
-            }
-          },
-        );
+          "senado_requerimentos_cpi", { baseUrl, sigla, pagina, tamanho, formato: 2 }, CACHE_DYNAMIC,
+          async () => paginaDeRequerimentos(await upstreamFetch(path, consulta, baseUrl)),
+        ).catch((e: unknown) => {
+          if (!(e instanceof UpstreamError && e.message.endsWith("Resposta upstream vazia"))) throw e;
+          semCorpo = true;
+          return { value: [], fetchedAt: new Date().toISOString() };
+        });
         const dados = buildRequerimentosCpiResult(sigla, pagina, requerimentos, tamanho, parte);
+        dados.situacaoFonte = semCorpo ? "sem_corpo" : requerimentos.length ? "registros" : "colecao_vazia";
+        if (semCorpo) {
+          dados.aviso = "A fonte respondeu sem corpo. Isso não significa que a CPI não tenha requerimentos. " +
+            "O total e a existência da próxima página são desconhecidos.";
+        }
         if (parte > 1 && !dados.primeiroRegistro) {
           return toolError(`A página ${pagina} não tem parte ${parte}. Informe parte=1 e siga proximaParte.`, "contrato");
         }
@@ -789,6 +805,17 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         return resultWithProvenance(dados, derivado(prov,
           "Contagem dos registros recebidos na página e dos itens entregues nesta parte. A sugestão de outra página depende do tamanho solicitado."));
       } catch (e) {
+        const situacaoFonte = e instanceof ColecaoCpiAusente ? "colecao_ausente"
+          : e instanceof RootNotFoundError ? "colecao_invalida"
+          : e instanceof UpstreamError && e.message.endsWith("Resposta upstream não é JSON válido") ? "json_invalido"
+          : undefined;
+        if (situacaoFonte) {
+          const aviso = "Não foi possível ler os requerimentos. O total e a existência da próxima página são desconhecidos.";
+          const erro = toolError(e instanceof Error ? e.message : aviso, "fonte", false, aviso);
+          Object.assign(erro.structuredContent, { total: null, situacaoFonte, aviso });
+          erro.content[0].text = JSON.stringify(erro.structuredContent);
+          return erro;
+        }
         return errorFrom(e, "Erro ao obter requerimentos da CPI");
       }
     },

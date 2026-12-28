@@ -6,6 +6,36 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-28
+
+Integra as contribuições de Sidney Bissoli nos PRs #25 a #48 do DataSenado.
+Atualize o catálogo do cliente. As respostas podem divergir das versões 5.x.
+
+- No e-Cidadania, diferencie contagens ausentes (`null`) de zero publicado.
+  A ordenação das ideias por data usa a proposta. O prazo para coletar apoios
+  não representa a data de publicação. Há ressalvas sobre os zeros históricos.
+  A data de conferência do vínculo não garante que a lista de autores esteja atualizada.
+  Uma leitura parcial de processos não deve substituir uma autoria íntegra.
+  Na pesquisa histórica por código, a leitura agora seleciona a matéria e suas UFs na mesma coleta.
+  Quando o detalhe está indisponível, o histórico pode orientar outra consulta sem substituir o detalhe.
+- Em matérias, a ausência de autor, número ou ano não produz autor, número ou ano fictícios.
+  `MEM S/NRO/1960` tem número nulo no resumo e no detalhe.
+  Verifique avisos e partes não lidas antes de concluir que a busca está vazia.
+  Apresentação e deliberação são datas diferentes.
+- Os placares preservam o número publicado, inclusive zero, e contagens desconhecidas.
+  Confira reunião, processo, colegiado, prazo, veto e a origem dos documentos.
+  As páginas de textos desempatam documentos sem data. Pautas e inscrições
+  preservam a continuação e a orientação para consultar usos da palavra.
+  A listagem histórica da Câmara aceita a resposta maior antes do corte.
+- Em requerimentos de CPI, confira `situacaoFonte`. Uma resposta sem corpo não
+  comprova inexistência e pode ser consultada novamente. Discursos preservam
+  resultados de períodos disponíveis com aviso de cobertura parcial.
+- Na CEAPS, uma máscara não identifica sozinha um fornecedor. Os filtros administrativos
+  examinam valores, preservam as máscaras e distinguem seções e tipos de contratos.
+  Os suprimentos separam totais declarados de somas das linhas. Os percentis não
+  indicam a porcentagem exata de observações até o valor, sobretudo com empates.
+  Arquivos financeiros inválidos e leituras parciais não justificam totais nulos ou zerados.
+
 ## [5.0.2] - 2026-12-25
 
 Em `senado_ecidadania_consultas_votos`, o filtro e o detalhe por UF agora usam a mesma coleta do total da matéria. Se uma UF sair do CSV, seu último valor fica no histórico e deixa de compor a resposta atual. No corte de 24/12/2026, por exemplo, `{"materia":"134775"}` já não inclui o antigo registro `N/INF`.

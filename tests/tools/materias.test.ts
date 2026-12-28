@@ -89,7 +89,8 @@ describe("parseProcessoResumo", () => {
     expect(result.codigo).toBeNull();
     expect(result.idProcesso).toBeNull();
     expect(result.sigla).toBe("");
-    expect(result.numero).toBe(0);
+    expect(result.numero).toBeNull();
+    expect(result.ano).toBeNull();
     expect(result.ementa).toBeNull();
     expect(result.tramitando).toBeNull();
   });

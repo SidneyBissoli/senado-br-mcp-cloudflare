@@ -136,6 +136,16 @@ export async function lastGoodRunAt(db: D1Database, entidade: Entidade): Promise
   return r?.run_at ?? null;
 }
 
+/** Uma única linha do corpus, pela chave primária. Recusa um payload de outra matéria. */
+export async function readCurrentItem(db: D1Database, entidade: Entidade, id: number) {
+  const linha = await db.prepare("SELECT scraped_at, payload_json FROM ecidadania_current WHERE entidade = ? AND entity_id = ?")
+    .bind(entidade, id).first<{ scraped_at: string; payload_json: string }>();
+  if (!linha) return null;
+  const item = JSON.parse(linha.payload_json);
+  if (item?.id !== id) throw new Error("Identificador do corpus divergente");
+  return { item, scrapedAt: linha.scraped_at };
+}
+
 /** Read all current rows for an entity; items are the parsed normalized payloads. */
 export async function readCurrent(
   db: D1Database,
@@ -200,7 +210,7 @@ export async function resolveList(
   staleMaxMin: number,
   liveScrape: () => Promise<any[]>,
   now: Date = new Date(),
-  opts: { fallbackOnStale?: boolean } = {},
+  opts: { fallbackOnStale?: boolean; entityId?: number } = {},
 ): Promise<{ items: any[]; meta: ReadMeta }> {
   const fallbackOnStale = opts.fallbackOnStale ?? true;
   let d1Items: any[] = [];
@@ -209,7 +219,15 @@ export async function resolveList(
 
   if (db) {
     try {
-      const cur = await lerD1ComRetentativa(`readCurrent:${entidade}`, () => readCurrent(db, entidade));
+      // A busca histórica exata deve continuar indexada mesmo sem a projeção diária.
+      const cur = await lerD1ComRetentativa(`readCurrent:${entidade}`, async () => {
+        if (opts.entityId === undefined) return { ...await readCurrent(db, entidade), semCorrespondencia: false };
+        const linha = await readCurrentItem(db, entidade, opts.entityId);
+        // Ausência do código num acervo existente e acervo vazio têm avisos diferentes.
+        const semCorrespondencia = !linha && !!await db.prepare("SELECT 1 FROM ecidadania_current WHERE entidade = ? LIMIT 1")
+          .bind(entidade).first();
+        return { items: linha ? [linha.item] : [], lastScrapedAt: linha?.scrapedAt ?? null, semCorrespondencia };
+      });
       d1Items = cur.items;
       const goodRunAt = await lerD1ComRetentativa(`lastGoodRunAt:${entidade}`, () => lastGoodRunAt(db, entidade));
       // Corpus entities (fallbackOnStale:false) take freshness from the corpus 'ok' run ONLY: with no
@@ -218,6 +236,11 @@ export async function resolveList(
       // as fresh. NULL → stale → the corpus is served flagged below. Other entities keep the row-max
       // fallback (their 'ok' runs and rows advance together every 2h).
       lastScrapedAt = fallbackOnStale ? (goodRunAt ?? cur.lastScrapedAt) : goodRunAt;
+      if (cur.semCorrespondencia) {
+        const velha = isStale(lastScrapedAt, staleMaxMin, now);
+        return { items: [], meta: { fonte: velha ? "d1-stale" : "d1", lastScrapedAt, possivelDesatualizacao: velha,
+          ...(velha && { motivo: "corpus-desatualizado" }) } };
+      }
       if (d1Items.length > 0 && !isStale(lastScrapedAt, staleMaxMin, now)) {
         return { items: d1Items, meta: { fonte: "d1", lastScrapedAt, possivelDesatualizacao: false } };
       }

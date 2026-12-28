@@ -57,7 +57,7 @@ export function toolError(message: string, classe: ErrorClass, isRetryable = fal
  * Avoids the repetitive `e instanceof Error ? e.message : "..."` pattern.
  * Keep exception text and `sufixo` in the response only. They can include query data.
  */
-export function errorFrom(e: unknown, fallbackMessage: string, sufixo = "") {
+export function errorFrom(e: unknown, fallbackMessage: string, sufixo = "", orientacao?: string) {
   const message = e instanceof Error ? e.message : fallbackMessage;
   const retryable = e instanceof Error && "retryable" in e && typeof (e as any).retryable === "boolean"
     ? (e as any).retryable
@@ -76,7 +76,7 @@ export function errorFrom(e: unknown, fallbackMessage: string, sufixo = "") {
   const espera = retryable && e instanceof Error && "retryAfterSeconds" in e &&
     typeof e.retryAfterSeconds === "number" && Number.isSafeInteger(e.retryAfterSeconds) && e.retryAfterSeconds > 0
     ? e.retryAfterSeconds : undefined;
-  return anexarClasse(envelopeDeErro(message + sufixo, retryable, hint, espera), e);
+  return anexarClasse(envelopeDeErro(message + sufixo, retryable, orientacao ?? hint, espera), e);
 }
 
 export function toolResult(data: unknown) {

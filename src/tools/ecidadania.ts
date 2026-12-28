@@ -14,7 +14,7 @@ import { cabecalhoDePagina } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
-import { errorFrom } from "../utils/validation.js";
+import { errorFrom, toolError } from "../utils/validation.js";
 import {
   leituraDoCache,
   provenanceEcidadania,
@@ -516,13 +516,38 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   }
 
   function ecidadaniaError(e: unknown) {
-    // Mesmo caminho de toda tool (errorFrom: log cru, classe pelo TIPO da exceção via
-    // anexarClasse); o sufixo tranquilizador vai só na mensagem que o cliente lê.
-    return errorFrom(
-      e,
-      "Erro ao acessar e-Cidadania",
-      ". As demais funcionalidades (senadores, matérias, votações) continuam operacionais.",
+    return errorFrom(e, "Erro ao acessar e-Cidadania");
+  }
+
+  async function lerVotos(uf?: string, codigo?: number) {
+    const c3 = await acervoDaC3(db, corpusStaleMaxMin(), uf, codigo);
+    const { items, meta } = c3 ?? await resolveList(
+      db, "consultas_votos", corpusStaleMaxMin(), async () => [],
+      undefined, { ...CORPUS_RESOLVE, entityId: codigo },
     );
+    return { items: items as ConsultaVotoResumo[], meta, c3 };
+  }
+
+  // A consulta ao vivo não lê o placar histórico. Só orientar o leitor quando o código
+  // constar no arquivo. O erro, sua classe e a política de repetição continuam os da origem.
+  async function orientarConsulta(id: number, motivo: "sem-banco" | "falha" | "sem-projecao" | "sem-item") {
+    const causa = {
+      "sem-banco": "Este canal não tem a cópia local.",
+      "falha": "A leitura da cópia local falhou.",
+      "sem-projecao": "A cópia diária está incompleta ou sem metadados.",
+      "sem-item": "A consulta não consta na cópia diária.",
+    }[motivo];
+    const inicio = `Detalhe da consulta ${id} indisponível. ${causa}`;
+    if (motivo === "sem-banco" || motivo === "falha") return inicio;
+    const { items, meta } = await lerVotos(undefined, id);
+    const voto = items[0];
+    if (!voto || voto.totalVotos == null || !voto.referencePeriod || !/^\d{4}-\d{2}-\d{2}$/.test(voto.referencePeriod)) {
+      return inicio + " Não foi possível confirmar votos históricos com data de referência.";
+    }
+    const rota = server.toolProfile === "openai-app" ? "No catálogo completo, use" : "Use";
+    return inicio + ` Há votos históricos de ${voto.referencePeriod}. ` +
+      (meta.possivelDesatualizacao ? "A cópia pode estar desatualizada. " : "") +
+      `${rota} senado_ecidadania_consultas_votos com materia="${id}". O arquivo não confirma autoria, situação ou placar atual.`;
   }
 
   // G1. senado_ecidadania_listar_consultas
@@ -565,8 +590,13 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           consultaInteiraDaC3(db, params.id, corpusStaleMaxMin()),
           materiasOficiaisDaC3(db, "consultas", params.id),
         ]);
-        if (c3) {
+        if ("linha" in c3) {
           const detalhe = { ...consultaDetalheDaC3(c3.linha, c3.serie), ...campoDasMateriasOficiais(oficiais) };
+          const avisos = [
+            !c3.linha.origemDetalhe && "Detalhe parcial. A cópia diária contém apenas o resumo desta consulta.",
+            c3.meta.possivelDesatualizacao && "A cópia diária pode estar desatualizada.",
+          ].filter(Boolean);
+          if (avisos.length) Object.assign(detalhe, { avisoDetalhe: avisos.join(" ") });
           return resultWithProvenance(
             tagUntrustedFields("consultas", detalhe),
             provenanceComVinculos(provenanceDasConsultas(provenanceDoItemC3(c3.linha.url, `consulta=${params.id}`, c3.linha, {
@@ -575,9 +605,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             }, c3.meta.lastScrapedAt)), oficiais),
           );
         }
-        const { value: r, fetchedAt } = await cachedFetchWithMeta("ecidadania_consulta_v2", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
+        const leitura = await cachedFetchWithMeta("ecidadania_consulta_v2", { id: params.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () =>
           obterConsultaInternal(params.id),
-        );
+        ).catch(async (erro: unknown) => {
+          const dica = await orientarConsulta(params.id, c3.motivo).catch(() => undefined);
+          return errorFrom(erro, "Erro ao acessar e-Cidadania", "", dica);
+        });
+        if ("isError" in leitura) return leitura;
+        const { value: r, fetchedAt } = leitura;
         // Não substituir a última apuração identificada por leitura incompleta.
         if (r.status && r.totalVotos != null) writeDetalheThrough(db, ctx, "consultas", params.id, r);
         const detalhe = { ...buildConsultaDetalheResult(r as Record<string, unknown>), ...campoDasMateriasOficiais(oficiais) };
@@ -1145,24 +1180,16 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const ordem = params.ordem ?? "desc";
         const limite = params.limite ?? 20;
         const uf = params.uf?.toUpperCase();
-        // D3: o acervo da camada 3 (com os votos só da UF pedida, completados depois para a página).
-        const c3 = await acervoDaC3(db, corpusStaleMaxMin(), uf);
-        const { items, meta } = c3 ?? await resolveList(
-          db, "consultas_votos", corpusStaleMaxMin(),
-          async () => [], // sem fonte ao vivo: na 1ª carga (D1 vazio) responde vazio com aviso
-          undefined, CORPUS_RESOLVE,
-        );
-        let arr = items as ConsultaVotoResumo[];
-
-        if (params.materia) {
-          const q = params.materia.trim();
-          if (/^\d+$/.test(q)) {
-            const code = Number(q);
-            arr = arr.filter((v) => v.id === code);
-          } else {
-            const needle = q.toLowerCase();
-            arr = arr.filter((v) => v.materia.toLowerCase().includes(needle) || v.ementa.toLowerCase().includes(needle));
-          }
+        const q = params.materia?.trim() ?? "";
+        const codigo = /^\d+$/.test(q) ? Number(q) : undefined;
+        if (codigo !== undefined && !Number.isSafeInteger(codigo)) {
+          return toolError("Código da matéria inválido por exceder o intervalo de inteiros seguros.", "contrato");
+        }
+        const { items, meta, c3 } = await lerVotos(uf, codigo);
+        let arr = items;
+        if (q && codigo === undefined) {
+          const needle = q.toLowerCase();
+          arr = arr.filter((v) => v.materia.toLowerCase().includes(needle) || v.ementa.toLowerCase().includes(needle));
         }
 
         // Ranking metric: by UF when `uf` is set (and drop matérias without votes there), else aggregate.

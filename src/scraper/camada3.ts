@@ -16,7 +16,7 @@
  * com parâmetros ligados (`?`).
  */
 
-import { avisarFalhaDoD1, lerD1ComRetentativa } from "./store.js";
+import { avisarFalhaDoD1, lerD1ComRetentativa, readCurrentItem } from "./store.js";
 import { ordenarIdeias, type IdeiaDaLista, type OrdemIdeias } from "./ordem-ideias.js";
 import { tabelaC3, TABELA_CONTROLE_C3 } from "./camada3-tabelas.js";
 import {
@@ -366,7 +366,7 @@ const COLS_PROPOSICAO = "id, data, transformadaPor, sexo, parlamentar, parlament
  * Quando as tabelas foram geradas (o mais antigo) e se a cópia vale: todas presentes e com linhas.
  * Null = a camada 3 não está no banco (ou a leitura falhou) → o chamador usa o caminho de antes.
  */
-export async function metaDaC3(db: D1Database | undefined, tabelas: readonly string[], staleMaxMin: number, now = new Date()): Promise<MetaC3 | null> {
+export async function metaDaC3(db: D1Database | undefined, tabelas: readonly string[], staleMaxMin: number, now = new Date(), falhou?: () => void): Promise<MetaC3 | null> {
   if (!db) return null;
   try {
     return await lerD1ComRetentativa("metaDaC3", async () => {
@@ -383,6 +383,7 @@ export async function metaDaC3(db: D1Database | undefined, tabelas: readonly str
       return { fonte: "camada3", lastScrapedAt: geradoEm, possivelDesatualizacao: velha, ...(velha ? { motivo: "camada3-desatualizada" } : {}) };
     });
   } catch (e) {
+    falhou?.();
     avisarFalhaDoD1("metaDaC3", e);
     return null;
   }
@@ -533,13 +534,31 @@ export async function acervoDaC3(
   db: D1Database | undefined,
   staleMaxMin: number,
   uf?: string,
+  codigo?: number,
 ): Promise<(ListaC3<MateriaDoAcervo> & { completar: (itens: MateriaDoAcervo[]) => Promise<MateriaDoAcervo[]> }) | null> {
   const meta = await metaDaC3(db, [T.materias, T.votosUf], staleMaxMin);
   if (!meta || !db) return null;
   try {
     return await lerD1ComRetentativa("acervoDaC3", async () => {
+      const selecionar = `SELECT codigo, materia, ementa, autoria, status, referencePeriod, votosSim, votosNao, totalVotos, url, origem, coletadoEm FROM ${T.materias}`;
+      if (codigo !== undefined) {
+        // Os índices por código já existem. Ler todas as UFs do mesmo corte de uma só vez,
+        // inclusive quando há filtro por UF. Uma matéria projetada prevalece sobre o corpus.
+        const m = await db.prepare(`${selecionar} WHERE codigo = ?`).bind(codigo).first<LinhaMateriaC3>();
+        const items: MateriaDoAcervo[] = [];
+        if (m) {
+          const rs = await db.prepare(`SELECT codigo, uf, sim, nao, desde, ate FROM ${T.votosUf} WHERE codigo = ? AND ate = ?`)
+            .bind(codigo, m.coletadoEm).all<VotosUfC3>();
+          const mapa = votosPorUfDaC3(rs.results ?? [], new Map([[codigo, m.coletadoEm]]));
+          items.push(materiaDaC3(m, mapa.get(codigo) ?? {}));
+        } else {
+          const extra = await readCurrentItem(db, "consultas_votos", codigo);
+          if (extra) items.push({ ...extra.item, origem: "corpus", coletadoEm: extra.scrapedAt });
+        }
+        return { items, meta: { ...meta, itensDoCorpus: m ? 0 : items.length }, completar: async (pagina: MateriaDoAcervo[]) => pagina };
+      }
       const [ms, vs] = await Promise.all([
-        db.prepare(`SELECT codigo, materia, ementa, autoria, status, referencePeriod, votosSim, votosNao, totalVotos, url, origem, coletadoEm FROM ${T.materias}`).all<LinhaMateriaC3>(),
+        db.prepare(selecionar).all<LinhaMateriaC3>(),
         uf ? db.prepare(`SELECT codigo, uf, sim, nao, desde, ate FROM ${T.votosUf} WHERE uf = ?`).bind(uf).all<VotosUfC3>() : Promise.resolve({ results: [] as VotosUfC3[] }),
       ]);
       const daUf = votosPorUfDaC3(vs.results ?? [], new Map(uf ? (ms.results ?? []).map(m => [m.codigo, m.coletadoEm] as const) : []));
@@ -728,24 +747,27 @@ export async function ideiaInteiraDaC3(db: D1Database | undefined, id: number, s
   }
 }
 
-/** Uma consulta da camada 3 com a série de votos, ou null. */
+/** Distingue ausência do item de falha de leitura para orientar a consulta ao portal. */
 export async function consultaInteiraDaC3(
   db: D1Database | undefined,
   id: number,
   staleMaxMin: number,
-): Promise<{ linha: LinhaConsultaC3; serie: PontoVotosC3[]; meta: MetaC3 } | null> {
-  const meta = await metaDaC3(db, [T.consultas, T.serieVotos], staleMaxMin);
-  if (!meta || !db) return null;
+): Promise<{ linha: LinhaConsultaC3; serie: PontoVotosC3[]; meta: MetaC3 }
+  | { motivo: "sem-banco" | "falha" | "sem-projecao" | "sem-item" }> {
+  if (!db) return { motivo: "sem-banco" };
+  let falhou = false;
+  const meta = await metaDaC3(db, [T.consultas, T.serieVotos], staleMaxMin, new Date(), () => { falhou = true; });
+  if (!meta) return { motivo: falhou ? "falha" : "sem-projecao" };
   try {
     return await lerD1ComRetentativa("consultaInteiraDaC3", async () => {
       const linha = await db.prepare(`SELECT ${COLS_CONSULTA} FROM ${T.consultas} WHERE id = ?`).bind(id).first<LinhaConsultaC3>();
-      if (!linha) return null;
+      if (!linha) return { motivo: "sem-item" as const };
       const s = await db.prepare(`SELECT id, voto, votos, desde, ate, leituras, origem FROM ${T.serieVotos} WHERE id = ?`).bind(id).all<PontoVotosC3>();
       return { linha, serie: s.results ?? [], meta };
     });
   } catch (e) {
     avisarFalhaDoD1("consultaInteiraDaC3", e);
-    return null;
+    return { motivo: "falha" };
   }
 }
 

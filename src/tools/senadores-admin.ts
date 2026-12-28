@@ -217,7 +217,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
       ano: z.number().int().min(2008).max(2100).describe("Ano das despesas"),
       modo: z.enum(["por-senador", "por-tipo", "por-mes", "por-fornecedor", "detalhe"]).optional().default("por-senador").describe("Agregação ou detalhe (padrão: por-senador). Ignorado quando estatisticas=true"),
       estatisticas: z.boolean().optional().default(false).describe("Computa estatísticas (min/máx/média/mediana/percentis) + ranking top/bottom sobre todas as despesas filtradas. Use para 'quem gastou mais/menos', 'gasto médio/mediano', 'distribuição', 'ranking'"),
-      agruparPor: z.enum(["senador", "tipo", "mes", "fornecedor"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = maior gastador), cada grupo com sua mini-distribuição. Fornecedores são agrupados por CPF/CNPJ ou, sem documento, pela grafia."),
+      agruparPor: z.enum(["senador", "tipo", "mes", "fornecedor"]).optional().describe("Quando estatisticas=true, ranqueia os grupos por soma decrescente (grupos[0] = maior gastador), cada grupo com sua mini-distribuição. Fornecedores são agrupados por CPF/CNPJ. Com asteriscos, usa a máscara e a grafia. Sem documento, usa a grafia."),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Tamanho das listas top/bottom quando estatisticas=true sem agruparPor (padrão: 10, máx: 100)"),
       mes: z.number().int().min(1).max(12).optional().describe("Filtrar por mês"),
       codSenador: z.number().int().positive().optional().describe("Código inteiro positivo do senador"),

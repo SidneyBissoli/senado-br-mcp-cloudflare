@@ -27,15 +27,26 @@ describe.each(["full", "openai-app"] as const)("Pauta e detalhes do encontro em 
 
   it("reúne as inscrições uma vez por posição, com a indicação de falas omitidas", async () => {
     const orador = Array.from({ length: 43 }, (_, i) => ({ i, nome: "x".repeat(3000) }));
-    const e = { codigo: "10", encontroRealizado: { repetido: "x".repeat(300000) }, oradores: { orador }, usosPalavra: { usoPalavra: [{ codigo: 3 }] } };
+    const e = {
+      codigo: "10",
+      encontroRealizado: {
+        numEncontro: "10",
+        eventoInicio: { codigo: "901" },
+        itensPauta: { repetido: "x".repeat(300000) },
+        usosPalavra: { usoPalavra: [{ codigo: 3 }, { codigo: 4 }] },
+      },
+      oradores: { orador },
+      usosPalavra: { usoPalavra: [{ codigo: 3 }] },
+    };
     const obtidos = [];
     for (let p = 1; p <= 10; p++) {
       const r = await pedir({ encontro: e }, "detalhes", p);
       expect(urls).toHaveLength(p === 1 ? 1 : 0);
-      expect(r.encontro.encontroRealizado).toBeUndefined();
+      expect(r.encontro.encontroRealizado).toEqual({ numEncontro: "10", eventoInicio: { codigo: "901" } });
       expect(r.trecho.inicio).toBe(obtidos.length + 1);
       expect(r.trecho.campo).toBe("oradores.orador");
-      expect(r.usosDaPalavraOmitidos).toBe(1);
+      expect(r.usosDaPalavraOmitidos).toBe(2);
+      expect(r.aviso).toContain("2 usos da palavra");
       expect(r.aviso).toMatch(/usos da palavra/);
       expect(r.aviso.includes("senado_discursos_plenario")).toBe(perfil === "full");
       obtidos.push(...r.encontro.oradores.orador);

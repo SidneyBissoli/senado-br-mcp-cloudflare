@@ -14,9 +14,23 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
   it("mantém a gravação do HTTP 200 sem corpo e a ressalva na primeira página", async () => {
     const [i] = captura("requerimentos_cpi-cpivd").interacoes;
     const r = await chamar(nome, cpi, () => new Response(i.texto, { status: i.status }));
-    expect(r.aviso).toBe(REQUERIMENTOS_CPI_AVISO_VAZIO);
+    expect(r.aviso).toMatch(/sem corpo/i);
+    expect(r.situacaoFonte).toBe("sem_corpo");
+    const recuperado = await chamar(nome, cpi, () => lista(1));
+    expect(urls).toEqual([caminho + "0"]);
+    expect(recuperado.count).toBe(1);
+    expect(recuperado.situacaoFonte).toBe("registros");
     expect(r.provenance.source_url).toBe(i.url);
     expect(r).toMatchObject({ pagina: 0, tamanho: 20, recebidosNaPagina: 0, count: 0, total: null, requerimentos: [] });
+  });
+
+  it("distingue uma coleção vazia válida da falta de corpo", async () => {
+    const r = await chamar(nome, cpi, () => []);
+    expect(r.situacaoFonte).toBe("colecao_vazia");
+    expect(r.aviso).toBe(REQUERIMENTOS_CPI_AVISO_VAZIO);
+    expect(r.total).toBeNull();
+    await chamar(nome, cpi, () => lista(1));
+    expect(urls).toHaveLength(0);
   });
 
   // Nenhuma das páginas preenchidas é uma captura da fonte.
@@ -95,6 +109,18 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
     expect(r).toMatchObject({ tamanho: 5, count: 6, recebidosNaPagina: 6, total: null,
       proximaPaginaPossivel: null, requerimentos: lista(6) });
     expect(r.aviso).toMatch(/excedeu/i);
+  });
+
+  it.each([
+    ["colecao_ausente", () => ({ mensagens: [] })],
+    ["colecao_invalida", () => ({ requerimentos: "ilegível" })],
+    ["json_invalido", () => new Response("{")],
+  ] as const)("explicita o total desconhecido no erro %s e aceita a leitura seguinte", async (situacao, resposta) => {
+    await expect(chamar(nome, cpi, resposta)).rejects.toThrow(
+      new RegExp(`"total":null.*"situacaoFonte":"${situacao}".*"aviso":".*desconhecidos`));
+    const recuperado = await chamar(nome, cpi, () => lista(1));
+    expect(urls).toHaveLength(1);
+    expect(recuperado.count).toBe(1);
   });
 
   it("não confunde JSON inválido nem erro HTTP com o corpo vazio", async () => {

@@ -17,8 +17,8 @@ import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { toolError, errorFrom, buildParams, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
-import { digArrayRoot } from "../utils/upstream-parse.js";
+import { toolError, errorFrom, buildParams, ensureArray, safeInt, normalizeText, codigoPositivo } from "../utils/validation.js";
+import { digArrayRoot, colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
 import { derivadoSe, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND, CACHE_STATIC, CACHE_SEMI_STATIC } from "../types.js";
 import { avisoDeCorte, carimboDaJanela, dataBR, hojeEmBrasilia, excedeUmAno, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
@@ -442,23 +442,24 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
             : `O total cobre ${escopo} em ${hoje}, data de referência padrão.`;
         }
 
-        const { value: response, fetchedAt } = await lerFonteProcesso(baseUrl, path, qp);
-        // Conferir as chaves antes da projeção e do corte, mesmo que a API
-        // ignore um dos filtros. Sem a chave, não afirmar que o total é zero.
-        let linhas = ensureArray(response as Record<string, unknown>[]);
-        if (params.secao !== "relatorias" && (qp.codigoColegiado || qp.idTipoPrazo)) {
-          for (const campo of ["idProcesso", "codigoColegiado", "idTipoPrazo"]) {
-            if (!qp[campo]) continue;
-            if (linhas.some(x => {
-              const v = x?.[campo];
-              return (typeof v !== "number" && typeof v !== "string") || !/^[1-9]\d*$/.test(String(v));
-            })) {
-              return toolError(`Campo indisponível ou inválido na fonte. Não foi possível conferir o filtro ${campo} em todos os registros.`, "fonte");
+        // A API pode ignorar filtros. Confira o recorte antes de guardar a leitura
+        // para que uma resposta inválida não impeça a recuperação na chamada seguinte.
+        const conferir = params.secao !== "relatorias" && (qp.codigoColegiado || qp.idTipoPrazo);
+        const { value: response, fetchedAt } = conferir
+          ? await cachedFetchWithMeta("senado_processo_detalhe", { baseUrl, path, ...qp }, CACHE_ON_DEMAND, async () => {
+            let linhas = colecaoOficial(await upstreamFetch(path, qp, baseUrl), [""], "recorte do processo");
+            for (const campo of ["idProcesso", "codigoColegiado", "idTipoPrazo"]) {
+              if (!qp[campo]) continue;
+              if (linhas.some(x => codigoPositivo(x[campo]) === null)) {
+                throw new RootNotFoundError("recorte do processo",
+                  `Campo indisponível ou inválido na fonte. Não foi possível conferir o filtro ${campo} em todos os registros.`);
+              }
+              linhas = linhas.filter(x => String(x[campo]) === qp[campo]);
             }
-            linhas = linhas.filter(x => String(x[campo]) === qp[campo]);
-          }
-        }
-        const todos = linhas.map(mapper);
+            return linhas;
+          })
+          : await lerFonteProcesso(baseUrl, path, qp);
+        const todos = ensureArray(response as Record<string, unknown>[]).map(mapper);
         const pagina = params.pagina ?? 1;
         const itens = todos.slice((pagina - 1) * limite, pagina * limite);
         const consulta = new URLSearchParams(qp);
@@ -482,6 +483,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           itens,
         }, prov);
       } catch (e) {
+        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
         return errorFrom(e, "Erro ao obter detalhe do processo");
       }
     },

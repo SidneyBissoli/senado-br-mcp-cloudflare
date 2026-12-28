@@ -796,30 +796,38 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         const path = secao === "detalhes"
           ? `/plenario/encontro/${params.codigo}`
           : `/plenario/encontro/${params.codigo}/${secao}`;
-        const { value: encontros, fetchedAt } = await cachedFetchWithMeta(
-          "senado_encontro_plenario", { baseUrl, path, formato: 3 }, CACHE_ON_DEMAND,
+        const { value: { lista, usosDaPalavraOmitidos }, fetchedAt } = await cachedFetchWithMeta(
+          "senado_encontro_plenario", { baseUrl, path, formato: 4 }, CACHE_ON_DEMAND,
           async () => {
             const dados = await upstreamFetch(path, {}, baseUrl);
-            // O detalhe repete pauta e falas em encontroRealizado. Descarte a cópia
-            // antes do cache para não reler a sessão inteira a cada página.
-            return lerEncontros(dados, secao, params.codigo).map(({ encontroRealizado: _omit, ...resto }) => resto);
+            // Alguns usos da palavra aparecem só em encontroRealizado. Conte os
+            // códigos distintos antes de descartar o bloco e preserve os dados da realização.
+            const { podado, codigos } = podarUsosPalavra(lerEncontros(dados, secao, params.codigo));
+            const lista = (podado as Record<string, unknown>[]).map(({ encontroRealizado, ...resto }) => {
+              if (!encontroRealizado || typeof encontroRealizado !== "object") return resto;
+              // A segunda representação da pauta é volumosa. O número e os eventos
+              // da sessão realizada só aparecem neste bloco.
+              const campos = ["codigoEncontroLegislativo", "numEncontro", "dthTerminoPrevista",
+                "codigoEventoInicio", "eventoInicio", "codigoEventoTermino", "eventoTermino", "quantidadesParlamentar"];
+              const metadados = Object.entries(encontroRealizado).filter(([chave]) => campos.includes(chave));
+              return metadados.length ? { ...resto, encontroRealizado: Object.fromEntries(metadados) } : resto;
+            });
+            return { lista, usosDaPalavraOmitidos: codigos.size };
           },
         );
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json", {
           dataset_id: `encontro=${params.codigo}; secao=${secao}`, retrieved_at: fetchedAt,
         });
-        const { podado, codigos } = podarUsosPalavra(encontros);
-        const lista = podado as unknown[];
         const parte = paginaEncontro(lista.length === 1 ? lista[0] : lista, params.pagina);
-        const nota = codigos.size === 0 ? undefined :
-          `${codigos.size} usos da palavra (quem falou e o resumo) foram omitidos. ` +
+        const nota = usosDaPalavraOmitidos === 0 ? undefined :
+          `${usosDaPalavraOmitidos} usos da palavra (quem falou e o resumo) foram omitidos. ` +
           (server.toolProfile === "openai-app"
             ? "Consulte senado_notas_taquigraficas com tipo=sessao e id igual ao código da sessão, se houver notas disponíveis. A lista de discursos exige o perfil completo."
             : "Liste-os em senado_discursos_plenario com a data da sessão. Para o texto integral, use senado_discurso_texto.");
         const aviso = [nota, parte.aviso].filter(Boolean).join(" ");
         return resultWithProvenance({
           codigo: params.codigo, secao, ...parte,
-          ...(codigos.size > 0 && { usosDaPalavraOmitidos: codigos.size }),
+          ...(usosDaPalavraOmitidos > 0 && { usosDaPalavraOmitidos }),
           ...(aviso && { aviso }),
         }, prov);
       } catch (e) {

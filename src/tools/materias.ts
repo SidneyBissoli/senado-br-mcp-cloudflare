@@ -18,7 +18,7 @@ import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { toolError, errorFrom, buildParams, ensureArray, safeInt } from "../utils/validation.js";
+import { toolError, errorFrom, buildParams, ensureArray, codigoPositivo, safeInt } from "../utils/validation.js";
 import { derivado, NOTA_DERIVACAO_POR_PARTIDO, provenanceFor, resultWithProvenance, type FieldSource } from "../utils/provenance.js";
 import { CACHE_ON_DEMAND } from "../types.js";
 import { avisoDeCorte, carimboDaJanela, dataBR, fatiar, hojeEmBrasilia, lerFatias, maisAntigo, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
@@ -33,14 +33,25 @@ function datePart(d: string | null | undefined): string {
   return d ? String(d).split("T")[0] : "";
 }
 
+/** A busca pode trazer só o rótulo. O detalhe também pode publicar "S/NRO" no próprio
+ * campo numero. Respeitar os campos explícitos sem converter um valor inválido em zero. */
+function identificacaoDaMateria(p: { identificacao?: unknown; sigla?: unknown; numero?: unknown; ano?: unknown }) {
+  const identificacao = typeof p.identificacao === "string" ? p.identificacao.trim() || null : null;
+  const m = identificacao?.match(/^(\S+)\s+(\d+|S\/NRO)\/(\d{4})(?=\s|$)/);
+  const numero = p.numero ?? m?.[2];
+  const ano = codigoPositivo(p.ano ?? m?.[3]);
+  return {
+    sigla: (typeof p.sigla === "string" && p.sigla.trim()) || m?.[1] || "",
+    numero: codigoPositivo(typeof numero === "string" ? numero.replace(/^0+/, "") : numero),
+    ano: ano && ano >= 1000 && ano <= 9999 ? ano : null,
+    identificacao,
+  };
+}
+
 /** Parse a /processo search result item (flat camelCase). */
 export function parseProcessoResumo(p: any) {
-  const m = typeof p.identificacao === "string" ? p.identificacao.match(/^(\S+)\s+(\d+|S\/NRO)\/(\d{4})/) : null;
   return {
-    sigla: p.sigla || (m ? m[1] : ""),
-    numero: p.numero == null && m?.[2] === "S/NRO" ? null : safeInt(p.numero ?? m?.[2]),
-    ano: safeInt(p.ano ?? (m ? m[3] : 0)),
-    identificacao: p.identificacao || null,
+    ...identificacaoDaMateria(p),
     dataApresentacao: p.dataApresentacao || null,
     ementa: p.ementa || null,
     autor: typeof p.autoria === "string" ? p.autoria.trim() || null : null,
@@ -187,10 +198,7 @@ export function parseProcessoDetalhe(det: any) {
   return {
     codigo: det.codigoMateria ?? null,
     idProcesso: det.id ?? null,
-    sigla: det.sigla || "",
-    numero: safeInt(det.numero),
-    ano: safeInt(det.ano),
-    identificacao: det.identificacao || null,
+    ...identificacaoDaMateria(det),
     apelido: det.apelido || null,
     autor: autorPrincipal?.autor || null,
     tipoAutor: autorPrincipal?.descricaoTipo || null,
@@ -386,7 +394,7 @@ async function materiasPorPartido(
   const { lidas, falhas } = await lerFatias(fatiar(inicio, fim, "mes"), async (f) => {
     const qp = { ...filtros, dataInicioApresentacao: f.inicio, dataFimApresentacao: f.fim };
     const { value, fetchedAt } = await cachedFetchWithMeta(
-      "senado_materias_por_partido_mes_v3", { baseUrl, ...qp }, CACHE_ON_DEMAND,
+      "senado_materias_por_partido_mes_v4", { baseUrl, ...qp }, CACHE_ON_DEMAND,
       async () => ensureArray(await upstreamFetch("/processo", qp, baseUrl))
         .map(parseProcessoResumo)
         // A fonte pode devolver fora da janela pedida (ver o filtro local da busca comum).
@@ -509,8 +517,13 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
           total: todos.length,
           pagina,
           ...(aviso ? { aviso } : {}),
-          // Zero calado é beco sem saída (ver dicaBuscaVazia).
-          ...(todos.length === 0 && params.palavraChave ? { dica: dicaBuscaVazia(params.palavraChave) } : {}),
+          ...(naoLidos.length ? { partesNaoLidas: naoLidos } : {}),
+          // Uma busca parcial sem registros não permite afirmar que o termo não está no índice.
+          ...(todos.length === 0 && params.palavraChave ? {
+            dica: naoLidos.length
+              ? "Busca incompleta. O total considera só as partes lidas. Repita a busca antes de concluir que não há registros."
+              : dicaBuscaVazia(params.palavraChave),
+          } : {}),
           materias,
         }, prov);
       } catch (e) {
