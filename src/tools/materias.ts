@@ -103,7 +103,7 @@ export function enxugarParaPartidos(p: ReturnType<typeof parseProcessoResumo>): 
     id: p.idProcesso ?? p.codigo ?? p.identificacao,
     sigla: p.sigla,
     partidos,
-    outroAutor: partidos.length === 0 ? (p.autor?.trim() || "(autoria não informada)") : null,
+    outroAutor: partidos.length === 0 && situacaoAutoria !== "indisponivel" ? p.autor : null,
     incompleta: situacaoAutoria === "parcial",
     ...(situacaoAutoria === "indisponivel" && { indisponivel: true }),
     ...(partidos.length && !extrairPartidos(autores[0]).length ? { primeiroSemSigla: true } : {}),
@@ -385,7 +385,7 @@ async function materiasPorPartido(
   const { lidas, falhas } = await lerFatias(fatiar(inicio, fim, "mes"), async (f) => {
     const qp = { ...filtros, dataInicioApresentacao: f.inicio, dataFimApresentacao: f.fim };
     const { value, fetchedAt } = await cachedFetchWithMeta(
-      "senado_materias_por_partido_mes_v2", { baseUrl, ...qp }, CACHE_ON_DEMAND,
+      "senado_materias_por_partido_mes_v3", { baseUrl, ...qp }, CACHE_ON_DEMAND,
       async () => ensureArray(await upstreamFetch("/processo", qp, baseUrl))
         .map(parseProcessoResumo)
         // A fonte pode devolver fora da janela pedida (ver o filtro local da busca comum).

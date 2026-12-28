@@ -4,6 +4,11 @@ const CORTE = /(?:^|\s+)e\s+outr[oa]s\b[.\s…]*$/i;
 
 export function textoDaAutoria(valor: unknown) {
   const texto = typeof valor === "string" ? valor.trim() : "";
+  // A fonte pode publicar uma mensagem no lugar dos nomes. Preservar o texto
+  // original para consulta, sem contá-lo como uma pessoa ou instituição.
+  if (/^autoria não (?:informada|registrada)\.?$/iu.test(texto)) {
+    return { texto, nomes: "", situacaoAutoria: "indisponivel" } as const;
+  }
   const nomes = texto.replace(CORTE, "").replace(/,\s*$/, "").trim();
   const situacaoAutoria = !nomes ? "indisponivel" : CORTE.test(texto) ? "parcial" : "completa";
   return { texto, nomes, situacaoAutoria } as const;
