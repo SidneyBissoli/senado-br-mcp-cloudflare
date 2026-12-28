@@ -8,6 +8,7 @@
  * size guard and are filtered in-Worker.
  */
 
+import { filtrarPorValores } from "../utils/filtro-valores.js";
 import { codigoPositivo, rankingRegistros } from "../utils/ranking-registros.js";
 import { paginarComProjecao } from "../utils/paginar-tamanho.js";
 import type { SenadoToolHost } from "../tool-host.js";
@@ -964,11 +965,7 @@ export function registerServidoresTools(server: SenadoToolHost, admBaseUrl: stri
         );
         // Some adm endpoints (estagiarios) wrap the payload in {statusCode,msg,data};
         // others serve a flat array. unwrapAdmEnvelope handles both.
-        let registros = ensureArray(unwrapAdmEnvelope(response));
-        if (params.filtro) {
-          const f = params.filtro;
-          registros = registros.filter((item: any) => matchesFiltro(JSON.stringify(item), f));
-        }
+        const registros = filtrarPorValores(ensureArray(unwrapAdmEnvelope(response)), params.filtro);
         const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1${path}`, {
           dataset_id: `tabela=${params.tabela}`, retrieved_at: fetchedAt,
         });
