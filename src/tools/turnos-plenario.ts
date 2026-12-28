@@ -46,7 +46,16 @@ export function extrairDeliberacao(texto: string | null) {
   const ultima = linhas.at(-1);
   const encaminhamento = ultima && /^A matéria (vai|retorna|segue) (à Câmara dos Deputados|ao Senado Federal|à promulgação|à sanção)\.$/i.test(ultima)
     ? ultima : null;
+  // Mostrar a decisão de cada turno e o destino juntos, sem inventar
+  // quórum, aprovação definitiva ou um placar quando a linha é ambígua.
+  const sinteseTurnos = !ambiguo && turnos.length > 1
+    ? turnos.map(({ turno, resultado, placar }) => {
+        const voto = placar ? ` (${placar.sim} sim, ${placar.nao} não)` : "";
+        return `${turno}º turno — ${resultado.split(" ", 1)[0]}${voto}.`;
+      }).concat(encaminhamento ? [encaminhamento] : []).join(" ")
+    : null;
   return {
+    ...(sinteseTurnos && { sinteseTurnos }),
     ...(!ambiguo && turnos.length > 0 && { turnos }),
     ...(encaminhamento && { encaminhamento }),
   };

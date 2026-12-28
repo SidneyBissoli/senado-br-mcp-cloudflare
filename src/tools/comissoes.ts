@@ -440,7 +440,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E1. senado_listar_comissoes
   server.tool(
     "senado_listar_comissoes",
-    "Lista colegiados ativos do Senado (SF) e do Congresso (CN). `count` soma todos os colegiados filtrados e `porCasaETipo` separa as espécies. `tipo` é amplo e inclui subcomissões. Para contar só as comissões permanentes do Senado use casa=SF e especie='Comissão Permanente'. Cada item traz codigo, sigla, nome, tipo, casa e ativa. Use a sigla e a Casa em senado_obter_comissao.",
+    "Lista colegiados ativos do Senado (SF) e do Congresso (CN). Envie só os filtros, sem `limite` ou `pagina`. `count` soma todos os colegiados filtrados e `porCasaETipo` separa as espécies. `tipo` é amplo e inclui subcomissões. Para contar só as comissões permanentes do Senado use casa=SF e especie='Comissão Permanente'. Cada item traz codigo, sigla, nome, tipo, casa e ativa. Use a sigla e a Casa em senado_obter_comissao.",
     {
       tipo: z.enum(["permanente", "temporaria", "cpi", "mista"]).optional().describe("Tipo: permanente, temporaria, cpi, mista"),
       casa: z.enum(["SF", "CN"]).optional().describe("SF para Senado, CN para Congresso"),
@@ -548,7 +548,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E3. senado_reunioes_comissao
   server.tool(
     "senado_reunioes_comissao",
-    "Lista reuniões de uma comissão (pela `sigla`) num intervalo `dataInicio`/`dataFim` (YYYYMMDD) de até 31 datas inclusivas. Sem datas, usa 14 dias até hoje em Brasília. Com uma só ponta, inclui 14 datas a partir do início ou até o fim. Sem reuniões, confira o aviso sobre a cobertura da agenda. Cada dia que a fonte não entregar aparece em `diasNaoLidos`, com `aviso`. Retorna `{ sigla, periodo, count, reunioes, agendaPrevista?, diasNaoLidos?, aviso? }`, cada reunião com `codigo`, `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. `reunioes` traz só as de até hoje; quando o período chega ao futuro, as marcadas para depois de hoje vêm à parte em `agendaPrevista` (`count`, `reunioes`, `aviso`) — são previsão e podem mudar. Descubra a `sigla` via `senado_listar_comissoes`; use o `codigo` retornado em `senado_reuniao_comissao` para os detalhes da pauta.",
+    "Lista reuniões sem `limite` ou `pagina`. Informe a comissão pela `sigla` num intervalo `dataInicio`/`dataFim` (YYYYMMDD) de até 31 datas inclusivas. Sem datas, usa 14 dias até hoje em Brasília. Com uma só ponta, inclui 14 datas a partir do início ou até o fim. Sem reuniões, confira o aviso sobre a cobertura da agenda. Cada dia que a fonte não entregar aparece em `diasNaoLidos`, com `aviso`. Retorna `{ sigla, periodo, count, reunioes, agendaPrevista?, diasNaoLidos?, aviso? }`, cada reunião com `codigo`, `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. `reunioes` traz só as de até hoje; quando o período chega ao futuro, as marcadas para depois de hoje vêm à parte em `agendaPrevista` (`count`, `reunioes`, `aviso`) — são previsão e podem mudar. Descubra a `sigla` via `senado_listar_comissoes`; use o `codigo` retornado em `senado_reuniao_comissao` para os detalhes da pauta.",
     {
       sigla: z.string().min(2).describe("Sigla da comissão"),
       dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Data início (YYYYMMDD)"),

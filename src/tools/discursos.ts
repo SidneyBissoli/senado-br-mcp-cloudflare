@@ -281,7 +281,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I2. senado_discursos_plenario
   server.tool(
     "senado_discursos_plenario",
-    "Lista pronunciamentos do plenário por período (dataInicio e dataFim em YYYYMMDD). total inclui todas as intervenções nos períodos lidos. Para contar apenas o tipo Discurso, consulte porTipoUsoPalavra, calculado antes da paginação. Tipo ausente fica nulo. Confira periodosLidos, periodosNaoLidos e aviso. count é o tamanho da página de discursos, com limite padrão 20 e máximo 35. Cada item identifica tipoUsoPalavra, autor, data, resumo, indexação e link quando disponíveis. Para a íntegra individual use codigo em senado_discurso_texto. Para as notas da sessão use codigoSessao como id em senado_notas_taquigraficas. Para pronunciamentos de um parlamentar use senado_discursos_senador.",
+    "Lista até 35 pronunciamentos do plenário por página (dataInicio e dataFim em YYYYMMDD). Siga `argumentosProximaPagina` até null. total inclui todas as intervenções nos períodos lidos. Para contar apenas o tipo Discurso, consulte porTipoUsoPalavra, calculado antes da paginação. Tipo ausente fica nulo. Confira periodosLidos, periodosNaoLidos e aviso. count é o tamanho da página de discursos, com limite padrão 20 e máximo 35. Cada item identifica tipoUsoPalavra, autor, data, resumo, indexação e link quando disponíveis. Para a íntegra individual use codigo em senado_discurso_texto. Para as notas da sessão use codigoSessao como id em senado_notas_taquigraficas. Para pronunciamentos de um parlamentar use senado_discursos_senador.",
     {
       dataInicio: z.string().regex(/^\d{8}$/).describe("Data início (YYYYMMDD)"),
       dataFim: z.string().regex(/^\d{8}$/).describe("Data fim (YYYYMMDD)"),
@@ -306,7 +306,9 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
         );
         if (lidas.length === 0 && falhas.length > 0) throw falhas[0].erro;
         const todos = lidas.flatMap(({ valor }) => valor.value);
-        const { discursos, ...pagina } = paginarDiscursos(todos, params.limite ?? 20, params.pagina ?? 1);
+        const limite = params.limite ?? 20;
+        const { discursos, ...pagina } = paginarDiscursos(todos, limite, params.pagina ?? 1);
+        const temMais = pagina.pagina * limite < todos.length;
         const leituras = lidas.map(({ valor, fatia }) => ({ ...valor, fatia, caminho: caminho(fatia) + ".json" }));
         const { prov, recorte } = fontesDasFalas(baseUrl, leituras, falhas.length > 0,
           carimboDaJanela(params.dataInicio, params.dataFim),
@@ -315,6 +317,8 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           {
             periodo: { dataInicio: params.dataInicio, dataFim: params.dataFim },
             ...pagina,
+            temMais, proximaPagina: temMais ? pagina.pagina + 1 : null,
+            argumentosProximaPagina: temMais ? { ...params, limite, pagina: pagina.pagina + 1 } : null,
             ...contarFalas(todos, "discursos"),
             discursos,
             ...recorte,

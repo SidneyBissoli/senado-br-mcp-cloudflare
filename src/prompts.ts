@@ -32,7 +32,7 @@ export function buildTramitacaoMateria(sigla: string, numero: string, ano: strin
     "Passos:",
     `1. Localize a matéria com \`senado_buscar_materias\` (\`sigla: "${sigla}"\`, \`numero: ${numero}\`, \`ano: ${ano}\`) e pegue o \`codigo\` (codigoMateria).`,
     "2. Chame `senado_obter_materia` com `secao: \"detalhe\"` para situação atual, autor, relator e ementa.",
-    "3. Chame `senado_obter_materia` com `secao: \"tramitacao\"` para o histórico cronológico de movimentações.",
+    "3. Chame `senado_obter_materia` com `secao: \"tramitacao\"` para o histórico. A página 1 traz o bloco mais recente. Copie argumentosProximaPagina até null, mantendo o limite. Reúna os blocos por trecho.inicio crescente.",
     "4. (Opcional) `secao: \"textos\"` para os documentos/pareceres.",
     "5. Resuma: o que a matéria propõe, onde está hoje, relator, e os marcos recentes da tramitação.",
   ].join("\n");

@@ -6,6 +6,15 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-28
+
+O DataSenado adota os contratos atuais nos dois perfis e dispensa retrocompatibilidade com clientes MCP antigos. Atualize o catálogo. As bases e os leitores de dados conservam seus formatos.
+
+- Use a entrada de continuação completa em `argumentosProximaPagina` quando disponível. A paginação de matérias e processos indica em `trecho` as posições inclusivas da lista. Na tramitação da PEC 45/2019 com 176 informes e limite 120, os blocos trazem 57 a 176 e 1 a 56, nessa ordem. Mudar o limite para 100 na segunda página repete 20 informes. A consulta é aberta novamente em cada página. Se a fonte mudar, recomece.
+- Para `senado_resultado_plenario`, confira `totalPaginas` e siga a continuação inclusive em sessões divididas. Ao resumir uma matéria, preserve o último turno e o destino quando constarem do texto oficial. `sinteseTurnos` reúne decisões explícitas de dois turnos. O campo `resultado` conserva o texto original.
+- Em `senado_vetos`, diferencie a lista de `{"ano":2019,"apuracao":true}`. Os totais anuais se repetem nas páginas. Cite uma vez e confira `totaisCompletos`. O serviço confere a soma na apuração e valida os placares das consultas públicas, inclusive os limites inferiores conhecidos por UF. Dados ausentes continuam desconhecidos.
+- Os parâmetros continuam estritos. Leia a orientação em português na rejeição de entrada. Para votos históricos, envie `materia` como texto. Para ideias por data de proposta, use `ordenarPor="data"`. Para os três maiores fornecedores na CEAPS, use `limiteGrupos=3`. Respeite os limites de 35 discursos por senador, 25 votações de comissão e 80 vetos. Listar comissões e consultar reuniões dispensam `limite`.
+
 ## [6.1.0] - 2026-12-28
 
 Atualize o catálogo MCP dos dois perfis. O DataSenado dispensa a compatibilidade com clientes antigos. O acervo persistido continua legível.

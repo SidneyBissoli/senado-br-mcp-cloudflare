@@ -11,6 +11,7 @@
 import { lerAutoriaResumo } from "../utils/autoria-resumo.js";
 import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { paginar } from "../utils/paginar.js";
+import { AJUDA_PAGINA_PROCESSO, paginaProcesso } from "./pagina-processo.js";
 import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
@@ -245,7 +246,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
   // C1. senado_search_processos
   server.tool(
     "senado_search_processos",
-    "Busca processos legislativos no endpoint v3 `/processo` (parâmetros complementares ao `senado_buscar_materias`). Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `autoria` (compactada), `situacaoAutoria`, `autoresIdentificados` (mínimo se parcial), `totalAutores` (nulo se parcial ou indisponível), `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. Para detalhes, passe o `id` retornado como `idProcesso` em `senado_obter_processo`, por exemplo {\"idProcesso\":8503515}. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
+    "Busca processos por filtros estruturados. Para buscar por tema, envie palavraChave a senado_buscar_materias. senado_search_processos não aceita esse parâmetro. Retorna `{ count, total, pagina, aviso?, processos }`, cada item com `id`, `codigoMateria`, `identificacao`, `ementa`, `tipoDocumento`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `autoria` (compactada), `situacaoAutoria`, `autoresIdentificados` (mínimo se parcial), `totalAutores` (nulo se parcial ou indisponível), `tramitando` (boolean) e `normaGerada`. É obrigatório ao menos um filtro (sigla, número, ano, autor ou período). Paginado por `limite` (padrão 20, máx. 100) e `pagina`, com `aviso` ao truncar. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro vale até 24 meses. " + AJUDA_PAGINA_PROCESSO + " Se houver partesNaoLidas, reinicie na página 1 após a recuperação. Para detalhes, passe o `id` retornado como `idProcesso` em `senado_obter_processo`, por exemplo {\"idProcesso\":8503515}. Ex.: `{ sigla: 'PL', ano: 2025, dataInicioApresentacao: '2025-03-01' }` (datas em YYYYMMDD ou ISO).",
     {
       sigla: z.string().optional().describe("Sigla do tipo de processo (ex: PL, PEC). Para requerimentos use \"requerimentos\": traz TODOS (RQS, REQ, RQN e as siglas históricas de cada comissão, até 2018)."),
       numero: z.number().int().optional().describe("Número do processo"),
@@ -257,7 +258,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
       dataInicioApresentacao: z.string().optional().describe("Data início da apresentação (YYYYMMDD ou YYYY-MM-DD)"),
       dataFimApresentacao: z.string().optional().describe("Data fim da apresentação (YYYYMMDD ou YYYY-MM-DD)"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Máximo de processos por página (padrão 20, máx. 100)"),
-      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1). Copie argumentosProximaPagina até null, preservando filtros e limite."),
     },
     async (params) => {
       try {
@@ -284,9 +285,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         const { itens, fetchedAt, naoLidos } = await lerProcessos(qp, plano, baseUrl);
         const todos = itens.map(parseProcessoResumo);
         const corte = ordenarBusca(todos, qp);
-        const limite = params.limite ?? 20;
-        const pagina = params.pagina ?? 1;
-        const processos = todos.slice((pagina - 1) * limite, pagina * limite);
+        const { itens: processos, ...pagina } = paginaProcesso(todos, params, 20);
         const di = ensureISODate(params.dataInicioApresentacao);
         const df = ensureISODate(params.dataFimApresentacao);
         const recorte = recorteApresentacao(qp, plano);
@@ -297,12 +296,11 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         const avisoAutoria = processos.some(p => p.totalAutores === null)
           ? "Autoria parcial ou indisponível nesta página. A contagem de autores identificados, quando presente, é um mínimo."
           : "";
-        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, corte.data, "processos", pagina, corte.criterio), avisoAutoria]
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, pagina.limite, corte.data, "processos", pagina.pagina, corte.criterio), avisoAutoria]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
-          count: processos.length,
-          total: todos.length,
-          pagina,
+          ...pagina,
+          ...(naoLidos.length ? { partesNaoLidas: naoLidos } : {}),
           ...(aviso ? { aviso } : {}),
           processos,
         }, derivadoSe(prov, processos.length > 0,
@@ -316,7 +314,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
   // C2. senado_obter_processo
   server.tool(
     "senado_obter_processo",
-    "Obtém detalhes do processo usando `idProcesso`. Exemplo para a PEC 45/2019, {\"idProcesso\":8503515}. Retorna um objeto com `id`, `codigoMateria`, `identificacao`, `sigla`, `numero`, `ano`, `objetivo`, `ementa`, `tipoConteudo`, `dataApresentacao`, `autoria`, `indexacao`, `urlDocumento`, `tramitando` (boolean) e o estado atual do processo: `situacaoAtual` (+`siglaSituacaoAtual`/`dataSituacaoAtual`), `deliberacao` (data, tipo, destino) e `normaGerada` (quando o processo virou norma). Use `autoriaIniciativa` para os proponentes e `autoriaDocumento` para o texto. `autoria` é o resumo do documento indicado em `origemAutoria`. Não deduza uma lista ausente da outra. Obtenha o `idProcesso` antes via `senado_search_processos` ou `senado_buscar_materias`; para emendas, relatorias ou prazos use `senado_processo_detalhe` (parâmetro `secao`).",
+    "Obtém detalhes do processo usando `idProcesso`. Exemplo para a PEC 45/2019, {\"idProcesso\":8503515}. Retorna um objeto com `id`, `codigoMateria`, `identificacao`, `sigla`, `numero`, `ano`, `objetivo`, `ementa`, `tipoConteudo`, `dataApresentacao`, `autoria`, `indexacao`, `urlDocumento`, `tramitando` (boolean) e o estado atual do processo: `situacaoAtual` (+`siglaSituacaoAtual`/`dataSituacaoAtual`), `deliberacao` (data, tipo, destino) e `normaGerada` (quando o processo virou norma). Use `autoriaIniciativa` para os proponentes e `autoriaDocumento` para o texto. `autoria` é o resumo do documento indicado em `origemAutoria`. Não deduza uma lista ausente da outra. Use o campo id de senado_search_processos ou idProcesso de senado_buscar_materias como idProcesso. Para emendas, relatorias ou prazos use `senado_processo_detalhe` (parâmetro `secao`).",
     {
       idProcesso: z.number().int().positive().describe("Use idProcesso, por exemplo 8503515 para a PEC 45/2019. O código da matéria é outra chave."),
     },
@@ -349,11 +347,11 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
       "`relatorias` → relatorias designadas (`idProcesso`, `processo`, `relator`, `partido`, `uf`, `tipoRelator`, `comissao`, `dataDesignacao`, `dataDestituicao`, `motivoEncerramento`; aceita `codigoParlamentar`/`codigoColegiado`/`dataReferencia`); " +
       "`prazos` → prazos regimentais/constitucionais (registros da API com `idProcesso`, `codigoColegiado` e `idTipoPrazo` quando disponíveis. Aceita filtros de colegiado, tipo e `dataReferencia`). " +
       "Todos aceitam `idProcesso` e/ou `codigoMateria` e período `dataInicio`/`dataFim` (YYYYMMDD ou ISO) — informe pelo menos um filtro. Retorna `{ secao, count, total, pagina, aviso?, itens }`, paginado por `limite` (padrão e máx. 100) e `pagina`. " +
-      "Obtenha o `idProcesso` via `senado_search_processos`; tipos de prazo via `senado_tabelas_processo`. Ex.: `{ secao: 'emendas', codigoMateria: 137999 }` ou `{ secao: 'relatorias', codigoParlamentar: 4994, dataReferencia: '2025-06-01' }`.",
+      AJUDA_PAGINA_PROCESSO + " Use o id de senado_search_processos como idProcesso. Tipos de prazo em senado_tabelas_processo. Ex.: `{ secao: 'emendas', codigoMateria: 137999 }` ou `{ secao: 'relatorias', codigoParlamentar: 4994, dataReferencia: '2025-06-01' }`.",
     {
       secao: z.enum(["emendas", "relatorias", "prazos"]).describe("Qual aspecto detalhar: emendas, relatorias ou prazos"),
-      idProcesso: z.number().int().positive().optional().describe("ID do processo"),
-      codigoMateria: z.number().int().positive().optional().describe("Código legado da matéria"),
+      idProcesso: z.number().int().positive().optional().describe("Use o id de senado_search_processos ou o idProcesso de senado_buscar_materias. Exemplo para a PEC 45/2019, 8503515."),
+      codigoMateria: z.number().int().positive().optional().describe("Use o codigo de senado_buscar_materias. Exemplo para a PEC 45/2019, 158930."),
       codigoParlamentarAutor: z.number().int().optional().describe("Só em secao=emendas: código do parlamentar AUTOR da emenda (em outra seção é recusado)"),
       codigoParlamentar: z.number().int().optional().describe("Só em secao=relatorias: código do parlamentar RELATOR (para emendas de um parlamentar use codigoParlamentarAutor; em outra seção é recusado)"),
       codigoColegiado: z.number().int().positive().optional().describe("Código do colegiado da apresentação da emenda, da relatoria ou do prazo"),
@@ -362,7 +360,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
       dataInicio: z.string().optional().describe("A partir desta data (YYYYMMDD ou YYYY-MM-DD)"),
       dataFim: z.string().optional().describe("Até esta data (YYYYMMDD ou YYYY-MM-DD)"),
       limite: z.number().int().min(1).max(100).optional().default(100).describe("Máximo de registros por página (padrão e máx. 100)"),
-      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1). Copie argumentosProximaPagina até null, preservando filtros e limite."),
     },
     async (params) => {
       try {
@@ -383,8 +381,6 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
             "contrato",
           );
         }
-        const limite = params.limite ?? 100;
-
         let path: string;
         let qp: Record<string, string>;
         let mapper: (x: any) => any;
@@ -460,8 +456,10 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           })
           : await lerFonteProcesso(baseUrl, path, qp);
         const todos = ensureArray(response as Record<string, unknown>[]).map(mapper);
-        const pagina = params.pagina ?? 1;
-        const itens = todos.slice((pagina - 1) * limite, pagina * limite);
+        // Fixe na continuação a data de referência que esta consulta adotou
+        // implicitamente. Preserve a grafia original das datas explícitas.
+        const entrada = !dref && qp.dataReferencia ? { ...params, dataReferencia: qp.dataReferencia } : params;
+        const { itens, ...pagina } = paginaProcesso(todos, entrada, 100);
         const consulta = new URLSearchParams(qp);
         consulta.sort();
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json?" + consulta.toString(), {
@@ -473,12 +471,10 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           reference_period: di && df ? carimboDaJanela(di, df) : qp.dataReferencia || recorte || di || df || undefined,
           retrieved_at: fetchedAt,
         });
-        const aviso = [recorte, avisoDeCorte(todos, limite, dataDoDetalhe(params.secao), "registros", pagina)].filter(Boolean).join(" ");
+        const aviso = [recorte, avisoDeCorte(todos, pagina.limite, dataDoDetalhe(params.secao), "registros", pagina.pagina)].filter(Boolean).join(" ");
         return resultWithProvenance({
           secao: params.secao,
-          count: itens.length,
-          total: todos.length,
-          pagina,
+          ...pagina,
           ...(aviso ? { aviso } : {}),
           itens,
         }, prov);

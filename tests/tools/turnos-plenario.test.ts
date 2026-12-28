@@ -30,7 +30,7 @@ it.each(["Sim: 0", "Total: 3", "Presidente: 0"])("recusa campo repetido no placa
 
 it("não atribui placar inconsistente ou turno ambíguo", () => {
   expect(extrairDeliberacao(decisao + "\n" + nominal.replace("Total: 61", "Total: 50")).turnos?.[0].placar).toBeNull();
-  expect(extrairDeliberacao([decisao, nominal, decisao, nominal].join("\n")).turnos).toBeUndefined();
+  expect(extrairDeliberacao([decisao, nominal, decisao, nominal].join("\n"))).toEqual({});
   expect(extrairDeliberacao(decisao + " Haverá segundo turno.").turnos).toBeUndefined();
   expect(extrairDeliberacao("Resultado: Aprovado requerimento em primeiro turno.\n" + nominal).turnos).toBeUndefined();
 });
@@ -48,6 +48,7 @@ describe.each(["full", "openai-app"] as const)("Resultados estruturados no perfi
       .find((i: any) => Number(i.codigoMateria) === 166999 && i.textoResultado);
     expect(item.resultado).toBe(publicado.textoResultado);
     expect(item.encaminhamento).toBe(destino);
+    expect(item.sinteseTurnos).toBe("1º turno — Aprovada (59 sim, 1 não). 2º turno — Aprovada (63 sim, 0 não). " + destino);
     expect(item.turnos).toMatchObject([
       { turno: 1, placar: { sim: 59, nao: 1, abstencao: 0, presidente: 1, total: 61 } },
       { turno: 2, placar: { sim: 63, nao: 0, abstencao: 0, presidente: 1, total: 64 } },

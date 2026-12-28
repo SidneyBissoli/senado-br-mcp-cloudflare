@@ -44,6 +44,7 @@ import type { Env } from "./types.js";
 import type { SenadoToolHost } from "./tool-host.js";
 import { announceServedVersions } from "./discover.js";
 import { anexarAvisoDeParametros, padroesDoEsquema, parametrosSemEfeito } from "./utils/parametros-de-modo.js";
+import { entradaEstrita } from "./utils/entrada-estrita.js";
 
 type ToolCallback = (...args: unknown[]) => Promise<unknown> | unknown;
 
@@ -61,8 +62,8 @@ type ToolCallback = (...args: unknown[]) => Promise<unknown> | unknown;
  * o campo minado é grande: 67 ferramentas, muitas com pares quase homônimos
  * (`codigoSenador`/`codigoParlamentar`, `sigla`/`siglaComissao`).
  *
- * `.strict()` publica `additionalProperties: false` e faz o SDK responder
- * `Unrecognized key: "<nome>"`, que NOMEIA a chave.
+ * A entrada estrita publica `additionalProperties: false`. Só nomes conhecidos
+ * do catálogo podem aparecer na orientação de correção.
  *
  * Vale para TODAS, `search` e `fetch` inclusive. Até a 3.11.0 as duas ficavam
  * abertas por serem contrato da OpenAI; desde o `@sbissoli/mcp-search` 0.9.0
@@ -70,9 +71,6 @@ type ToolCallback = (...args: unknown[]) => Promise<unknown> | unknown;
  * entram por este funil (registerDeepResearchToolsSenado passa a shape) —
  * sem o `.strict()` aqui, a estrição do pacote se perderia na passagem.
  */
-function esquemaDeEntrada(shape: Record<string, unknown>) {
-  return z.object(shape as z.ZodRawShape).strict();
-}
 export function createServer(env: Env, ctx?: ExecutionContext, options: CreateServerOptions = {}): McpServer {
   const toolProfile = options.toolProfile ?? "full";
   const server = new McpServer(
@@ -185,7 +183,7 @@ export function createServer(env: Env, ctx?: ExecutionContext, options: CreateSe
       {
         title: titleForTool(name),
         description,
-        inputSchema: esquemaDeEntrada(shape) as never,
+        inputSchema: entradaEstrita(name, shape as z.ZodRawShape) as never,
         outputSchema: outputSchema as never,
         annotations: {
           title: titleForTool(name),

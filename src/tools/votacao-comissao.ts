@@ -95,7 +95,7 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
   // M1. senado_votacao_comissao (por: comissao | senador | materia)
   server.tool(
     "senado_votacao_comissao",
-    "Lista votações em comissões. O parâmetro `por` (padrão `comissao`) define o eixo da consulta: " +
+    "Lista votações em comissões, no máximo 25 por página. Copie `argumentosProximaPagina` para continuar. O parâmetro `por` (padrão `comissao`) define o eixo da consulta: " +
       "`por: comissao` → exige `siglaComissao`; lista as votações daquela comissão. " +
       "`por: senador` → exige `codigoSenador`; lista os votos do senador em comissões (filtro opcional `comissao`). " +
       "`por: materia` → exige `sigla`, `numero` e `ano` (ex.: PL 2630/2020); lista as votações da proposição em comissões (filtro opcional `comissao`). " +
@@ -183,6 +183,7 @@ export function registerVotacaoComissaoTools(server: SenadoToolHost, baseUrl: st
         });
         return resultWithProvenance({
           por, ...contexto, ...pagina, votacoes: itens,
+          argumentosProximaPagina: pagina.temMais ? { ...params, limite: params.limite ?? 20, pagina: pagina.proximaPagina } : null,
           ...(parcial && { avisoPlacar: "Placar incompleto. Totais ausentes ficam nulos. A lista nominal pode ser parcial ou repetida." }),
           ...(semVoto && { avisoVoto: "Voto individual não confirmado. Falta um registro nominal único com o código consultado e o voto." }),
         }, prov);

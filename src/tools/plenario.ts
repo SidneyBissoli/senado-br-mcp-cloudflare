@@ -170,9 +170,9 @@ const camposDeTexto = ["ementa", "resultado", "parecer", "identificacao"] as con
 type Campo = typeof camposDeTexto[number];
 type TrechoSessao = SessaoResultado & { primeiroItem?: number; totalItens?: number; camposAbreviados?: Campo[] };
 
-// A página com três sessões de dezembro de 2026 ocupa 46.886 caracteres
+// A página com três sessões de dezembro de 2026 ocupa menos de 47.500 caracteres
 // com os turnos e encaminhamentos. Reserve margem para o envelope MCP.
-export const ORCAMENTO_RESULTADO = 47_000;
+export const ORCAMENTO_RESULTADO = 47_500;
 const tamanhoSessao = (s: TrechoSessao) => JSON.stringify({ sessoes: [s] }, null, 2).length;
 
 /** Mantém sessões inteiras sempre que couberem. Uma sessão muito longa continua
@@ -244,7 +244,7 @@ export function paginarResultado(todas: SessaoResultado[], escopo: string, limit
     ...abreviados.map(ref => `Há texto abreviado. Para a íntegra, mantenha a data e o escopo, use integra=${JSON.stringify(ref)} e recomece em pagina=1.`),
   ].filter(Boolean).join(" ");
   return {
-    total: filtradas.length, count: sessoes.length, unidade: "sessões", ...prox, sessoes,
+    total: filtradas.length, count: sessoes.length, unidade: "sessões", totalPaginas: paginas.length, ...prox, sessoes,
     ...(escopo === "mes" && { sessoesSemItensOmitidas: todas.length - filtradas.length }),
     ...(abreviados.length > 0 && { textoAbreviado: true, abreviados }),
     ...(aviso && { aviso }),
@@ -403,6 +403,20 @@ export interface VetoApurado {
   ultimaSessao: string | null;
 }
 
+/** As relações aritméticas não são verificáveis só pelo esquema de tipos. */
+export function conferirTotaisVetos(t: ReturnType<typeof apurarVetos>, apurados: number) {
+  const { vetosTotais, dispositivosVetosParciais, vetosSemTipo, unidadesApuracao } = t;
+  const unidades = vetosTotais + dispositivosVetosParciais;
+  const contagens = [apurados, vetosTotais, dispositivosVetosParciais, vetosSemTipo, unidades,
+    ...Object.values(t.desfechos)];
+  if (!contagens.every(n => Number.isSafeInteger(n) && n >= 0) ||
+      vetosTotais + vetosSemTipo > apurados ||
+      Object.values(t.desfechos).reduce((s, n) => s + n, 0) !== apurados ||
+      unidadesApuracao !== (vetosSemTipo ? null : unidades)) {
+    throw new Error("Contagens incompatíveis na apuração de vetos.");
+  }
+}
+
 /** Totais do ano: vetos por desfecho e dispositivos por situação, sobre os vetos lidos. */
 export function apurarVetos(vetos: VetoApurado[]) {
   const desfechos: Record<DesfechoVeto, number> = {
@@ -506,8 +520,11 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
     ...lista.filter((v) => v.codigo == null).map((v) => v.identificacao ?? "(veto sem código)"),
   ];
   const totais = apurarVetos(apurados);
+  conferirTotaisVetos(totais, apurados.length);
   const { itens: vetos, aviso: avisoDaPagina, ...cabecalho } = paginar(apurados, limite, pagina, "vetos");
+  const prox = continuacao(pagina, pagina * limite < apurados.length);
   const avisos = [
+    apurados.length > limite ? "Os totais abrangem todas as páginas da apuração. Cite-os uma só vez." : "",
     naoLidos.length
       ? `ATENÇÃO: o resultado de ${naoLidos.length} de ${lista.length} vetos não pôde ser lido agora (${naoLidos.join(", ")}); os totais estão INCOMPLETOS. Repita a consulta. Se a cobertura mudar, reinicie na primeira página.`
       : "",
@@ -530,7 +547,8 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
     totalVetos: lista.length,
     vetosApurados: apurados.length,
     totaisCompletos: naoLidos.length === 0,
-    ...continuacao(pagina, pagina * limite < apurados.length),
+    ...prox,
+    argumentosProximaPagina: prox.temMais ? { ano, apuracao: true, limite, pagina: prox.proximaPagina } : null,
     ...totais,
     ...(naoLidos.length ? { naoLidos } : {}),
     ...(avisos ? { aviso: avisos } : {}),
@@ -625,7 +643,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F2. senado_resultado_plenario
   server.tool(
     "senado_resultado_plenario",
-    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. O tamanho pode reduzir a página. Mantenha `limite` ao avançar. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Quando explícitos, leia todos os `turnos` (turno, resultado, placar nominal ou null) e o `encaminhamento`. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`." +
+    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`." +
       (server.toolProfile === "openai-app" ? " A orientação de bancada exige o perfil completo."
         : " Para orientação de bancada use `senado_orientacao_bancada`."),
     {
@@ -658,7 +676,9 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         if (params.integra) {
           const parte = textoDoItem(sessoes, params.integra, params.pagina ?? 1);
           if (!parte) return toolError("Referência de texto não encontrada ou ambígua. Confira a data, a sessão, a posição e o campo.", "nao_encontrado");
-          return resultWithProvenance({ data, escopo, ...parte }, prov);
+          return resultWithProvenance({ data, escopo, ...parte,
+            argumentosProximaPagina: parte.temMais ? { ...params, pagina: parte.proximaPagina } : null,
+          }, prov);
         }
         const pagina = paginarResultado(sessoes, escopo, params.limite ?? 10, params.pagina ?? 1);
         const notas = [
@@ -666,7 +686,11 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           pagina.sessoes.some(s => s.itens.some(i => i.turnos || i.encaminhamento)) &&
             "Turnos, placares e encaminhamento são extraídos de trechos explícitos do resultado publicado.",
         ].filter(Boolean).join(" ");
-        return resultWithProvenance({ data, escopo, ...pagina }, notas ? derivado(prov, notas) : prov);
+        return resultWithProvenance({
+          data, escopo, ...pagina,
+          argumentosProximaPagina: pagina.temMais
+            ? { data: params.data, escopo, limite: params.limite ?? 10, pagina: pagina.proximaPagina } : null,
+        }, notas ? derivado(prov, notas) : prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter resultado do plenário");
       }
@@ -724,7 +748,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F4. senado_vetos
   server.tool(
     "senado_vetos",
-    "Lista vetos presidenciais em apreciação pelo Congresso Nacional, por ano ou por status de tramitação. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Paginado por `limite` (padrão 50, máx. 80) e `pagina` (`aviso` indica que há mais). Use apenas um filtro, por exemplo {\"ano\":2019} ou {\"status\":\"encerrados\"}. Para contar quantos vetos de um ano foram derrubados ou mantidos, use `ano` com `apuracao: true`: o servidor lê o resultado de cada veto e devolve `{ modo: \"apuracao\", totalVetos, desfechos: { derrubado, derrubadoEmParte, mantido, prejudicado, naoApreciado, indeterminado }, comDispositivosNaoApreciados, dispositivos, vetos }`, cada veto com `urlResultado`, `desfecho`, contagem de dispositivos por situação e `ultimaSessao`. O desfecho vem dos dispositivos já votados (derrubar um dispositivo é derrubar o veto naquele ponto; veto parcial com parte derrubada e parte mantida é `derrubadoEmParte`). O `ano` é o do veto (VET nº/ano), não o da sessão que o votou. Na apuração, `unidadesApuracao` soma `vetosTotais` e `dispositivosVetosParciais` apenas dos vetos lidos. Se `vetosSemTipo` for positivo, a soma é null. A apuração faz uma leitura por veto. Confira `totaisCompletos` e `naoLidos` antes de citar totais anuais. Para o resultado detalhado de UM veto (texto de cada dispositivo, PDF nominal) use `senado_resultado_veto`.",
+    "Para listar, use {\"ano\":2019} ou {\"status\":\"encerrados\"}. Para totais anuais, use {\"ano\":2019,\"apuracao\":true}. Cite os totais uma única vez, pois se repetem nas páginas. Limite máximo 80. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Siga `argumentosProximaPagina` até null. O limite padrão é 50. Para contar quantos vetos de um ano foram derrubados ou mantidos, use `ano` com `apuracao: true`: o servidor lê o resultado de cada veto e devolve `{ modo: \"apuracao\", totalVetos, desfechos: { derrubado, derrubadoEmParte, mantido, prejudicado, naoApreciado, indeterminado }, comDispositivosNaoApreciados, dispositivos, vetos }`, cada veto com `urlResultado`, `desfecho`, contagem de dispositivos por situação e `ultimaSessao`. O desfecho vem dos dispositivos já votados (derrubar um dispositivo é derrubar o veto naquele ponto; veto parcial com parte derrubada e parte mantida é `derrubadoEmParte`). O `ano` é o do veto (VET nº/ano), não o da sessão que o votou. Na apuração, `unidadesApuracao` soma `vetosTotais` e `dispositivosVetosParciais` apenas dos vetos lidos. Se `vetosSemTipo` for positivo, a soma é null. A apuração faz uma leitura por veto. Confira `totaisCompletos` e `naoLidos` antes de citar totais anuais. Para o resultado detalhado de UM veto (texto de cada dispositivo, PDF nominal) use `senado_resultado_veto`.",
     {
       ano: z.number().int().min(1990).max(2100).optional().describe("Vetos do ano informado"),
       status: z.enum(["tramitando", "antes-rcn", "encerrados"]).optional().describe("tramitando = pós-RCN 1/2013 em tramitação (padrão); antes-rcn = anteriores à RCN; encerrados = tramitação encerrada"),
@@ -752,13 +776,17 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
               ? "/materia/vetos/encerrados"
               : "/materia/vetos/aposrcn";
         const { value: todos, fetchedAt } = await lerVetos(path, baseUrl);
-        const { itens: vetos, ...pagina } = paginar(todos, params.limite ?? 50, params.pagina ?? 1, "vetos");
+        const limite = params.limite ?? 50;
+        const { itens: vetos, ...pagina } = paginar(todos, limite, params.pagina ?? 1, "vetos");
+        const prox = continuacao(pagina.pagina, pagina.pagina * limite < pagina.total);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           reference_period: params.ano ? String(params.ano) : undefined,
           retrieved_at: fetchedAt,
         });
         return resultWithProvenance({
           ...pagina,
+          temMais: prox.temMais, proximaPagina: prox.proximaPagina,
+          argumentosProximaPagina: prox.temMais ? { ...params, limite, pagina: prox.proximaPagina } : null,
           vetos,
         }, prov);
       } catch (e) {
@@ -798,7 +826,11 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json", {
           dataset_id: `${tipo}=${params.codigo}`, retrieved_at: fetchedAt,
         });
-        return resultWithProvenance({ codigo: params.codigo, tipo, ...paginaDoVeto(response, params.pagina, params.limite) }, prov);
+        const parte = paginaDoVeto(response, params.pagina, params.limite);
+        return resultWithProvenance({
+          codigo: params.codigo, tipo, ...parte,
+          argumentosProximaPagina: parte.temMais ? { ...params, pagina: parte.proximaPagina } : null,
+        }, prov);
       } catch (e) {
         if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
         return errorFrom(e, "Erro ao obter resultado do veto");
@@ -853,6 +885,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         const aviso = [nota, parte.aviso].filter(Boolean).join(" ");
         return resultWithProvenance({
           codigo: params.codigo, secao, ...parte,
+          argumentosProximaPagina: parte.temMais ? { ...params, pagina: parte.proximaPagina } : null,
           ...(secao === "pauta" && { totalItensPauta: quantidade }),
           ...(usosDaPalavraOmitidos > 0 && { usosDaPalavraOmitidos }),
           ...(aviso && { aviso }),

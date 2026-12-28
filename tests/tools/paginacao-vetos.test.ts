@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { fonteLocal, captura } from "../support/fonte-local.js";
 
+import { apurarVetos, conferirTotaisVetos } from "../../src/tools/plenario.js";
+
+it("não publica unidades nem desfechos incompatíveis com as parcelas", () => {
+  const t = { ...apurarVetos([]), vetosTotais: 21, dispositivosVetosParciais: 619, unidadesApuracao: 640 };
+  t.desfechos.mantido = 62;
+  expect(() => conferirTotaisVetos(t, 62)).not.toThrow();
+  expect(() => conferirTotaisVetos({ ...t, unidadesApuracao: 666 }, 62)).toThrow(/incompatíveis/);
+  expect(() => conferirTotaisVetos(t, 61)).toThrow(/incompatíveis/);
+});
+
 describe("C10 no perfil completo", () => {
   const { chamar } = fonteLocal("full");
 
@@ -40,11 +50,13 @@ describe("C10 no perfil completo", () => {
     const fonte = (u: URL) => fontes.get(u.href);
     const lista = await chamar("vetos", { ano: 2019 }, fonte);
     expect(lista.unidadesApuracao).toBeUndefined();
+    expect(lista.argumentosProximaPagina).toMatchObject({ ano: 2019, limite: 50, pagina: 2 });
     const ids = new Set();
     for (const pagina of [1, 2]) {
       const r = await chamar("vetos", { ano: 2019, apuracao: true, pagina }, fonte);
       expect(r).toMatchObject({ pagina, count: pagina === 1 ? 50 : 12, totalVetos: 62, vetosTotais: 21,
         dispositivosVetosParciais: 619, unidadesApuracao: 640, vetosSemTipo: 0, totaisCompletos: true });
+      expect(r.argumentosProximaPagina).toEqual(pagina === 1 ? { ano: 2019, apuracao: true, limite: 50, pagina: 2 } : null);
       expect(r.dispositivos).toMatchObject({ total: 640, mantidos: 559, rejeitados: 81 });
       for (const v of r.vetos) ids.add(v.codigo);
     }

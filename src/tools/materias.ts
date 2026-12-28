@@ -11,7 +11,7 @@
 
 import { lerAutoriaResumo, textoDaAutoria } from "../utils/autoria-resumo.js";
 import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
-import { paginar } from "../utils/paginar.js";
+import { AJUDA_PAGINA_PROCESSO, paginaProcesso } from "./pagina-processo.js";
 import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
@@ -248,8 +248,30 @@ export function parseInformesTramitacao(det: any) {
       });
     }
   }
-  informes.sort((a, b) => String(a.data).localeCompare(String(b.data)));
+  // Se a fonte trocar dois eventos empatados entre leituras, o corte continua
+  // reproduzível. Não elimine duplicatas nem infira precedência dos desempates.
+  informes.sort((a, b) => String(a.data).localeCompare(String(b.data))
+    || String(a.local ?? "").localeCompare(String(b.local ?? ""))
+    || String(a.descricao ?? "").localeCompare(String(b.descricao ?? "")));
   return informes;
+}
+
+/** O trecho sempre indica posições. Só descreva a sequência como temporal se
+ * houver datas comparáveis em toda a lista, inclusive nas bordas das páginas. */
+function ordemDosInformes(informes: { data: unknown }[]) {
+  let anterior = -Infinity;
+  const temporal = informes.length > 0 && informes.every(({ data }) => {
+    if (typeof data !== "string" || !/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}:\d{2})?$/.test(data)) return false;
+    const instante = Date.parse(data.replace(" ", "T") + (data.length === 10 ? "T00:00:00Z" : "Z"));
+    if (!Number.isFinite(instante) || instante < anterior ||
+        new Date(instante).toISOString().slice(0, 10) !== data.slice(0, 10)) return false;
+    anterior = instante;
+    return true;
+  });
+  const sequencia = temporal
+    ? "A página 1 traz o bloco mais recente. Dentro de cada bloco, as datas crescem. Empates não indicam precedência."
+    : "A página 1 começa pelo último bloco da lista. Sem datas comparáveis em todos os informes, a cronologia é incerta.";
+  return sequencia + " Cada página seguinte recua. Reúna os blocos por trecho.inicio crescente.";
 }
 
 /** Parse a /processo/documento item. */
@@ -441,7 +463,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
   // B1. senado_buscar_materias
   server.tool(
     "senado_buscar_materias",
-    "Filtre a busca antes de abrir detalhes. Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação, data e tipo de deliberação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `idProcesso`, `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacaoAutoria`, `situacao`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais; ao truncar inclui `aviso`. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido explícito do primeiro autor. Com autoria parcial ou indisponível, as contagens por partido são mínimas. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
+    "Filtre a busca antes de abrir detalhes. Busca matérias legislativas por tipo (PEC, PL, PLP, MPV), número, ano, palavras-chave, autor, período de apresentação, data e tipo de deliberação ou situação de tramitação; informe ao menos um critério. Para pedidos como 'matérias recentes sobre X', use `palavraChave` e `dataInicioApresentacao`/`dataFimApresentacao`, `ordenarPor: 'dataApresentacao'`, `ordem: 'desc'` e `limite` baixo (ex: 10); não é necessário chamar detalhes para listar resultados. Retorna `{ count, total, pagina, aviso?, materias[] }`, cada item com `codigo` (codigoMateria), `idProcesso`, `sigla`, `numero`, `ano`, `ementa`, `autor`, `situacaoAutoria`, `situacao`, `dataApresentacao`, `dataDeliberacao`, `siglaTipoDeliberacao`, `url` e `tramitando`. Use `codigo` em `senado_obter_materia` apenas quando o usuário pedir detalhe/tramitação/textos. `limite` padrão 50 (máx. 80) e `pagina` para os demais. " + AJUDA_PAGINA_PROCESSO + " Se houver partesNaoLidas, reinicie a busca na página 1 após a recuperação. Para decisões, use `dataInicioDeliberacao` e `dataFimDeliberacao` (até um ano), com `siglaTipoDeliberacao` opcional. Período de apresentação sem outro filtro (sigla, número, palavra-chave ou autor) vale até 24 meses; para mais, filtre. `ano` é o ano do NÚMERO da matéria, não o da apresentação: 'quantas matérias foram apresentadas em 2023' é `dataInicioApresentacao: '2023-01-01'` e `dataFimApresentacao: '2023-12-31'`, enquanto `ano: 2023` conta as numeradas em 2023, inclusive as que chegaram da Câmara depois, e por isso cresce com o tempo. Ex.: `{ palavraChave: 'inteligência artificial', dataInicioApresentacao: '2025-01-01', limite: 10 }` ou `{ sigla: 'PEC', numero: 45, ano: 2019 }` (datas em YYYYMMDD ou ISO). Para 'quantas matérias cada partido apresentou' use `agruparPor: 'partido'` com `ano` (o ano de APRESENTAÇÃO no Senado), opcionalmente `sigla` (ex.: 'PL' só projetos de lei; sem `sigla` entram também requerimentos): devolve `{ modo: 'porPartido', totalMaterias, comAutorDePartido, semAutorDePartido, emCoautoriaDePartidos, partidos[{ partido, materias, comoPrimeiroAutor, porSigla }], outrosAutores[] }`. Uma matéria conta uma vez para cada partido com autor nela (a soma das linhas passa do total quando há coautoria); `comoPrimeiroAutor` conta só o partido explícito do primeiro autor. Com autoria parcial ou indisponível, as contagens por partido são mínimas. Matérias de comissões, da Câmara, da Presidência e afins ficam em `outrosAutores`. O partido é o que a fonte publica no texto da autoria.",
     {
       sigla: z.string().optional().describe("Tipo: PEC, PL, PLP, MPV, PDL, PRS, etc. Para requerimentos use \"requerimentos\": traz TODOS (RQS do Senado, REQ das comissões, RQN do Congresso e as siglas históricas de cada comissão, até 2018)."),
       numero: z.number().int().positive().optional().describe("Número da matéria"),
@@ -455,7 +477,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
       ordenarPor: z.enum(["relevancia", "dataApresentacao", "dataDeliberacao"]).optional().describe("Padrão dataDeliberacao com filtro de decisão, dataApresentacao nos demais casos. relevancia mantém a ordem da fonte."),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Direção da ordenação por data"),
       limite: z.number().int().min(1).max(80).optional().default(50).describe("Máximo de matérias por página (padrão 50, máx. 80)"),
-      pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página da lista (padrão 1). Copie argumentosProximaPagina até null, preservando filtros e limite."),
       agruparPor: z.enum(["partido"]).optional().describe("\"partido\" + `ano`: conta quantas matérias cada partido apresentou no ano (em vez de listar), numa só chamada; combina com `sigla`, `palavraChave`, `autorNome` e `tramitando`"),
     },
     async (params) => {
@@ -507,20 +529,16 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         }
         const corte = ordenarBusca(todos, qp, params.ordem, params.ordenarPor ??
           (qp.dataInicioDeliberacao || qp.dataFimDeliberacao || qp.siglaTipoDeliberacao ? "dataDeliberacao" : "dataApresentacao"));
-        const limite = params.limite ?? 50;
-        const pagina = params.pagina ?? 1;
-        const materias = todos.slice((pagina - 1) * limite, pagina * limite);
+        const { itens: materias, ...pagina } = paginaProcesso(todos, params, 50);
         const recorte = recorteApresentacao(qp, plano);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/processo", {
           reference_period: periodoDeliberacao(qp) ?? (di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : recorte || di || df || undefined),
           retrieved_at: fetchedAt,
         });
-        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, limite, corte.data, "resultados", pagina, corte.criterio)]
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, pagina.limite, corte.data, "resultados", pagina.pagina, corte.criterio)]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
-          count: materias.length,
-          total: todos.length,
-          pagina,
+          ...pagina,
           ...(aviso ? { aviso } : {}),
           ...(naoLidos.length ? { partesNaoLidas: naoLidos } : {}),
           // Uma busca parcial sem registros não permite afirmar que o termo não está no índice.
@@ -543,14 +561,14 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
     "Consulte só as matérias relevantes, em lotes de até 2 detalhes simultâneos. Obtém dados de uma matéria pelo `codigoMateria`, conforme `secao` (padrão `detalhe`): " +
       "Para identificar os proponentes, consulte `autoriaIniciativa`. `autoriaDocumento` identifica os autores do texto. `origemAutor` indica a lista de onde veio `autor`. Uma lista ausente não pode ser deduzida da outra. " +
       "`detalhe` → objeto com `identificacao`, `apelido`, `ementa`, `autor`, `situacao`, `localAtual`, `dataApresentacao`, `indexacao`, `classificacoes[]`, `tramitando`, `relator` (nome/partido/uf/comissão), `deliberacao` e `normaGerada`. " +
-      "`tramitacao` → histórico de tramitação cronológico em `tramitacoes[]` (`data`, `local`, `descricao`), com `count`/`total` (mantém os mais recentes ao truncar). " +
+      "`tramitacao` → histórico em `tramitacoes[]` (`data`, `local`, `descricao`). A página 1 traz o bloco mais recente, com datas em ordem crescente dentro do bloco. Para o histórico completo, reúna os blocos por trecho.inicio crescente. " +
       "`textos` → documentos da matéria em `textos[]` (`tipo`, `formato`, `identificacao`, `data`, `autoria`, `url`), do mais recente ao mais antigo. " +
-      "`limite` (padrão 100 e 50, máx. 120) e `pagina` aplicam-se a tramitacao/textos (ao truncar inclui `aviso`). Obtenha o `codigoMateria` via `senado_buscar_materias`.",
+      "Máximo 120 por página. Padrão 100 em tramitacao e 50 em textos. " + AJUDA_PAGINA_PROCESSO + " Use o codigo de senado_buscar_materias como codigoMateria.",
     {
-      codigoMateria: z.number().int().positive().describe("Código único da matéria"),
+      codigoMateria: z.number().int().positive().describe("Campo codigo de senado_buscar_materias. Para a PEC 45/2019, use 158930. idProcesso é outra chave."),
       secao: z.enum(["detalhe", "tramitacao", "textos"]).optional().default("detalhe").describe("detalhe (situação/relator), tramitacao (histórico) ou textos (documentos)"),
       limite: z.number().int().min(1).max(120).optional().describe("Máximo de itens por página em tramitacao/textos (padrão: 100 tramitacao, 50 textos; máx. 120)"),
-      pagina: z.number().int().min(1).optional().default(1).describe("Página em tramitacao/textos (padrão 1; na tramitação, a página 1 traz os eventos mais recentes)"),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página em tramitacao/textos (padrão 1). Na tramitação, as páginas recuam para blocos anteriores. Copie argumentosProximaPagina até null."),
     },
     async (params) => {
       try {
@@ -563,12 +581,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
             return toolError("Vínculo indisponível. A fonte devolveu uma matéria divergente do pedido.", "fonte");
           }
           const todas = parseInformesTramitacao(detalheRes as any);
-          const limite = params.limite ?? 100;
-          const pagina = params.pagina ?? 1;
-          // Página 1 = os `limite` eventos mais recentes, em ordem cronológica; a página seguinte recua no tempo.
-          const fim = Math.max(0, todas.length - (pagina - 1) * limite);
-          const inicio = Math.max(0, fim - limite);
-          const tramitacoes = todas.slice(inicio, fim);
+          const { itens: tramitacoes, ...pagina } = paginaProcesso(todas, params, 100, "fim");
           const prov = provenanceFor("SENADO_LEGIS", baseUrl, `/processo/${resumo.id}`, {
             dataset_id: `codigoMateria=${params.codigoMateria}`,
             reference_period: todas[todas.length - 1]?.data || undefined,
@@ -578,11 +591,10 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
             codigoMateria: params.codigoMateria,
             secao,
             idProcesso: resumo.id,
-            count: tramitacoes.length,
-            total: todas.length,
-            pagina,
-            ...(inicio > 0
-              ? { aviso: `Exibindo ${tramitacoes.length} de ${todas.length} eventos (página ${pagina}, dos mais recentes para trás). Use pagina=${pagina + 1} para os anteriores.` }
+            ...pagina,
+            ordemTramitacao: ordemDosInformes(todas),
+            ...(pagina.temMais
+              ? { aviso: `Para os anteriores, copie argumentosProximaPagina (pagina=${pagina.proximaPagina}, limite=${pagina.limite}). Mudar o limite pode repetir ou pular informes.` }
               : {}),
             tramitacoes,
           }, prov);
@@ -603,7 +615,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
               safeInt(b.id) - safeInt(a.id) ||
               String(a.urlDocumento || "").localeCompare(String(b.urlDocumento || "")))
             .map(parseDocumentoProcesso);
-          const { itens: textos, ...pagina } = paginar(todos, params.limite ?? 50, params.pagina ?? 1, "documentos");
+          const { itens: textos, ...pagina } = paginaProcesso(todos, params, 50);
           const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/processo/documento", {
             dataset_id: `codigoMateria=${params.codigoMateria}`,
             reference_period: todos[0]?.data || undefined,
@@ -613,6 +625,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
             codigoMateria: params.codigoMateria,
             secao,
             ...pagina,
+            ...(pagina.temMais && { aviso: `Copie argumentosProximaPagina (pagina=${pagina.proximaPagina}, limite=${pagina.limite}) para os próximos documentos.` }),
             textos,
           }, prov);
         }

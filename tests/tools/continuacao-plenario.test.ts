@@ -33,6 +33,7 @@ describe.each(["full", "openai-app"] as const)("C08 no perfil %s", perfil => {
     let lido = "";
     for (let pagina = 1; pagina <= 8; pagina++) {
       const p = await chamar("resultado_plenario", { ...mes, pagina, integra: s.abreviados[0] }, fonte);
+      expect(p.argumentosProximaPagina).toEqual(p.temMais ? { ...mes, pagina: pagina + 1, integra: s.abreviados[0] } : null);
       expect(p.inicio).toBe(lido.length + 1);
       expect(p.texto.isWellFormed()).toBe(true);
       lido += p.texto;
@@ -45,7 +46,10 @@ describe.each(["full", "openai-app"] as const)("C08 no perfil %s", perfil => {
     const dados = corpo("resultado_plenario-mes-20261201");
     const posicoes = [];
     for (let pagina = 1; pagina <= 5; pagina++) {
-      const p = await chamar("resultado_plenario", { ...mes, pagina }, () => dados);
+      const args = { ...mes, data: "20261228" };
+      const p = await chamar("resultado_plenario", { ...args, pagina }, () => dados);
+      expect(p.argumentosProximaPagina).toEqual(pagina < 4 ? { ...args, pagina: pagina + 1 } : null);
+      expect(p.totalPaginas).toBe(4);
       expect(p).toMatchObject({ total: 10, sessoesSemItensOmitidas: 24, proximaPagina: pagina < 4 ? pagina + 1 : null });
       if (pagina === 5) expect(p.sessoes).toEqual([]);
       for (const s of p.sessoes) {

@@ -63,7 +63,19 @@ export const PARAMETROS_DE_MODO: Record<string, RegraDeParametro[]> = {
     ...semEstatisticas(["modo", "limite", "pagina"], { modo: "detalhe", limite: 20, pagina: 2 }),
   ],
   senado_ceaps: [
-    ...soComEstatisticas(["agruparPor", "topN"], { ano: 2025, agruparPor: "senador", topN: 5 }),
+    ...soComEstatisticas(["agruparPor"], { ano: 2025, agruparPor: "senador" }),
+    {
+      parametro: "topN",
+      valeEm: "estatisticas=true sem agruparPor. Para os três maiores fornecedores, use estatisticas=true, agruparPor=fornecedor e limiteGrupos=3",
+      vale: a => ESTATISTICAS(a) && a.agruparPor === undefined,
+      exemplo: { ano: 2025, estatisticas: true, agruparPor: "fornecedor", topN: 3 },
+    },
+    {
+      parametro: "limiteGrupos",
+      valeEm: "estatisticas=true com agruparPor. Para despesas individuais, use estatisticas=true e topN",
+      vale: a => ESTATISTICAS(a) && a.agruparPor !== undefined,
+      exemplo: { ano: 2025, estatisticas: true, limiteGrupos: 3 },
+    },
     ...semEstatisticas(["modo", "limite", "pagina"], { ano: 2025, modo: "detalhe", limite: 20, pagina: 2 }),
   ],
   senado_remuneracoes_servidores: [

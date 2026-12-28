@@ -74,6 +74,7 @@ import {
   buildConsultaResumo,
   compararContagem,
   comPercentuaisDeUmaCasa,
+  ecidadaniaFetchError,
   listarConsultasInternal,
   obterConsultaInternal,
   listarIdeiasInternal,
@@ -113,7 +114,7 @@ export {
 };
 
 export const AVISO_DATAS_IDEIA =
-  "Use dataProposta para a data real da proposta e para ordenar. prazoApoios é a data limite para receber os 20.000 apoios. " +
+  'Para ordenar pela data da proposta, envie ordenarPor="data". dataProposta é o campo de resposta. prazoApoios é a data limite para receber os 20.000 apoios. ' +
   "Só quando falta dataProposta, dataCriacaoEstimada traz uma estimativa de 120 dias antes do prazo, se disponível.";
 
 /** O corpus antigo guarda o prazo em dataPublicacao. A projeção já separa as datas. */
@@ -143,6 +144,51 @@ export const OBTER_CONSULTA_DATAS_AVISO =
   "(e também comissao/linkMateria) vêm sempre null. A consulta abre quando a matéria entra " +
   "em tramitação e encerra quando sai — situação ou contagem ausente vem nula. Sem denominador positivo os percentuais ficam nulos.";
 
+// Aritmética de uma mesma leitura. O esquema valida tipos, mas não a soma.
+// Recusar a inconsistência na saída sem corrigir a fonte ou o acervo persistido.
+function placarInconsistente(motivo: string): never {
+  throw ecidadaniaFetchError("Contagem de votos inconsistente. " + motivo, false, "fonte",
+    "Confira a apuração na fonte ou aguarde a próxima atualização do acervo.");
+}
+
+function contagemDeVotos(valor: unknown): number | null {
+  if (valor == null) return null;
+  if (typeof valor !== "number" || !Number.isSafeInteger(valor) || valor < 0)
+    placarInconsistente("Cada contagem conhecida precisa ser um inteiro não negativo.");
+  return valor;
+}
+
+function conferirVotos(v: { votosSim?: unknown; votosNao?: unknown; totalVotos?: unknown }) {
+  const sim = contagemDeVotos(v.votosSim);
+  const nao = contagemDeVotos(v.votosNao);
+  const total = contagemDeVotos(v.totalVotos);
+  if (total == null) return;
+  if ((sim != null && sim > total) || (nao != null && nao > total))
+    placarInconsistente("Uma parcela supera o total de votos.");
+  if (sim != null && nao != null && sim + nao !== total)
+    placarInconsistente("A soma de votosSim e votosNao diverge de totalVotos.");
+}
+
+function conferirVotosHistoricos(v: ConsultaVotoResumo) {
+  conferirVotos(v);
+  // O mapa pode cobrir só parte do país. A soma conhecida é um limite inferior.
+  let sim = 0, nao = 0;
+  for (const u of Object.values(v.votosPorUf)) {
+    const favor = contagemDeVotos(u.sim);
+    const contra = contagemDeVotos(u.nao);
+    if (favor != null) sim += favor;
+    if (contra != null) nao += contra;
+  }
+  const minimoConhecido = (v.votosSim ?? sim) + (v.votosNao ?? nao);
+  if ((v.votosSim != null && sim > v.votosSim) || (v.votosNao != null && nao > v.votosNao)
+    || (v.totalVotos != null && minimoConhecido > v.totalVotos))
+    placarInconsistente("A soma dos votos das UFs supera a contagem nacional da mesma apuração.");
+}
+
+function totalDaUf({ sim, nao }: { sim: number | null; nao: number | null }) {
+  return sim == null || nao == null ? null : sim + nao;
+}
+
 /**
  * Monta o payload de resposta de `senado_ecidadania_obter_consulta` a partir do
  * detalhe raspado, SEM alterar o objeto gravado no write-through do corpus
@@ -152,6 +198,7 @@ export const OBTER_CONSULTA_DATAS_AVISO =
  * espúrio; serve null (indisponível) em vez de sugerir "zero comentários".
  */
 export function buildConsultaDetalheResult(r: Record<string, unknown>): Record<string, unknown> {
+  conferirVotos(r);
   return { ...comPercentuaisDeUmaCasa(r), comentarios: null, aviso: OBTER_CONSULTA_DATAS_AVISO };
 }
 
@@ -393,6 +440,7 @@ export function serieDaConsulta(linhas: Parameters<typeof pontosDeVotos>[0]) {
 /** Detalhe da consulta lido da camada 3, nos campos de `obter_consulta` + origens + série. */
 export function consultaDetalheDaC3(c: Parameters<typeof consultaDaC3>[0], serie: Parameters<typeof pontosDeVotos>[0]): Record<string, unknown> {
   const r = consultaDaC3(c);
+  conferirVotos(r);
   return {
     id: r.id, materia: r.materia, ementa: r.ementa, votosSim: r.votosSim, votosNao: r.votosNao, totalVotos: r.totalVotos,
     percentualSim: r.percentualSim, percentualNao: r.percentualNao, status: r.status, url: r.url,
@@ -554,6 +602,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     if (!voto || voto.totalVotos == null || !voto.referencePeriod || !/^\d{4}-\d{2}-\d{2}$/.test(voto.referencePeriod)) {
       return inicio + " Não foi possível confirmar votos históricos com data de referência.";
     }
+    conferirVotosHistoricos(voto);
     const rota = server.toolProfile === "openai-app" ? "No catálogo completo, use" : "Use";
     return inicio + ` Há votos históricos de ${voto.referencePeriod}. ` +
       (meta.possivelDesatualizacao ? "A cópia pode estar desatualizada. " : "") +
@@ -577,6 +626,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const { items, meta, total } = await consultasOuCorpus({ status, limite, offset });
         const filtered = total !== undefined || status === "todas" || (meta.fonte === "ao-vivo" && status === "aberta") ? items : items.filter(c => c.status === status);
         const out = total !== undefined ? items : filtered.slice(offset, offset + limite);
+        out.forEach(conferirVotos);
         const pagina = cabecalhoDaLista(meta, total ?? filtered.length, out.length, limite, params.pagina ?? 1, "consultas");
         if (out.some(c => !comPercentuais(c) || c.status == null))
           avisoAdicional(pagina, "Situação e contagens desconhecidas ficam nulas. Percentuais exigem total positivo.");
@@ -623,9 +673,9 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         });
         if ("isError" in leitura) return leitura;
         const { value: r, fetchedAt } = leitura;
+        const detalhe = { ...buildConsultaDetalheResult(r as Record<string, unknown>), ...campoDasMateriasOficiais(oficiais) };
         // Não substituir a última apuração identificada por leitura incompleta.
         if (r.status && r.totalVotos != null) writeDetalheThrough(db, ctx, "consultas", params.id, r);
-        const detalhe = { ...buildConsultaDetalheResult(r as Record<string, unknown>), ...campoDasMateriasOficiais(oficiais) };
         return resultWithProvenance(
           tagUntrustedFields("consultas", detalhe),
           provenanceComVinculos(provenanceDasConsultas(provDetalhe(r, `/visualizacaomateria?id=${params.id}`, `consulta=${params.id}`, fetchedAt)), oficiais),
@@ -690,6 +740,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
             lacunas: items.filter(c => c.status == null || c.totalVotos == null || (modo !== "volume" && !comPercentuais(c))).length };
         }
         const { items: itens, meta, total, universo, lacunas } = ranking ?? await semProjecao();
+        itens.forEach(conferirVotos);
         const pagina = cabecalhoDaLista(meta, total, itens.length, limite, numPagina, "consultas", "ou aperte o critério");
         if (lacunas) avisoAdicional(pagina, `${lacunas} registro(s) com dados incompletos antes dos filtros. O ranking exige a métrica solicitada.`);
         const cobertura = "amostraParcial" in meta && meta.amostraParcial
@@ -706,13 +757,18 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G5. senado_ecidadania_listar_ideias
   server.tool(
     "senado_ecidadania_listar_ideias",
-    "Lista ideias legislativas do e-Cidadania no acervo disponível ou na amostra de destaques. Filtre por status. O total vale para o recorte disponível e fica nulo na amostra. Use ordenarPor=data para a data real da proposta (dataProposta) ou apoios para a contagem. Apoios ausentes ficam nulos. Valores ausentes ficam no fim. Empates usam ID decrescente. Sem critério, ordena por ID. Confira ordenacao e aviso, pois comentários não estão disponíveis e pode faltar a data. prazoApoios é a data limite dos 20.000 apoios. Se faltar dataProposta, dataCriacaoEstimada pode vir calculada a partir do prazo. A lista traz id, título, apoios, status, url e, quando disponíveis, descrição, autorUf e proposicoes. plConvertido identifica a Sugestão da CDH. Para o detalhe e a linha do tempo use senado_ecidadania_obter_ideia com o id.",
+    'Lista ideias legislativas do e-Cidadania. Para as propostas mais recentes, envie {"ordenarPor":"data","ordem":"desc","limite":3}. ' +
+      'Use ordenarPor="data" para ordenar por dataProposta, o campo de resposta com a data real. Para as mais apoiadas, use ordenarPor="apoios". ' +
+      "Sem critério, ordena por ID. Valores ausentes ficam nulos e no fim. Empates usam ID decrescente. Confira ordenacao e aviso, pois comentários estão indisponíveis e pode faltar a data. " +
+      "prazoApoios é a data limite dos 20.000 apoios. Se faltar dataProposta, dataCriacaoEstimada pode vir calculada a partir do prazo. " +
+      "Filtre por status. Use limite de 1 a 100 e mantenha filtros, ordenação e limite ao mudar pagina. O total vale para o acervo disponível e fica nulo na amostra de destaques. " +
+      "A lista traz id, título, apoios, status, url e, quando disponíveis, descrição, autorUf e proposicoes. plConvertido identifica a Sugestão da CDH. Para o detalhe e a linha do tempo use senado_ecidadania_obter_ideia com o id.",
     {
       status: z.enum(["aberta", "encerrada", "convertida", "removida", "todas"]).optional().describe("Aberta inclui Na comissão e Aguardando envio à CDH. Encerrada inclui as sem apoio suficiente e não acatadas. Convertida indica transformação em proposição e removida indica retirada do portal."),
-      ordenarPor: z.enum(["apoios", "data", "comentarios"]).optional().describe("Apoios ou data da proposta. Comentários indisponíveis, opção mantida por compatibilidade."),
+      ordenarPor: z.enum(["apoios", "data", "comentarios"]).optional().describe('Use "data" para ordenar por dataProposta ou "apoios" para ordenar por contagem. "comentarios" não produz ranking.'),
       ordem: z.enum(["asc", "desc"]).optional().describe("Direção do critério escolhido ou do ID. Padrão desc."),
-      limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
-      pagina: z.number().int().min(1).optional().default(1).describe("Página de resultados"),
+      limite: z.number().int().min(1).max(100).optional().default(20).describe("Ideias por página, de 1 a 100. Padrão 20."),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página a partir de 1. Preserve filtros, ordenação e limite."),
     },
     async (params) => {
       try {
@@ -1106,6 +1162,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
 
         for (const c of consultas) {
           if (!comPercentuais(c) || c.totalVotos < minimo) continue;
+          conferirVotos(c);
           const polarizacao = Math.abs(c.percentualSim - c.percentualNao);
           if (criterios.evitarPolarizacao && polarizacao < 20) continue;
           if (criterios.evitarConsenso && Math.max(c.percentualSim, c.percentualNao) > 85) continue;
@@ -1172,14 +1229,19 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G10. senado_ecidadania_consultas_votos (acervo histórico de votos por UF — CSV Arquimedes)
   server.tool(
     "senado_ecidadania_consultas_votos",
-    "Acervo **histórico** de votos das consultas públicas do e-Cidadania, com **quebra por UF** (fonte: CSV Arquimedes; ~15 mil matérias, atualizado semanalmente). Use apenas quando o pedido for pelo acervo/arquivo histórico ou por votos por estado (UF); para as consultas em tramitação mais votadas use `senado_ecidadania_consultas_analise` com `modo=volume` e `status=aberta`. Diferente de `senado_ecidadania_listar_consultas` (consultas em tramitação): aqui o conjunto é o **arquivo** de matérias já consultadas — `status` vem como `Descontinuado` no arquivo de origem, por isso é tratado como acervo, não como opinião atual. Retorna `{ total, count, pagina, aviso?, referencePeriod, consultas }` (`total` = matérias que casam com os filtros), cada item com `id`, `materia`, `ementa`, `autoria`, `votosSim`/`votosNao`/`totalVotos`, `votosPorUf` (`{ UF: { sim, nao } }`) e `url`. Use `ordenarPor` (`total`/`sim`/`nao`, padrão `total`) e `ordem` para ranking; `uf` para recortar e **ranquear por aquele estado** (só matérias com votos na UF, e cada item ganha `recorteUf`); `materia` para filtrar por código (numérico) ou trecho do nome/ementa; `limite` (padrão 20) e `pagina`. Cada matéria traz `origem` (`csv` = versão do CSV guardada no arquivo do projeto; `corpus`) e `coletadoEm` (quando aquela versão foi baixada).",
+    'Acervo histórico de votos das consultas públicas do e-Cidadania por matéria e UF (CSV Arquimedes). Para o DF, envie {"materia":"134775","uf":"DF","limite":1}. ' +
+      'O parâmetro materia recebe texto, inclusive para o código exato entre aspas. Omita uf para o ranking nacional. Com uf, o ranking usa os votos daquele estado e inclui recorteUf. ' +
+      'Use ordenarPor="total", "sim" ou "nao" e limite de 1 a 100. Ao mudar pagina, mantenha filtros, ordenação e limite. ' +
+      "O status Descontinuado vem do arquivo. Para as consultas em tramitação mais votadas, use senado_ecidadania_consultas_analise com modo=volume e status=aberta. " +
+      "Retorna total de matérias após os filtros, count, pagina, aviso, referencePeriod e consultas. Cada matéria traz id, materia, ementa, autoria, votosSim, votosNao e totalVotos nacionais, " +
+      "votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Confira a data de referência. A ausência de uma UF não comprova zero votos.",
     {
-      ordenarPor: z.enum(["total", "sim", "nao"]).optional().default("total").describe("Métrica do ranking (padrão: total de votos)"),
-      ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Ordem (padrão desc)"),
-      uf: z.string().length(2).optional().describe("Sigla da UF (ex.: SP) — filtra e ranqueia por votos daquele estado"),
-      materia: z.string().optional().describe("Filtro por código da matéria (numérico) ou trecho do nome/ementa"),
-      limite: z.number().int().min(1).max(100).optional().default(20).describe("Número máximo de resultados"),
-      pagina: z.number().int().min(1).optional().default(1).describe("Página de resultados"),
+      ordenarPor: z.enum(["total", "sim", "nao"]).optional().default("total").describe("Métrica do ranking. Padrão total de votos."),
+      ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Direção do ranking. Padrão desc."),
+      uf: z.string().length(2).optional().describe('Sigla de duas letras, como "DF". Filtra e ordena pelos votos na UF.'),
+      materia: z.string().optional().describe('Código exato em texto, como "134775", ou trecho do nome ou da ementa.'),
+      limite: z.number().int().min(1).max(100).optional().default(20).describe("Matérias por página, de 1 a 100. Padrão 20."),
+      pagina: z.number().int().min(1).optional().default(1).describe("Página a partir de 1. Preserve filtros, ordenação e limite."),
     },
     async (params) => {
       try {
@@ -1204,7 +1266,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           if (uf) {
             const u = v.votosPorUf[uf];
             if (!u) return Number.NEGATIVE_INFINITY;
-            return ordenarPor === "sim" ? u.sim : ordenarPor === "nao" ? u.nao : u.sim + u.nao;
+            return ordenarPor === "sim" ? u.sim : ordenarPor === "nao" ? u.nao : totalDaUf(u);
           }
           return ordenarPor === "sim" ? v.votosSim : ordenarPor === "nao" ? v.votosNao : v.totalVotos;
         };
@@ -1216,9 +1278,10 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const fatia = arr.slice((numPagina - 1) * limite, numPagina * limite);
         const daPagina = c3 ? await c3.completar(fatia as Parameters<typeof c3.completar>[0]) : fatia;
         const out = daPagina.map((v) => {
+          conferirVotosHistoricos(v);
           if (!uf) return v;
           const u = v.votosPorUf[uf]!;
-          return { ...v, recorteUf: { uf, votosSim: u.sim, votosNao: u.nao, totalVotos: u.sim + u.nao } };
+          return { ...v, recorteUf: { uf, votosSim: u.sim, votosNao: u.nao, totalVotos: contagemDeVotos(totalDaUf(u)) } };
         });
 
         const referencePeriod = (items[0] as ConsultaVotoResumo | undefined)?.referencePeriod ?? null;
