@@ -118,6 +118,15 @@ export function origensDoCorpus(scrapedAt: string, blocos: readonly ("Resumo" | 
 
 // ── Mapeamentos puros: camada 3 → campos que as ferramentas já devolvem ───────────────────────────
 
+/** Valida o placar na saída. Os leitores do arquivo assinam o módulo do coletor. */
+export function comPercentuaisDaConsulta<T extends { votosSim?: unknown; votosNao?: unknown; totalVotos?: unknown }>(c: T): T {
+  const { votosSim, votosNao, totalVotos } = c;
+  if (typeof votosSim !== "number" || typeof votosNao !== "number" || typeof totalVotos !== "number" ||
+      votosSim < 0 || votosNao < 0 || votosSim + votosNao !== totalVotos)
+    return { ...c, percentualSim: null, percentualNao: null };
+  return comPercentuaisDeUmaCasa(c);
+}
+
 /** Consulta da camada 3 no formato da lista (`ConsultaResumo`) + origens. Percentual com uma casa (dataset). */
 export function consultaDaC3(l: LinhaConsultaC3): ConsultaResumo & OrigensDoBloco {
   const base = {
@@ -128,7 +137,7 @@ export function consultaDaC3(l: LinhaConsultaC3): ConsultaResumo & OrigensDoBloc
     ...origensDa(l),
   };
   // Não preencher uma lacuna explícita da projeção a partir de outra coluna.
-  return l.percentualSim == null || l.percentualNao == null ? base : comPercentuaisDeUmaCasa(base);
+  return l.percentualSim == null || l.percentualNao == null ? base : comPercentuaisDaConsulta(base);
 }
 
 export const sugestaoComoTexto = (numero: Num, ano: Num): string | null => (numero !== null && ano !== null ? `SUG ${numero}/${ano}` : null);
@@ -472,7 +481,7 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
     db.prepare(sql).bind(...args, limite, (pagina - 1) * limite).all<Linha>());
   const { universoTotal, quantidade, complementos } = results[0];
   const items = results.filter(r => r.chave !== null).map(r => r.extra
-    ? { ...comPercentuaisDeUmaCasa(JSON.parse(r.payload_json) as ConsultaResumo), ...origensDoCorpus(r.scraped_at, ["Resumo", "Detalhe"]) }
+    ? { ...comPercentuaisDaConsulta(JSON.parse(r.payload_json) as ConsultaResumo), ...origensDoCorpus(r.scraped_at, ["Resumo", "Detalhe"]) }
     : consultaDaC3(r));
   return { items, total: quantidade, inconsistente: results[0].erros > 0, lacunas: results[0].lacunas, universo: universoTotal, meta: { ...meta, itensDoCorpus: complementos } };
 }
@@ -485,7 +494,7 @@ export async function consultasDaC3(db: D1Database | undefined, staleMaxMin: num
   try {
     return await lerD1ComRetentativa("consultasDaC3", async () => {
       const extras = (await doCorpusForaDaC3(db, "consultas", T.consultas, "id"))
-        .map((e) => ({ ...comPercentuaisDeUmaCasa(e.payload as unknown as ConsultaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }));
+        .map((e) => ({ ...comPercentuaisDaConsulta(e.payload as unknown as ConsultaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }));
       const base = `SELECT ${COLS_CONSULTA} FROM ${T.consultas}`;
       const dados = { ...meta, itensDoCorpus: extras.length };
       if (!pagina) {

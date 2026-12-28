@@ -44,6 +44,7 @@ import { coberturaDoArquivo, type ReadMeta, readCurrentStatus, resolveList, SERV
 import { apoiosPublicados, detalheParaCorpus, statusDaLinhaDoTempo, type IdeiaDetalhe } from "../scraper/ideia-detalhe.js";
 import {
   acervoDaC3,
+  comPercentuaisDaConsulta,
   consultaDaC3,
   consultaInteiraDaC3,
   consultasDaC3, rankingConsultasDaC3,
@@ -73,7 +74,6 @@ import {
   extractTime,
   buildConsultaResumo,
   compararContagem,
-  comPercentuaisDeUmaCasa,
   ecidadaniaFetchError,
   listarConsultasInternal,
   obterConsultaInternal,
@@ -205,7 +205,7 @@ function totalDaUf({ sim, nao }: { sim: number | null; nao: number | null }) {
  */
 export function buildConsultaDetalheResult(r: Record<string, unknown>): Record<string, unknown> {
   conferirVotos(r);
-  return { ...comPercentuaisDeUmaCasa(r), comentarios: null, aviso: OBTER_CONSULTA_DATAS_AVISO };
+  return { ...comPercentuaisDaConsulta(r), comentarios: null, aviso: OBTER_CONSULTA_DATAS_AVISO };
 }
 
 /** URL canônica do item raspado (nível 3) quando o scraper a expõe; senão o caminho de fallback. */
@@ -563,7 +563,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: Number.MAX_SAFE_INTEGER }), undefined, CORPUS_RESOLVE);
     if (r.meta.amostraParcial) avisoAdicional(r.meta, AVISO_DESTAQUES);
     // Corpus e leitura ao vivo gravam o percentual inteiro; a resposta sai com uma casa, como a camada 3.
-    return { ...r, items: r.items.map(comPercentuaisDeUmaCasa) };
+    return { ...r, items: r.items.map(comPercentuaisDaConsulta) };
   }
 
   // Listas vêm do D1 (resolveList): o retrieved_at fiel é o lastScrapedAt da meta — a idade
