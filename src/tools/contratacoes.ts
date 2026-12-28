@@ -14,7 +14,8 @@ import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { UpstreamError } from "../throttle/upstream.js";
 import { admFetch, admFetchLarge } from "../throttle/adm.js";
-import { toolError, errorFrom, buildParams, ensureArray, normalizeText } from "../utils/validation.js";
+import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
+import { codigoPositivo, toolError, errorFrom, buildParams, ensureArray, normalizeText } from "../utils/validation.js";
 import { derivadoSe, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_ON_DEMAND } from "../types.js";
 
@@ -118,24 +119,37 @@ export function porAssinatura<T extends { dataAssinatura?: unknown; id?: unknown
   };
 }
 
-/**
- * A lista-pai crua contém o `id`?
- *
- * Separada de `paiExiste` para ser testável pela convenção da casa (unitário,
- * sem rede): a decisão que importa é a COMPARAÇÃO, não o fetch.
- *
- * Compara como NÚMERO dos dois lados — o id vem `number` do esquema da tool e a
- * fonte já o serviu como string em outras coleções —, e ausência (`null`,
- * `undefined`, `""`) nunca vira 0: `Number("")` é 0, e sem a guarda um registro
- * sem id casaria com `id: 0` ([[notacao-do-codigo-limpa-dos-dois-lados]]).
- */
+/** Não deixar que a coerção de true, [1] ou "1e0" confirme o pai 1. */
 export function contemId(lista: unknown, id: number): boolean {
-  return ensureArray(lista).some((c: unknown) => {
-    const bruto = (c as { id?: unknown })?.id;
-    if (bruto === null || bruto === undefined || bruto === "") return false;
-    return Number(bruto) === id;
-  });
+  return Array.isArray(lista) && lista.some(c => codigoPositivo(c?.id) === id);
 }
+
+// Estas listas também confirmam o pai após um 404. Só guardar uma coleção
+// reconhecida, com a mesma chave na consulta direta e na conferência.
+function lerListaDeContratacoes(tipo: string, admBaseUrl: string) {
+  const contratos = tipo === "contratos";
+  return cachedFetchWithMeta(
+    contratos ? "senado_contratos" : "senado_contratacoes_lista",
+    { admBaseUrl, tipo, formato: 2 }, CACHE_SEMI_STATIC,
+    async () => {
+      const ler = contratos ? admFetchLarge : admFetch;
+      const dados = await ler(`/contratacoes/${tipo}`, {}, admBaseUrl);
+      return colecaoOficial(dados, [""], "lista de contratações", item =>
+        item.id != null ? codigoPositivo(item.id) !== null
+          : "numero" in item || "numero_formatado" in item || "objeto" in item);
+    },
+  );
+}
+
+// Os campos dos registros são opcionais. Um objeto de erro sem nenhum
+// campo da seção não pode ser contado como item e confirmar a contratação.
+const camposDaSecao = {
+  itens: ["numero", "descricao", "quantidade", "data_atualizacao"],
+  pagamentos: ["observacao", "multa", "glosa", "descricao_despesa", "valor_cobrado", "documentos_fiscais"],
+  garantias: ["tipo", "valor", "data_vencimento"],
+  aditivos: ["numero", "valor", "data_assinatura", "data_publicacao", "data_atualizacao"],
+  acionamentos: ["numero", "objeto"],
+};
 
 /**
  * A contratação `id` existe na lista-pai de `tipo`?
@@ -159,17 +173,10 @@ export function existenciaNaLista(lista: unknown, id: number, coberturaCompleta:
 
 export async function paiExiste(tipo: string, id: number, admBaseUrl: string) {
   try {
-    const { value } = tipo === "contratos"
-      ? await cachedFetchWithMeta(
-          "senado_contratos", { admBaseUrl }, CACHE_SEMI_STATIC,
-          () => admFetchLarge("/contratacoes/contratos", {}, admBaseUrl),
-        )
-      : await cachedFetchWithMeta(
-          "senado_contratacoes_lista", { admBaseUrl, tipo }, CACHE_SEMI_STATIC,
-          () => admFetch(`/contratacoes/${tipo}`, {}, admBaseUrl),
-        );
+    const { value } = await lerListaDeContratacoes(tipo, admBaseUrl);
     return existenciaNaLista(value, id, false);
   } catch (e) {
+    if (e instanceof RootNotFoundError) return "falha" as const;
     if (!(e instanceof UpstreamError) || e.classe === "defeito") throw e;
     return "falha" as const;
   }
@@ -237,11 +244,8 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         // The upstream filters server-side but case/accent-sensitively (and rejects the
         // mao-de-obra param with HTTP 400), so fetch the default list once (cached) and filter
         // in-Worker for reliable, accent-insensitive results.
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_contratos", { admBaseUrl }, CACHE_SEMI_STATIC,
-          () => admFetchLarge("/contratacoes/contratos", {}, admBaseUrl),
-        );
-        let filtrados = ensureArray(response).map(parseContrato);
+        const { value: response, fetchedAt } = await lerListaDeContratacoes("contratos", admBaseUrl);
+        let filtrados = response.map(parseContrato);
         if (params.objeto) filtrados = filtrados.filter((c) => matchesFiltro(c.objeto, params.objeto!));
         if (params.fornecedor) filtrados = filtrados.filter((c) => matchesFiltro(c.empresa?.nome, params.fornecedor!));
         if (params.numero) filtrados = filtrados.filter((c) => matchesFiltro(c.numero, params.numero!));
@@ -271,6 +275,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           contratos,
         }, prov);
       } catch (e) {
+        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
         return errorFrom(e, "Erro ao buscar contratos");
       }
     },
@@ -300,16 +305,19 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         } else {
           path = `/contratacoes/${tipo}/${params.id}/${params.secao}`;
         }
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
+        const { value: todos, fetchedAt } = await cachedFetchWithMeta(
           "senado_contratacao_detalhe",
-          { admBaseUrl, tipo, id: params.id, secao: params.secao },
+          { admBaseUrl, tipo, id: params.id, secao: params.secao, formato: 2 },
           CACHE_ON_DEMAND,
           // `empty` sobrescreve o `absent` que `admFetch` passou a usar em
           // 24/09/2026: aqui o 404 é mesmo ambíguo (ver `paiExiste`), e quem
           // desfaz a ambiguidade é a conferência do pai, logo abaixo.
-          () => admFetch(path, {}, admBaseUrl, { on404: "empty" }),
+          async () => {
+            const dados = await admFetch(path, {}, admBaseUrl, { on404: "empty" });
+            return colecaoOficial(dados, [""], "detalhe da contratação", item =>
+              codigoPositivo(item.id) !== null || camposDaSecao[params.secao].some(campo => campo in item));
+          },
         );
-        const todos = ensureArray(response);
         // Só uma seção sem registros exige conferir a lista-pai. Uma página
         // além do fim de uma seção preenchida não precisa dessa leitura.
         const existencia = todos.length ? "confirmada" : await paiExiste(tipo, params.id, admBaseUrl);
@@ -334,6 +342,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           itens: daPagina,
         }, prov);
       } catch (e) {
+        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
         return errorFrom(e, "Erro ao obter detalhe da contratação");
       }
     },
@@ -486,12 +495,12 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         if (ordenarPor === "assinatura" && params.tipo === "menores_aprendizes") {
           return toolError("A ordem por assinatura só existe para atas e notas de empenho.", "contrato");
         }
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_contratacoes_lista",
-          { admBaseUrl, tipo: params.tipo },
-          CACHE_SEMI_STATIC,
-          () => admFetch(`/contratacoes/${params.tipo}`, {}, admBaseUrl),
-        );
+        const { value: response, fetchedAt } = params.tipo === "menores_aprendizes"
+          ? await cachedFetchWithMeta(
+              "senado_contratacoes_lista", { admBaseUrl, tipo: params.tipo }, CACHE_SEMI_STATIC,
+              () => admFetch("/contratacoes/menores_aprendizes", {}, admBaseUrl),
+            )
+          : await lerListaDeContratacoes(params.tipo, admBaseUrl);
         const limite = params.limite ?? 50;
         const offset = params.offset ?? 0;
         const ordem = params.ordem ?? "desc";
@@ -521,6 +530,7 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
           registros,
         }, derivadoSe(prov, !!datas, "Contagem de registros filtrados sem data de assinatura ISO válida."));
       } catch (e) {
+        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
         return errorFrom(e, "Erro ao consultar lista de contratações");
       }
     },
