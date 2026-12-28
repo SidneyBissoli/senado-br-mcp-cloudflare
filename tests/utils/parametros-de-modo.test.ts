@@ -21,7 +21,7 @@ const MARCADOR = MARCADOR_DE_MODO;
 const EXCECOES: Record<string, string> = {
   "senado_processo_detalhe.codigoParlamentarAutor": "filtro de outra seção é RECUSADO no handler (#204), não ignorado",
   "senado_processo_detalhe.codigoParlamentar": "idem: recusado no handler (#204)",
-  "senado_processo_detalhe.codigoColegiado": "idem: recusado no handler (#204)",
+  "senado_processo_detalhe.idTipoPrazo": "filtro exclusivo de prazos, recusado nas outras seções por filtroForaDaSecao",
   "senado_processo_detalhe.dataReferencia": "idem: recusado no handler (#204)",
   "senado_suprimento_fundos.estatisticas": "em tipo sem coluna de valor a resposta já traz aviso próprio (estatísticas indisponíveis)",
 };

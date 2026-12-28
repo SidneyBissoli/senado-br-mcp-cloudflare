@@ -133,7 +133,7 @@ describe("contract: /processo/emenda (v3)", () => {
     expect(Array.isArray(items)).toBe(true);
     expect(items.length).toBeGreaterThan(0);
     for (const item of items) {
-      for (const k of ["id", "identificacao", "numero", "tipo", "autoria", "dataApresentacao", "decisoes"]) {
+      for (const k of ["id", "idProcesso", "idDocumentoEmenda", "identificacao", "numero", "tipo", "autoria", "dataApresentacao", "decisoes"]) {
         expect(item, `key "${k}" missing from /processo/emenda item`).toHaveProperty(k);
       }
       expect(typeof item.id).toBe("number");

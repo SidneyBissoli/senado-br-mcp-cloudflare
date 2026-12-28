@@ -71,6 +71,9 @@ function safeParseObject(d: any): any {
 export function parseEmendaProcesso(e: any) {
   return {
     id: e.id ?? null,
+    idDocumentoEmenda: e.idDocumentoEmenda ?? null,
+    idProcesso: e.idProcesso ?? null,
+    codigoColegiado: e.codigoColegiado ?? null,
     identificacao: e.identificacao || null,
     numero: e.numero ?? null,
     tipo: e.tipo || null,
@@ -206,9 +209,9 @@ export function parseProcessoDetalhe(p: any) {
 
 /** Filtros que só existem em algumas seções de `senado_processo_detalhe`. */
 const FILTROS_DA_SECAO: Record<"emendas" | "relatorias" | "prazos", ReadonlyArray<string>> = {
-  emendas: ["codigoParlamentarAutor"],
+  emendas: ["codigoParlamentarAutor", "codigoColegiado"],
   relatorias: ["codigoParlamentar", "codigoColegiado", "dataReferencia"],
-  prazos: ["dataReferencia"],
+  prazos: ["dataReferencia", "codigoColegiado", "idTipoPrazo"],
 };
 
 /**
@@ -342,9 +345,9 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
   server.tool(
     "senado_processo_detalhe",
     "Detalha um aspecto de processos legislativos conforme o parâmetro `secao`: " +
-      "`emendas` → emendas apresentadas (`id`, `identificacao`, `numero`, `tipo`, `autoria`, `data`, `colegiado`, `descricao`, `decisoes` (objetos com `casa`/`data`/`tipo`/`comissao`/`nomeComissao`), `url`; aceita filtro `codigoParlamentarAutor`); " +
+      "`emendas` → emendas apresentadas (`id` da emenda, `idDocumentoEmenda`, `idProcesso`, `codigoColegiado`, `identificacao`, `numero`, `tipo`, `autoria`, `data`, `colegiado`, `descricao`, `decisoes` (objetos com `casa`/`data`/`tipo`/`comissao`/`nomeComissao`), `url`; aceita `codigoParlamentarAutor` e `codigoColegiado`); " +
       "`relatorias` → relatorias designadas (`idProcesso`, `processo`, `relator`, `partido`, `uf`, `tipoRelator`, `comissao`, `dataDesignacao`, `dataDestituicao`, `motivoEncerramento`; aceita `codigoParlamentar`/`codigoColegiado`/`dataReferencia`); " +
-      "`prazos` → prazos regimentais/constitucionais (registros brutos da API; aceita `dataReferencia`). " +
+      "`prazos` → prazos regimentais/constitucionais (registros da API com `idProcesso`, `codigoColegiado` e `idTipoPrazo` quando disponíveis. Aceita filtros de colegiado, tipo e `dataReferencia`). " +
       "Todos aceitam `idProcesso` e/ou `codigoMateria` e período `dataInicio`/`dataFim` (YYYYMMDD ou ISO) — informe pelo menos um filtro. Retorna `{ secao, count, total, pagina, aviso?, itens }`, paginado por `limite` (padrão e máx. 100) e `pagina`. " +
       "Obtenha o `idProcesso` via `senado_search_processos`; tipos de prazo via `senado_tabelas_processo`. Ex.: `{ secao: 'emendas', codigoMateria: 137999 }` ou `{ secao: 'relatorias', codigoParlamentar: 4994, dataReferencia: '2025-06-01' }`.",
     {
@@ -353,7 +356,8 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
       codigoMateria: z.number().int().positive().optional().describe("Código legado da matéria"),
       codigoParlamentarAutor: z.number().int().optional().describe("Só em secao=emendas: código do parlamentar AUTOR da emenda (em outra seção é recusado)"),
       codigoParlamentar: z.number().int().optional().describe("Só em secao=relatorias: código do parlamentar RELATOR (para emendas de um parlamentar use codigoParlamentarAutor; em outra seção é recusado)"),
-      codigoColegiado: z.number().int().optional().describe("Só em secao=relatorias: código do colegiado (em outra seção é recusado)"),
+      codigoColegiado: z.number().int().positive().optional().describe("Código do colegiado da apresentação da emenda, da relatoria ou do prazo"),
+      idTipoPrazo: z.number().int().positive().optional().describe("Tipo de prazo de senado_tabelas_processo (tipos-prazo), só em secao=prazos"),
       dataReferencia: z.string().optional().describe("Só em secao=relatorias/prazos: vigentes nesta data (YYYYMMDD ou YYYY-MM-DD; em emendas é recusado)"),
       dataInicio: z.string().optional().describe("A partir desta data (YYYYMMDD ou YYYY-MM-DD)"),
       dataFim: z.string().optional().describe("Até esta data (YYYYMMDD ou YYYY-MM-DD)"),
@@ -401,6 +405,8 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           qp = buildParams({
             idProcesso: params.idProcesso,
             codigoMateria: params.codigoMateria,
+            codigoColegiado: params.codigoColegiado,
+            idTipoPrazo: params.idTipoPrazo,
             dataReferencia: dref,
             dataInicio: di,
             dataFim: df,
@@ -412,6 +418,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
             idProcesso: params.idProcesso,
             codigoMateria: params.codigoMateria,
             codigoParlamentarAutor: params.codigoParlamentarAutor,
+            codigoColegiado: params.codigoColegiado,
             dataInicio: di,
             dataFim: df,
           });
@@ -436,10 +443,27 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         }
 
         const { value: response, fetchedAt } = await lerFonteProcesso(baseUrl, path, qp);
-        const todos = ensureArray(response).map(mapper);
+        // Conferir as chaves antes da projeção e do corte, mesmo que a API
+        // ignore um dos filtros. Sem a chave, não afirmar que o total é zero.
+        let linhas = ensureArray(response as Record<string, unknown>[]);
+        if (params.secao !== "relatorias" && (qp.codigoColegiado || qp.idTipoPrazo)) {
+          for (const campo of ["idProcesso", "codigoColegiado", "idTipoPrazo"]) {
+            if (!qp[campo]) continue;
+            if (linhas.some(x => {
+              const v = x?.[campo];
+              return (typeof v !== "number" && typeof v !== "string") || !/^[1-9]\d*$/.test(String(v));
+            })) {
+              return toolError(`Campo indisponível ou inválido na fonte. Não foi possível conferir o filtro ${campo} em todos os registros.`, "fonte");
+            }
+            linhas = linhas.filter(x => String(x[campo]) === qp[campo]);
+          }
+        }
+        const todos = linhas.map(mapper);
         const pagina = params.pagina ?? 1;
         const itens = todos.slice((pagina - 1) * limite, pagina * limite);
-        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
+        const consulta = new URLSearchParams(qp);
+        consulta.sort();
+        const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json?" + consulta.toString(), {
           dataset_id: params.idProcesso
             ? `idProcesso=${params.idProcesso}`
             : params.codigoMateria
