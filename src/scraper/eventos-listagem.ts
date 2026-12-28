@@ -29,27 +29,18 @@ export interface EventoListingItem {
   data: string | null;
   hora: string | null;
   comissao: string | null;
-  comentarios: number;
-  /** sem data prevista | agendado | em andamento | encerrado | cancelado | suspenso — derived from the block's class suffix (date fallback). */
-  status: string;
+  comentarios: number | null;
+  /** sem data prevista | agendado | em andamento | encerrado | cancelado | suspenso — derived from the block's class suffix. */
+  status: string | null;
 }
 
-/** Map the `resumo-audiencia-STATUS` class suffix to the EventoResumo status vocabulary. */
-export function mapEventoStatus(classSuffix: string | null, data: string | null, now: Date): string {
-  const situacao = situacaoDaClasse(classSuffix);
-  if (situacao) return situacao;
-  // Fallback by date: a past event is encerrado, otherwise agendado.
-  if (data) return data < toISODate(now) ? "encerrado" : "agendado";
-  return "agendado";
-}
-
-function toISODate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Sem classe reconhecida, o dia por si só não confirma o estado. */
+export function mapEventoStatus(classSuffix: string | null, _data: string | null, _now: Date): string | null {
+  return situacaoDaClasse(classSuffix);
 }
 
 /**
  * Parse one events listing page. Pure. Blocks missing a parseable id are skipped.
- * `now` is injectable for the date-based status fallback (tests pass a fixed date).
  */
 export function parseEventoListingPage(html: string, now: Date = new Date()): EventoListingItem[] {
   // The listing card container switched from <div> to <article> (class anchor unchanged) —
@@ -67,7 +58,7 @@ export function parseEventoListingPage(html: string, now: Date = new Date()): Ev
     const siglaMatch = block.match(/class="sigla"[^>]*>([^<]+)<\/em>/i);
     // The sigla cell looks like " | CCT" — remove only the leading separator.
     const sigla = siglaMatch ? decodeEntities(siglaMatch[1]).replace(/^\s*\|/, "").trim() || null : null;
-    // Comentários may not appear on the listing block — best-effort, default 0.
+    // Comentários may not appear on the listing block — ausente fica nulo.
     const comentMatch = block.match(/(\d+)\s*coment[aá]rio/i) || block.match(/Participe\s*(\d+)/i);
 
     const data = extractDate(dataRaw);
@@ -77,7 +68,7 @@ export function parseEventoListingPage(html: string, now: Date = new Date()): Ev
       data,
       hora: extractTime(dataRaw),
       comissao: sigla,
-      comentarios: comentMatch ? parseInt(comentMatch[1], 10) : 0,
+      comentarios: comentMatch ? parseInt(comentMatch[1], 10) : null,
       status: mapEventoStatus(classSuffixMatch ? classSuffixMatch[1] : null, data, now),
     });
   }

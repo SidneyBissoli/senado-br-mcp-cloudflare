@@ -11,13 +11,13 @@
  * Two gotchas drove the design:
  *   - EMENTA contains EMBEDDED NEWLINES inside quoted fields, so a naive split('\n')/split(';') would
  *     shred records. The parser is a proper RFC-4180 state machine (quote-aware, `""` escape).
- *   - vote counts use the BR thousand separator ("1.542") → parseBrNum.
+ *   - vote counts use the BR thousand separator ("1.542").
  * `STATUS ATUAL` is uniformly "Descontinuado" (the acervo is frozen) — kept verbatim, not relied on.
  *
  * Pure + fixture-testable (no network): the orchestrator does the download and calls these.
  */
 
-import { parseBrNum, extractDate } from "../../src/scraper/ecidadania.js";
+import { extractDate } from "../../src/scraper/ecidadania.js";
 
 /**
  * RFC-4180 parser tolerant of embedded newlines. Default delimiter `;`, quote `"`, `""` escape.
@@ -125,6 +125,14 @@ export function parseVotosCsv(text: string): ParsedVotosCsv {
     if (col[key] < 0) throw new Error(`coluna obrigatória ausente no CSV: ${key}`);
   }
 
+  // O lote só pode substituir o anterior quando a soma por UF é verificável.
+  function contagem(campo: string | undefined): number {
+    const texto = campo?.trim() ?? "";
+    const n = Number(texto.replace(/\./g, ""));
+    if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(texto) || !Number.isSafeInteger(n))
+      throw new Error("CSV de votos com contagem ausente ou inválida");
+    return n;
+  }
   const rows: VotoRow[] = [];
   for (let r = headerIdx + 1; r < records.length; r++) {
     const rec = records[r];
@@ -137,8 +145,8 @@ export function parseVotosCsv(text: string): ParsedVotosCsv {
       autoria: (rec[col.autoria] ?? "").trim(),
       status: (rec[col.status] ?? "").trim(),
       uf: (rec[col.uf] ?? "").trim().toUpperCase(),
-      votosSim: parseBrNum(rec[col.votosSim] ?? "0"),
-      votosNao: parseBrNum(rec[col.votosNao] ?? "0"),
+      votosSim: contagem(rec[col.votosSim]),
+      votosNao: contagem(rec[col.votosNao]),
     });
   }
   return { referencePeriod, rows };

@@ -165,7 +165,7 @@ function preserveEvento(it: EventoListingItem, prevJson: string | undefined): Ev
     id: it.id,
     titulo: it.titulo,
     comissao: it.comissao,
-    status: it.status,
+    status: mesclarCampo(it.status, prev?.status),
     data: mesclarCampo(prev?.data, it.data),
     hora: mesclarCampo(prev?.hora, it.hora),
     comissaoNomeCompleto: prev?.comissaoNomeCompleto ?? null,
@@ -174,7 +174,7 @@ function preserveEvento(it: EventoListingItem, prevJson: string | undefined): Ev
     pauta: prev?.pauta ?? [],
     convidados: prev?.convidados ?? [],
     videoUrl: prev?.videoUrl ?? null,
-    comentarios: prev?.comentarios ?? it.comentarios ?? 0,
+    comentarios: prev?.comentarios ?? it.comentarios ?? null,
   });
 }
 

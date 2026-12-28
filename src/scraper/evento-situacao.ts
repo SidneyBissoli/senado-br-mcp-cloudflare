@@ -8,8 +8,7 @@
  *
  * As situações saem com as palavras do portal (decisão do dono, 15/12/2026): até a 4.3.0, REGISTRADO e
  * SUSPENSO saíam como "agendado". Sem a classe, a etiqueta visível da página ("Sem data prevista") diz o
- * mesmo; por isso ela também está no mapa. Marca desconhecida dá `null`, e quem chama decide (a listagem
- * cai na data; o detalhe e o REST, em "agendado"). Nenhum evento estava suspenso em 15/12/2026: a legenda
+ * mesmo; por isso ela também está no mapa. Marca desconhecida dá `null`. Nenhum evento estava suspenso em 15/12/2026: a legenda
  * vem do formulário de busca, e a classe SUSPENSO segue o padrão das outras.
  */
 
@@ -54,7 +53,7 @@ export function eventoEmAberto(status: string | null | undefined): boolean {
 
 /** O que muda num evento em aberto: a situação e o dia e a hora marcados. */
 export interface EventoDeAgora {
-  status: string;
+  status: string | null;
   data: string | null;
   hora: string | null;
 }

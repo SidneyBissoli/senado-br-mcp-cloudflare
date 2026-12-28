@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { cachedFetchWithMeta } from "../../src/cache/manager.js";
+import { CACHE_ON_DEMAND } from "../../src/types.js";
 import { conectarComoCliente } from "@sbissoli/mcp-surface/cliente";
 import { createServer } from "../../src/server.js";
 import { transporteSenado } from "../../src/throttle/transporte.js";
@@ -81,5 +83,25 @@ it.each(["listar_eventos", "obter_evento"])("a fila não herda a situação lida
     expect(fila).toHaveBeenCalledTimes(1);
     expect(item(r.structuredContent).status).toBe("agendado");
     expect(item(r.structuredContent).statusLidoEm).toBeUndefined();
+  } finally { await cli.close(); db.close(); }
+});
+
+it("a atualização de um evento em aberto ignora a situação presumida no cache anterior", async () => {
+  const linhas = linhasDeExemplo();
+  linhas["eventos/eventos"][0].status = "agendado";
+  const db = bancoC3(linhas);
+  const cli = await conectarComoCliente(createServer({ ECIDADANIA_DB: d1De(db) } as never));
+  try {
+    await cli.listTools();
+    // Na versão anterior, a ausência da classe de situação produzia um agendamento.
+    await cachedFetchWithMeta("ecidadania_evento", { id: 900, via: "direta" }, CACHE_ON_DEMAND,
+      async () => ({ titulo: "Evento", status: "agendado" }));
+    const direta = vi.fn(async () => new Response(
+      '<div class="situacao-audiencia-EM_ANDAMENTO"><div class="audiencia-titulo">Evento</div></div>'));
+    vi.stubGlobal("fetch", direta);
+    const pedir = () => cli.callTool({ name: "senado_ecidadania_obter_evento", arguments: { id: 900 } });
+    expect((await pedir()).structuredContent).toMatchObject({ id: 900, status: "em andamento" });
+    expect((await pedir()).structuredContent).toMatchObject({ id: 900, status: "em andamento" });
+    expect(direta).toHaveBeenCalledTimes(1);
   } finally { await cli.close(); db.close(); }
 });

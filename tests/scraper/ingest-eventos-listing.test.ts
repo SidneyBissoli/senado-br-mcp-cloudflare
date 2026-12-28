@@ -68,13 +68,13 @@ describe("mapEventoStatus", () => {
     expect(mapEventoStatus("EM_ANDAMENTO", "2026-06-23", NOW)).toBe("em andamento");
   });
 
-  it("REGISTRADO and SUSPENSO keep the portal's words, whatever the date; an unknown class falls back to it", () => {
+  it("REGISTRADO and SUSPENSO keep the portal's words, whatever the date; an unknown class stays unknown", () => {
     for (const data of [null, "2025-01-01", "2099-01-01"]) {
       expect(mapEventoStatus("REGISTRADO", data, NOW)).toBe("sem data prevista");
       expect(mapEventoStatus("SUSPENSO", data, NOW)).toBe("suspenso");
     }
-    expect(mapEventoStatus("OUTRA", "2025-01-01", NOW)).toBe("encerrado");
-    expect(mapEventoStatus("OUTRA", null, NOW)).toBe("agendado");
+    expect(mapEventoStatus("OUTRA", "2025-01-01", NOW)).toBeNull();
+    expect(mapEventoStatus("OUTRA", null, NOW)).toBeNull();
   });
 
   it("reads the underscore of the class in the block", () => {
@@ -83,10 +83,10 @@ describe("mapEventoStatus", () => {
     expect(parseEventoListingPage(html, NOW)[0]).toMatchObject({ id: 39529, status: "em andamento" });
   });
 
-  it("falls back to the date when there is no class suffix", () => {
-    expect(mapEventoStatus(null, "2025-01-01", NOW)).toBe("encerrado"); // past
-    expect(mapEventoStatus(null, "2099-01-01", NOW)).toBe("agendado"); // future
-    expect(mapEventoStatus(null, null, NOW)).toBe("agendado"); // unknown → agendado
+  it("does not infer status from the date alone", () => {
+    expect(mapEventoStatus(null, "2025-01-01", NOW)).toBeNull();
+    expect(mapEventoStatus(null, "2099-01-01", NOW)).toBeNull();
+    expect(mapEventoStatus(null, null, NOW)).toBeNull();
   });
 });
 

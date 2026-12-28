@@ -140,9 +140,9 @@ describe("percentualDeVotos / comPercentuaisDeUmaCasa (varredura, item 3)", () =
     }
   });
 
-  it("sem votos numéricos, volta como veio", () => {
+  it("sem votos numéricos, não usa percentuais sem base", () => {
     const c: { id: number; percentualSim: number; votosSim?: number } = { id: 1, percentualSim: 50 };
-    expect(comPercentuaisDeUmaCasa(c)).toBe(c);
+    expect(comPercentuaisDeUmaCasa(c)).toMatchObject({ percentualSim: null, percentualNao: null });
   });
 
   it("o resumo gravado continua inteiro (contentHash estável)", () => {
@@ -338,13 +338,13 @@ describe("listarConsultasInternal", () => {
     expect(result[0].totalVotos).toBe(15000);
     expect(result[0].percentualSim).toBe(67);
     expect(result[0].percentualNao).toBe(33);
-    expect(result[0].status).toBe("aberta");
+    expect(result[0].status).toBeNull();
     expect(result[0].url).toContain("visualizacaomateria?id=100");
   });
 
   it("respects limite parameter", async () => {
     const items = Array.from({ length: 10 }, (_, i) => ({
-      id: i,
+      id: i + 1,
       identificacaoBasica: `PL ${i}/2024`,
       ementa: `Ementa ${i}`,
       votosFavor: "100",
@@ -374,6 +374,7 @@ describe("obterConsultaInternal", () => {
   it("parses consulta detail from HTML", async () => {
     const html = `
       <html>
+      <input id="materiaId" value="100"><div id="barra-voto"><a data-voto="favor">SIM</a><a data-voto="contra">NÃO</a></div>
       <section class="materia-identificacao"><span>PLP 183/2019</span></section>
       <b>Ementa: </b><span>Reforma tributária sobre bens</span>
       <figure class="grafico-consulta-publica">
@@ -404,7 +405,7 @@ describe("obterConsultaInternal", () => {
   });
 
   it("detects encerrada status", async () => {
-    const html = `<html><p>Consulta encerrada em 01/01/2024</p></html>`;
+    const html = `<html><input id="materiaId" value="200"><div class="tramitacao-encerrada">TRAMITAÇÃO ENCERRADA</div></html>`;
     mockFetch.mockResolvedValueOnce(new Response(html, { status: 200 }));
 
     const result = await obterConsultaInternal(200);
@@ -522,7 +523,7 @@ describe("montarDetalheDaIdeia — saída de obter_ideia (A4, aditiva)", () => {
     expect(montarDetalheDaIdeia(221186, aberta, null)).toMatchObject({ status: "aberta", origemStatus: "derivado da linha do tempo" });
   });
 
-  it("campos que já existiam mantêm tipo e não-nulidade, e vêm primeiro na ordem antiga", () => {
+  it("campos mantêm a ordem e apoios desconhecidos ficam nulos", () => {
     const r = montarDetalheDaIdeia(221186, aberta, "aberta");
     expect(Object.keys(r).slice(0, 13)).toEqual([
       "id", "titulo", "descricao", "apoios", "dataPublicacao", "status", "origemStatus", "autor", "url", "problema", "solucao", "comentarios", "dataEncerramento",
@@ -531,7 +532,7 @@ describe("montarDetalheDaIdeia — saída de obter_ideia (A4, aditiva)", () => {
     expect(typeof r.descricao).toBe("string");
     const sem = montarDetalheDaIdeia(1, { ...aberta, descricao: null, apoios: null }, "aberta");
     expect(sem.descricao).toBe("");
-    expect(sem.apoios).toBe(0);
+    expect(sem.apoios).toBeNull();
     expect(sem.avisos.at(-1)).toMatch(/não publica a contagem de apoios/);
   });
 
@@ -703,7 +704,7 @@ describe("obterEventoInternal", () => {
     ["the visible tag, without the class", '<span class="audiencia-tag">Sabatina</span><span class="audiencia-tag">CRE</span><span class="audiencia-tag">Sem data prevista</span>', "sem data prevista"],
     ["the class REGISTRADO", '<div class="situacao-audiencia-REGISTRADO"></div>', "sem data prevista"],
     ["the class SUSPENSO", '<div class="situacao-audiencia-SUSPENSO"></div>', "suspenso"],
-    ["an unknown class", '<div class="situacao-audiencia-OUTRA"></div>', "agendado"],
+    ["an unknown class", '<div class="situacao-audiencia-OUTRA"></div>', null],
   ])("reads the status from %s", async (_de, marca, esperado) => {
     mockFetch.mockResolvedValueOnce(new Response(`<html><div class="audiencia-titulo">Evento</div>${marca}</html>`, { status: 200 }));
     expect((await obterEventoInternal(401)).status).toBe(esperado);
@@ -785,7 +786,11 @@ describe("cabecalhoDaLista — amostra ao vivo não passa por universo (3.33.1)"
 
   it("amostra parcial: total null e o aviso DA AMOSTRA no topo, nunca 'Exibindo 3 de 5'", () => {
     const meta = { fonte: "ao-vivo", amostraParcial: true, aviso: "Lista PARCIAL: ..." };
-    expect(cabecalhoDaLista(meta, 5, 3, 3, 1, "consultas")).toEqual({ total: null, count: 3, pagina: 1, aviso: "Lista PARCIAL: ..." });
+    expect(cabecalhoDaLista(meta, 5, 3, 3, 1, "consultas")).toEqual({
+      total: null, count: 3, pagina: 1,
+      aviso: "Lista PARCIAL: ... Use pagina=2 com os mesmos filtros e limite para continuar na amostra.",
+    });
+    expect(cabecalhoDaLista(meta, 5, 2, 3, 2, "consultas")).toEqual({ total: null, count: 2, pagina: 2, aviso: meta.aviso });
   });
 });
 

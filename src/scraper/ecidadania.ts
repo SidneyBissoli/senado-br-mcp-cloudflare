@@ -219,12 +219,12 @@ export function extractTime(text: string): string | null {
 
 export interface ConsultaResumo {
   id: number; materia: string; ementa: string;
-  votosSim: number; votosNao: number; totalVotos: number;
-  percentualSim: number; percentualNao: number;
+  votosSim: number | null; votosNao: number | null; totalVotos: number | null;
+  percentualSim: number | null; percentualNao: number | null;
   /** Detail-enriched fields (v2). Public agents — name kept. Null until the detail crawl fills them. */
   autoria: string | null;
   relator: string | null;
-  status: string; url: string;
+  status: string | null; url: string;
 }
 
 /**
@@ -252,21 +252,21 @@ export function percentualDeVotos(parte: number, total: number): number {
  */
 export function comPercentuaisDeUmaCasa<T extends { votosSim?: unknown; votosNao?: unknown; totalVotos?: unknown }>(c: T): T {
   const { votosSim, votosNao, totalVotos } = c;
-  if (typeof votosSim !== "number" || typeof votosNao !== "number" || typeof totalVotos !== "number") return c;
+  if (typeof votosSim !== "number" || typeof votosNao !== "number" || typeof totalVotos !== "number" || totalVotos <= 0)
+    return { ...c, percentualSim: null, percentualNao: null };
   return { ...c, percentualSim: percentualDeVotos(votosSim, totalVotos), percentualNao: percentualDeVotos(votosNao, totalVotos) };
 }
 
 export function buildConsultaResumo(fields: {
   id: number; materia?: string; ementa?: string;
-  votosSim: number; votosNao: number; totalVotos?: number;
+  votosSim: number | null; votosNao: number | null; totalVotos?: number | null;
   autoria?: string | null; relator?: string | null;
-  status?: string; url?: string;
+  status?: string | null; url?: string;
 }): ConsultaResumo {
   const votosSim = fields.votosSim;
   const votosNao = fields.votosNao;
-  const totalVotos = fields.totalVotos ?? votosSim + votosNao;
-  const percentualSim = totalVotos > 0 ? Math.round((votosSim / totalVotos) * 100) : 0;
-  const percentualNao = totalVotos > 0 ? Math.round((votosNao / totalVotos) * 100) : 0;
+  const totalVotos = fields.totalVotos === undefined ? somaPublicada(votosSim, votosNao) : fields.totalVotos;
+  const { percentualSim, percentualNao } = percentuaisInteiros(votosSim, votosNao, totalVotos);
   return {
     id: fields.id,
     materia: fields.materia || "",
@@ -278,7 +278,7 @@ export function buildConsultaResumo(fields: {
     percentualNao,
     autoria: fields.autoria ?? null,
     relator: fields.relator ?? null,
-    status: fields.status || "aberta",
+    status: fields.status ?? null,
     url: fields.url || `${ECIDADANIA_BASE}/visualizacaomateria?id=${fields.id}`,
   };
 }
@@ -318,10 +318,16 @@ export interface ConsultaDestaque {
   votosSim: number | null; votosNao: number | null; totalVotos: number | null;
 }
 
+function idDoDestaque(id: unknown): number {
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)
+    throw ecidadaniaFetchError("Destaque do e-Cidadania sem identificador válido.", false, "fonte");
+  return id;
+}
+
 export async function lerDestaquesConsultas(): Promise<ConsultaDestaque[]> {
   const data = await fetchEcidadaniaJson("/restcolecaomaismateria");
   return data.map((item: any) => ({
-    id: item.id,
+    id: idDoDestaque(item.id),
     materia: item.identificacaoBasica || "",
     ementa: item.ementa || "",
     votosSim: lerBrNum(item.votosFavor),
@@ -334,29 +340,30 @@ export async function listarConsultasInternal(params: { pagina?: number; limite?
   const { limite = 20 } = params;
   const data = await lerDestaquesConsultas();
 
-  // status is hardcoded "aberta" here because this path serves only the REST "highlight"
-  // collection (/restcolecaomais*), which lists active consultations by construction. Real
-  // per-item status for the full set is derived from /processo (tramitando) in the ingestion
-  // job, which is the source of truth. Edge case: a just-closed highlight may briefly show
-  // "aberta" until the next corpus run corrects it — acceptable on this cold-start/fallback path.
-  // Contagem ausente vira 0 só AQUI, na saída ao vivo (comportamento histórico da tool); o splice
-  // do corpus lê `lerDestaquesConsultas` e não grava esse 0.
-  return data.slice(0, limite).map((item) =>
-    buildConsultaResumo({
-      id: item.id,
-      materia: item.materia,
-      ementa: item.ementa,
-      votosSim: item.votosSim ?? 0,
-      votosNao: item.votosNao ?? 0,
-      totalVotos: item.totalVotos ?? 0,
-      status: "aberta",
-    }),
-  );
+  // O REST de consultas não informa a situação individual. A presença na coleção de
+  // destaques é indício de atividade, nunca confirmação de que a votação segue aberta.
+  return data.slice(0, limite).map(item => {
+    const { votosSim, votosNao } = item;
+    const totalVotos = item.totalVotos ?? somaPublicada(votosSim, votosNao);
+    return { ...item, totalVotos, ...percentuaisInteiros(votosSim, votosNao, totalVotos),
+      status: null, autoria: null, relator: null, url: ECIDADANIA_BASE + "/visualizacaomateria?id=" + item.id };
+  });
+}
+
+function somaPublicada(sim: number | null, nao: number | null) {
+  return sim !== null && nao !== null ? sim + nao : null;
+}
+
+function percentuaisInteiros(sim: number | null, nao: number | null, total: number | null) {
+  if (sim === null || nao === null || !total) return { percentualSim: null, percentualNao: null };
+  return { percentualSim: Math.round(100 * sim / total), percentualNao: Math.round(100 * nao / total) };
 }
 
 export async function obterConsultaInternal(id: number) {
-  const html = await fetchPage(`/visualizacaomateria?id=${id}`);
+  const html = (await fetchPage("/visualizacaomateria?id=" + id)).replace(/<!--[\s\S]*?-->/g, "");
   const text = stripHtml(html);
+  const campo = html.match(/<input\b[^>]*\bid=["']materiaId["'][^>]*>/i)?.[0];
+  const codigo = campo?.match(/\bvalue=["'](\d+)["']/i)?.[1];
 
   // Materia short code: <span> inside section.materia-identificacao, e.g. "PLP 183/2019"
   const materiaShortMatch = html.match(/class="materia-identificacao"[\s\S]*?<span>([^<]+)<\/span>/);
@@ -370,34 +377,31 @@ export async function obterConsultaInternal(id: number) {
   // Note: the same classes appear in HTML comments (<!-- -->) with placeholder "10+" values.
   // We must match inside <figure>...</figure> to get the real counts.
   const figureMatch = html.match(/<figure[^>]*class="grafico-consulta-publica"[\s\S]*?<\/figure>/);
-  let votosSim = 0, votosNao = 0;
-  if (figureMatch) {
-    const fig = figureMatch[0];
-    const favorMatch = fig.match(/class="contabilizacao-favor"[^>]*>([^<]+)</);
-    const contraMatch = fig.match(/class="contabilizacao-contra"[^>]*>([^<]+)</);
-    if (favorMatch) votosSim = parseBrNum(favorMatch[1]);
-    if (contraMatch) votosNao = parseBrNum(contraMatch[1]);
-  }
-
-  const totalVotos = votosSim + votosNao;
+  if (!campo || Number(codigo) !== id)
+    throw ecidadaniaFetchError("O portal não identificou a consulta solicitada.", false, "fonte");
+  const votosSim = lerBrNum(figureMatch?.[0].match(/class="contabilizacao-favor"[^>]*>([^<]+)</)?.[1]);
+  const votosNao = lerBrNum(figureMatch?.[0].match(/class="contabilizacao-contra"[^>]*>([^<]+)</)?.[1]);
+  const totalVotos = somaPublicada(votosSim, votosNao);
 
   // Author: <b>Autoria:</b><span>...</span>
   const autorMatch = html.match(/<b>\s*Autoria:?\s*<\/b>\s*<span>([^<]+)<\/span>/i);
   // Relator
   const relatorMatch = html.match(/<b>\s*Relator(?:a)?:?\s*<\/b>\s*<span>([^<]+)<\/span>/i);
   const comentarioMatch = text.match(/(\d+)\s*coment[aá]rio/i);
-  const status = text.toLowerCase().includes("encerrad") ? "encerrada" : "aberta";
+  const encerrada = /class="[^"]*\btramitacao-encerrada\b[^"]*"/i.test(html);
+  const barra = html.match(/<div\b[^>]*id="barra-voto"[^>]*>[\s\S]*?<\/div>/i)?.[0] ?? "";
+  const aberta = barra.includes('data-voto="favor"') && barra.includes('data-voto="contra"');
+  const status = encerrada === aberta ? null : encerrada ? "encerrada" : "aberta";
 
   return {
     id, materia, ementa, votosSim, votosNao, totalVotos,
-    percentualSim: totalVotos > 0 ? Math.round((votosSim / totalVotos) * 100) : 0,
-    percentualNao: totalVotos > 0 ? Math.round((votosNao / totalVotos) * 100) : 0,
+    ...percentuaisInteiros(votosSim, votosNao, totalVotos),
     status,
     url: `${ECIDADANIA_BASE}/visualizacaomateria?id=${id}`,
     autor: autorMatch ? stripHtml(autorMatch[1]) : null,
     relator: relatorMatch ? stripHtml(relatorMatch[1]) : null,
     comissao: null, dataAbertura: null, dataEncerramento: null,
-    comentarios: comentarioMatch ? parseInt(comentarioMatch[1]) : 0,
+    comentarios: comentarioMatch ? parseInt(comentarioMatch[1]) : null,
     linkMateria: null,
   };
 }
@@ -422,10 +426,10 @@ export const IDEIA_PRAZO_APOIOS_DIAS = 120;
  * aberta cai no futuro — sem o aviso o leitor conclui que o servidor errou.
  */
 export const AVISO_DATAS_IDEIA =
-  "dataPublicacao é a data limite para receber os 20.000 apoios, a única data que o corpus guarda (o nome do campo é histórico); " +
-  "por isso cai no futuro em ideia aberta. dataCriacaoEstimada = data limite menos 120 dias, calculada pelo servidor " +
+  "dataPublicacao é a data limite para receber os 20.000 apoios, com nome histórico. " +
+  "Pode cair no futuro em ideia aberta. dataCriacaoEstimada = data limite menos 120 dias, calculada pelo servidor " +
   "(regra dos 4 meses do portal, medida em 4 ideias de 2017-2020): é estimativa, não dado da fonte. " +
-  "A data real em que a ideia foi proposta sai em senado_ecidadania_obter_ideia (dataProposta).";
+  "dataProposta é a data real quando disponível. Para conferir, use senado_ecidadania_obter_ideia.";
 
 /**
  * Aviso de datas do DETALHE: desde o redesenho de 12/10/2026 a página publica a data de proposição
@@ -453,7 +457,7 @@ export function estimarCriacaoIdeia(dataLimite: string | null | undefined): stri
 }
 
 export interface IdeiaResumo {
-  id: number; titulo: string; apoios: number;
+  id: number; titulo: string; apoios: number | null;
   /**
    * Detail-enriched fields (v2). Null until the detail crawl fills them.
    * `dataPublicacao` is the "Data limite para receber 20.000 apoios" — the only date the portal
@@ -473,7 +477,7 @@ export interface IdeiaResumo {
    * de 3.21; `[]` = lida, sem proposição. Ausente, e não null, para as linhas não lidas manterem o hash.
    */
   proposicoes?: ProposicaoDaIdeia[];
-  status: string; url: string;
+  status: string | null; url: string;
 }
 
 /**
@@ -488,23 +492,23 @@ export interface IdeiaResumo {
  * `autorUf` is UF-only — the citizen author's name is discarded at source, never carried here.
  */
 export function buildIdeiaResumo(fields: {
-  id: number; titulo?: string; apoios?: number;
+  id: number; titulo?: string; apoios?: number | null;
   dataPublicacao?: string | null; autorUf?: string | null;
   descricao?: string | null; plConvertido?: string | null;
   proposicoes?: ProposicaoDaIdeia[];
-  status?: string; url?: string;
+  status?: string | null; url?: string;
 }): IdeiaResumo {
   return {
     id: fields.id,
     titulo: fields.titulo || "",
-    apoios: fields.apoios ?? 0,
+    apoios: fields.apoios ?? null,
     dataPublicacao: fields.dataPublicacao ?? null,
     autorUf: fields.autorUf ?? null,
     descricao: fields.descricao ?? null,
     plConvertido: fields.plConvertido ?? null,
     // Só entra quando lida: a chave ausente deixa o payload das linhas antigas byte-idêntico.
     ...(fields.proposicoes !== undefined ? { proposicoes: fields.proposicoes } : {}),
-    status: fields.status || "aberta",
+    status: fields.status ?? null,
     url: fields.url || `${ECIDADANIA_BASE}/visualizacaoideia?id=${fields.id}`,
   };
 }
@@ -518,28 +522,29 @@ export const STATUS_IDEIA_REMOVIDA = "removida";
 
 /** Leitura crua de um destaque REST de ideia (ver `ConsultaDestaque`): apoios ausente = null. */
 export interface IdeiaDestaque {
-  id: number; titulo: string; apoios: number | null;
+  id: number; titulo: string; apoios: number | null; habilitada?: boolean;
 }
 
 export async function lerDestaquesIdeias(): Promise<IdeiaDestaque[]> {
   const data = await fetchEcidadaniaJson("/restcolecaomaisideia");
-  return data.map((item: any) => ({ id: item.id, titulo: item.titulo || "", apoios: lerBrNum(item.apoiamentos) }));
+  return data.map((item: any) => ({ id: idDoDestaque(item.id), titulo: item.titulo || "", apoios: lerBrNum(item.apoiamentos), habilitada: item.habilitadaVotacao === true }));
+}
+
+/** Desconhecidos vêm depois dos valores publicados, inclusive na ordem crescente. */
+export function compararContagem(a: number | null, b: number | null, asc: boolean) {
+  if (a == null || b == null) return Number(a == null) - Number(b == null);
+  return asc ? a - b : b - a;
 }
 
 export async function listarIdeiasInternal(params: { status?: string; limite?: number; pagina?: number; ordenarPor?: string; ordem?: string }): Promise<IdeiaResumo[]> {
   const { limite = 20 } = params;
   const data = await lerDestaquesIdeias();
 
-  // status is hardcoded "aberta" (via the builder default) because this REST "highlight" collection
-  // lists active ideas by construction; real per-idea status for the full set comes from the
-  // per-situacao corpus crawl (the source of truth). See buildConsultaResumo for the same rationale.
-  // apoios ausente vira 0 só na saída ao vivo (histórico da tool); o splice não grava esse 0.
-  let ideias: IdeiaResumo[] = data.map((item) =>
-    buildIdeiaResumo({ id: item.id, titulo: item.titulo, apoios: item.apoios ?? 0 }),
-  );
-
+  const ideias = data.map(item => buildIdeiaResumo({
+    id: item.id, titulo: item.titulo, apoios: item.apoios, status: item.habilitada ? "aberta" : null,
+  }));
   if (params.ordenarPor === "apoios") {
-    ideias.sort((a, b) => params.ordem === "asc" ? a.apoios - b.apoios : b.apoios - a.apoios);
+    ideias.sort((a, b) => compararContagem(a.apoios, b.apoios, params.ordem === "asc"));
   }
   return ideias.slice(0, limite);
 }
@@ -567,8 +572,8 @@ export interface EventoResumo {
   convidados: string[];
   videoUrl: string | null;
   /** Canonical AJAX comment count (v2). Volatile — recounted every crawl cycle. */
-  comentarios: number;
-  status: string; url: string;
+  comentarios: number | null;
+  status: string | null; url: string;
 }
 
 /**
@@ -587,7 +592,7 @@ export function buildEventoResumo(fields: {
   comissao?: string | null;
   comissaoNomeCompleto?: string | null; local?: string | null; descricao?: string | null;
   pauta?: string[]; convidados?: string[]; videoUrl?: string | null;
-  comentarios?: number; status?: string; url?: string;
+  comentarios?: number | null; status?: string | null; url?: string;
 }): EventoResumo {
   return {
     id: fields.id,
@@ -601,8 +606,8 @@ export function buildEventoResumo(fields: {
     pauta: fields.pauta ?? [],
     convidados: fields.convidados ?? [],
     videoUrl: fields.videoUrl ?? null,
-    comentarios: fields.comentarios ?? 0,
-    status: fields.status || "agendado",
+    comentarios: fields.comentarios ?? null,
+    status: fields.status ?? null,
     url: fields.url || `${ECIDADANIA_BASE}/visualizacaoaudiencia?id=${fields.id}`,
   };
 }
@@ -629,13 +634,13 @@ export async function listarEventosInternal(params: { status?: string; comissao?
     const horaStr = timeMatch ? `${timeMatch[1]}:${timeMatch[2]}` : null;
 
     return buildEventoResumo({
-      id: item.id,
+      id: idDoDestaque(item.id),
       titulo: item.titulo || item.tituloAbreviado || "",
       data: dataStr,
       hora: horaStr,
       comissao: item.sigla || null,
-      comentarios: item.qtdComentario || 0,
-      status: situacaoDoId(item.situacaoAudienciaId) ?? "agendado",
+      comentarios: lerBrNum(item.qtdComentario),
+      status: situacaoDoId(item.situacaoAudienciaId),
     });
   });
 
@@ -652,7 +657,7 @@ export type VotosPorUf = Record<string, { sim: number; nao: number }>;
 
 export interface ConsultaVotoResumo {
   id: number; materia: string; ementa: string; autoria: string; status: string;
-  votosSim: number; votosNao: number; totalVotos: number;
+  votosSim: number | null; votosNao: number | null; totalVotos: number | null;
   votosPorUf: VotosPorUf; url: string;
   /** Carimbo "dados atualizados até" do CSV (vintage). EXCLUÍDO do contentHash — ver consultaVotoCore. */
   referencePeriod: string | null;
@@ -710,7 +715,7 @@ export interface EventoDetalhe {
   comissao: string | null;
   comissaoNomeCompleto: string | null;
   local: string | null;
-  status: string;
+  status: string | null;
   pauta: string[];
   convidados: string[];
   videoUrl: string | null;
@@ -755,10 +760,9 @@ export function parseEventoDetalhe(html: string): EventoDetalhe {
 
   // Status from class on #audiencia div: situacao-audiencia-AGENDADO / EM_ANDAMENTO / ENCERRADO / CANCELADO.
   // Without the class, the visible tag says the same thing in words ("Em andamento").
-  const statusClassMatch = html.match(/class="situacao-audiencia-([A-Z_]+)"/);
-  const status = (statusClassMatch
-    ? situacaoDaClasse(statusClassMatch[1])
-    : tags.map((t) => situacaoDaClasse(t.replace(/\s+/g, "_"))).find((s) => s !== null)) ?? "agendado";
+  const statusClassMatch = html.match(/class="[^"]*\bsituacao-audiencia-([A-Z_]+)\b[^"]*"/i);
+  const status = situacaoDaClasse(statusClassMatch?.[1])
+    ?? tags.map(t => situacaoDaClasse(t.replace(/\s+/g, "_"))).find(s => s !== null) ?? null;
 
   // Convidados: <p class="titulo-convidados"><span>NAME</span></p> (nomes públicos — mantidos)
   const convidados: string[] = [];
@@ -784,9 +788,18 @@ export function parseEventoDetalhe(html: string): EventoDetalhe {
   };
 }
 
+function eventoIdentificado(html: string, id: number) {
+  const pagina = html.replace(/<!--[\s\S]*?-->/g, "");
+  const campo = pagina.match(/<input\b[^>]*\bid=["']audienciaId["'][^>]*>/i)?.[0];
+  const d = parseEventoDetalhe(pagina);
+  if (!d.titulo || (campo && Number(campo.match(/\bvalue=["'](\d+)["']/i)?.[1]) !== id))
+    throw ecidadaniaFetchError("O portal não identificou o evento solicitado.", false, "fonte");
+  return d;
+}
+
 export async function obterEventoInternal(id: number) {
   const html = await fetchPage(`/visualizacaoaudiencia?id=${id}`, { prazoMs: PRAZO_LEITURA_DE_AGORA_MS });
-  const d = parseEventoDetalhe(html);
+  const d = eventoIdentificado(html, id);
   const comentarioMatch = stripHtml(html).match(/(\d+)\s*coment[aá]rio/i);
 
   return {
@@ -798,7 +811,7 @@ export async function obterEventoInternal(id: number) {
     comissao: d.comissao,
     comissaoNomeCompleto: d.comissaoNomeCompleto,
     local: d.local,
-    comentarios: comentarioMatch ? parseInt(comentarioMatch[1]) : 0,
+    comentarios: comentarioMatch ? parseInt(comentarioMatch[1]) : null,
     status: d.status,
     url: `${ECIDADANIA_BASE}/visualizacaoaudiencia?id=${id}`,
     pauta: d.pauta,
@@ -811,7 +824,7 @@ export async function obterEventoInternal(id: number) {
 /** Fetch + parse the corpus-facing event detail (canonical data/hora + v2 detail fields). */
 export async function obterEventoDetalhe(id: number, opts: { prazoMs?: number } = {}): Promise<EventoDetalhe> {
   const html = await fetchPage(`/visualizacaoaudiencia?id=${id}`, opts);
-  return parseEventoDetalhe(html);
+  return eventoIdentificado(html, id);
 }
 
 // ── Eventos: comentários (nível-comentário, fragmento AJAX) ─────────────────
@@ -912,11 +925,11 @@ export function buildEventoResumoEnriquecido(fields: {
   id: number;
   titulo?: string;
   comissao?: string | null;
-  status?: string;
+  status?: string | null;
   /** Listing-derived provisional date/time (fallback when the detail lacks them). */
   dataListagem?: string | null;
   horaListagem?: string | null;
-  comentariosListagem?: number;
+  comentariosListagem?: number | null;
   detalhe?: EventoDetalhe | null;
   /** Canonical AJAX comment count; when null, falls back to the stored count, then the listing's. */
   comentariosCanon?: number | null;
@@ -947,7 +960,7 @@ export function buildEventoResumoEnriquecido(fields: {
     convidados: mesclarCampo(d?.convidados, g?.convidados) ?? [],
     videoUrl: mesclarCampo(d?.videoUrl, g?.videoUrl),
     // A contagem da listagem é a degradada (0 espúrio em 82% dos eventos, estudo A3): só por último.
-    comentarios: mesclarCampo(fields.comentariosCanon, g?.comentarios) ?? fields.comentariosListagem ?? 0,
-    status: fields.status ?? d?.status,
+    comentarios: mesclarCampo(fields.comentariosCanon, g?.comentarios) ?? fields.comentariosListagem ?? null,
+    status: mesclarCampo(fields.status ?? d?.status, g?.status),
   });
 }

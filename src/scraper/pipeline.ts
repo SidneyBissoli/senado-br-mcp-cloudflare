@@ -148,12 +148,12 @@ export async function syncEntity(
  *     did not carry is `null`, never 0, and keeps the stored one. Until 17/10/2026 an absent
  *     `apoiamentos` became 0 and overwrote the stored apoios (zero calado).
  */
-interface HighlightConfig<T extends { id: number; url: string; status: string }, D extends { id: number } = T> {
+interface HighlightConfig<T extends { id: number; url: string; status: string | null }, D extends { id: number } = T> {
   entidade: Entidade;
   /** Raw highlight readings (D), metric nullable where the source can omit it. */
   scrape: () => Promise<D[]>;
   /** metrica_principal of the (final) item (votos | comentários | apoios). */
-  metrica: (item: T) => number;
+  metrica: (item: T) => number | null;
   /** comissao column of the (final) item, or null. */
   comissao: (item: T) => string | null;
   /**
@@ -164,7 +164,7 @@ interface HighlightConfig<T extends { id: number; url: string; status: string },
   splice: (corpus: T | undefined, fresh: D) => T | null;
 }
 
-async function refreshHighlights<T extends { id: number; url: string; status: string }, D extends { id: number }>(
+async function refreshHighlights<T extends { id: number; url: string; status: string | null }, D extends { id: number }>(
   db: D1Database,
   now: string,
   cfg: HighlightConfig<T, D>,
@@ -215,27 +215,18 @@ export const consultasHighlightCfg: HighlightConfig<ConsultaResumo, ConsultaDest
   // never wipes them; only the volatile vote counts come from the fresh REST highlight — and only
   // the ones it actually carried.
   splice: (corpus, fresh) => {
-    if (!corpus) {
-      if (fresh.votosSim === null || fresh.votosNao === null) return null;
-      return buildConsultaResumo({
-        id: fresh.id, materia: fresh.materia, ementa: fresh.ementa,
-        votosSim: fresh.votosSim, votosNao: fresh.votosNao, totalVotos: fresh.totalVotos ?? undefined,
-        status: "aberta",
-      });
-    }
-    const votosSim = mesclarCampo(fresh.votosSim, corpus.votosSim) ?? 0;
-    const votosNao = mesclarCampo(fresh.votosNao, corpus.votosNao) ?? 0;
+    // Um par parcial não substitui a apuração anterior nem cria um total híbrido.
+    const { votosSim, votosNao } = fresh;
+    if (votosSim === null || votosNao === null) return corpus ?? null;
+    if (!corpus) return buildConsultaResumo({
+      id: fresh.id, materia: fresh.materia, ementa: fresh.ementa,
+      votosSim, votosNao, totalVotos: fresh.totalVotos ?? undefined,
+    });
     return buildConsultaResumo({
       id: fresh.id,
       materia: corpus.materia,
       ementa: corpus.ementa,
-      votosSim,
-      votosNao,
-      // Total do REST quando veio; senão o guardado só se os votos também são os guardados (nada
-      // lido); com votos novos e total ausente, o builder deriva votosSim + votosNao.
-      totalVotos:
-        fresh.totalVotos ??
-        (fresh.votosSim === null && fresh.votosNao === null ? corpus.totalVotos : undefined),
+      votosSim, votosNao, totalVotos: fresh.totalVotos ?? undefined,
       autoria: corpus.autoria,
       relator: corpus.relator,
       status: corpus.status,
@@ -283,7 +274,7 @@ export const ideiasHighlightCfg: HighlightConfig<IdeiaResumo, IdeiaDestaque> = {
   // v2; proposicoes, 3.21) so the 2h apoios splice never wipes them; apoios only when the REST item carried it.
   splice: (corpus, fresh) => {
     if (!corpus) {
-      return fresh.apoios === null ? null : buildIdeiaResumo({ id: fresh.id, titulo: fresh.titulo, apoios: fresh.apoios });
+      return fresh.apoios === null ? null : buildIdeiaResumo({ id: fresh.id, titulo: fresh.titulo, apoios: fresh.apoios, status: fresh.habilitada ? "aberta" : null });
     }
     return buildIdeiaResumo({
       id: fresh.id,

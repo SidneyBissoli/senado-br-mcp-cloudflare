@@ -27,7 +27,7 @@ export interface EmAberto {
 
 /** Puro. `itens` tem de vir de uma varredura completa: é ela que dá sentido à ausência. */
 export function selecionarEmAberto(
-  itens: readonly { id: number; status: string }[],
+  itens: readonly { id: number; status: string | null }[],
   guardados: readonly { id: number; status: string }[],
   fatia: ReadonlySet<number>,
 ): EmAberto {
