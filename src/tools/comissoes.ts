@@ -170,11 +170,16 @@ export async function lerColegiados(baseUrl: string) {
 
 export function reunioesDaAgenda(resposta: unknown) {
   return colecaoOficial(resposta, ["AgendaReuniao.reunioes.reuniao"], "agenda de comissões",
-    r => Number(r.codigo) > 0 && Boolean(r.colegiadoCriador?.sigla));
+    r => codigoPositivo(r.codigo) !== null && Boolean(r.colegiadoCriador?.sigla));
 }
 
 /** Resolve a committee sigla to its numeric code via the list endpoint. */
 export async function resolveComissaoCodigo(sigla: string, baseUrl: string, casa?: string): Promise<number | "ambigua" | null> {
+  const item = await resolverColegiado(sigla, baseUrl, casa);
+  return item === "ambigua" ? item : item?.codigo ?? null;
+}
+
+async function resolverColegiado(sigla: string, baseUrl: string, casa?: string) {
   const response = await cachedFetch("senado_listar_comissoes", { baseUrl }, CACHE_SEMI_STATIC, () => lerColegiados(baseUrl),
   );
   const comissoes = cadastroColegiados(response);
@@ -182,7 +187,27 @@ export async function resolveComissaoCodigo(sigla: string, baseUrl: string, casa
   const candidatas = comissoes.map(parseComissaoItem).filter(c =>
     c.sigla.toUpperCase() === upper && (!casa || c.casa === casa));
   if (candidatas.length > 1) return "ambigua";
-  return candidatas[0]?.codigo || null;
+  return candidatas[0] ?? null;
+}
+
+// Compare a identificação, quando publicada, com a mesma entrada que resolveu a sigla.
+// Sem identificação, preserve a leitura da coleção explícita de membros.
+function membrosDaComissao(resposta: unknown, codigo: number, sigla: string, casa: string | null) {
+  const bloco = digObjectRoot(resposta, [
+    ["ComposicaoAtivaComissaoSf", "ComposicaoComissao"],
+    ["UltimaComposicaoComissaoSf", "ComposicaoComissao"],
+  ], "composição da comissão");
+  if (bloco.IdentificacaoComissao != null) {
+    const ids = colecaoOficial(bloco, ["IdentificacaoComissao"], "identificação da comissão");
+    for (const id of ids) {
+      if ((id.CodigoComissao != null && codigoPositivo(id.CodigoComissao) !== codigo) ||
+          (id.SiglaComissao != null && (typeof id.SiglaComissao !== "string" || id.SiglaComissao.toUpperCase() !== sigla)) ||
+          (casa && id.SiglaCasaComissao != null && id.SiglaCasaComissao !== casa)) {
+        throw new RootNotFoundError("composição", "A fonte devolveu uma composição divergente do cadastro da comissão.");
+      }
+    }
+  }
+  return colecaoOficial(bloco, ["Membros.Membro"], "senado_obter_comissao:membros");
 }
 
 /**
@@ -227,7 +252,7 @@ export const AVISO_AGENDA_PREVISTA =
 /** Reunião de `/comissao/agenda/{data}` no formato da tool. */
 export function parseReuniaoDaAgenda(re: any) {
   return {
-    codigo: parseInt(re.codigo || "0"),
+    codigo: Number(re.codigo),
     descricao: re.descricao || re.titulo || "",
     data: re.dataInicio ? String(re.dataInicio).split("T")[0] : "",
     hora: re.dataInicio ? String(re.dataInicio).split("T")[1]?.slice(0, 5) || null : null,
@@ -261,7 +286,8 @@ export function projetarAgenda(resposta: unknown) {
 
 export function lerAgenda(fatia: Fatia, baseUrl: string) {
   const path = caminhoAgenda(fatia);
-  return cachedFetchWithMeta(AGENDA_RESUMO, { path, baseUrl }, CACHE_DYNAMIC, async () =>
+  // A projeção antiga podia truncar o código da reunião antes de gravá-lo.
+  return cachedFetchWithMeta(AGENDA_RESUMO, { path, baseUrl, codigoValidado: true }, CACHE_DYNAMIC, async () =>
     projetarAgenda(await upstreamFetch(path, {}, baseUrl, { maxSize: AGENDA_MAX_BYTES })),
   );
 }
@@ -393,8 +419,8 @@ export function parseItemPauta(i: any, incluirTextoResultado = false) {
     resultado: (typeof i.resultado === "object" ? i.resultado?.descricao : i.resultado) ||
       i.descricaoResultado || i.siglaResultado || null,
     ...(texto && (incluirTextoResultado ? { textoResultado: texto } : { resultadoResumido: true })),
-    codigoMateria: safeInt(i.doma?.codigoMateria) || null,
-    idProcesso: safeInt(i.doma?.idProcesso) || null,
+    codigoMateria: codigoPositivo(i.doma?.codigoMateria),
+    idProcesso: codigoPositivo(i.doma?.idProcesso),
   };
 }
 
@@ -470,25 +496,19 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
       try {
         const sigla = params.sigla.toUpperCase();
         const secao = params.secao ?? "resumo";
-        const codigo = await resolveComissaoCodigo(sigla, baseUrl, params.casa);
-        if (codigo === "ambigua") return toolError("Sigla ambígua. Informe casa=SF ou casa=CN conforme senado_listar_comissoes.", "contrato");
-        if (!codigo) return toolError(`Comissão com sigla "${sigla}" não encontrada.`, "nao_encontrado");
+        const item = await resolverColegiado(sigla, baseUrl, params.casa);
+        if (item === "ambigua") return toolError("Sigla ambígua. Informe casa=SF ou casa=CN conforme senado_listar_comissoes.", "contrato");
+        if (!item) return toolError(`Comissão com sigla "${sigla}" não encontrada.`, "nao_encontrado");
+        const { codigo, casa } = item;
 
         if (secao === "membros") {
           const membrosPath = `/composicao/comissao/${codigo}`;
-          const { value: response, fetchedAt } = await cachedFetchWithMeta(
-            "senado_membros_comissao", { codigo, ativas: "S" }, CACHE_SEMI_STATIC,
-            // Endpoint requires the `ativas` query param (400 otherwise) and answers
-            // under ComposicaoAtivaComissaoSf.
-            () => upstreamFetch(membrosPath, { ativas: "S" }, baseUrl),
+          const { value, fetchedAt } = await cachedFetchWithMeta(
+            "senado_membros_comissao", { baseUrl, codigo, sigla, casa, ativas: "S" }, CACHE_SEMI_STATIC,
+            async () => membrosDaComissao(await upstreamFetch(membrosPath, { ativas: "S" }, baseUrl), codigo, sigla, casa),
           );
-          const membros = colecaoOficial(
-            response,
-            ["ComposicaoAtivaComissaoSf.ComposicaoComissao.Membros.Membro",
-              "UltimaComposicaoComissaoSf.ComposicaoComissao.Membros.Membro"],
-            "senado_obter_comissao:membros",
-          ).map((m: any) => ({
-            codigo: safeInt(m.CodigoMembro || m.CodigoParlamentar) || null,
+          const membros = value.map((m: any) => ({
+            codigo: codigoPositivo(m.CodigoMembro || m.CodigoParlamentar),
             nome: m.NomeMembro || "",
             tipoVaga: m.TipoVaga || null,
             ativo: m.IndicadorVagaAtiva === "Sim",
@@ -658,20 +678,23 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
           }
         }
         const reuniaoPath = `/comissao/reuniao/${codigo}`;
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
+        const { value: re, fetchedAt } = await cachedFetchWithMeta(
           "senado_reuniao_comissao",
-          { codigo },
+          { baseUrl, codigo },
           CACHE_ON_DEMAND,
-          () => upstreamFetch(reuniaoPath, {}, baseUrl),
+          async () => {
+            const resposta = await upstreamFetch(reuniaoPath, {}, baseUrl);
+            const registro: any = digObjectRoot(resposta, [["DetalheReuniao", "reuniao"], ["reuniao"]], "detalhe da reunião");
+            if (codigoPositivo(registro.codigo) !== codigo) {
+              throw new RootNotFoundError("detalhe da reunião",
+                `Estrutura inesperada da fonte. Código ausente ou divergente na reunião ${codigo}.`);
+            }
+            if (!registro.dataInicio && !registro.descricao && !registro.colegiadoCriador?.sigla) {
+              throw new RootNotFoundError("detalhe da reunião");
+            }
+            return registro;
+          },
         );
-        const re: any = digObjectRoot(response, [["DetalheReuniao", "reuniao"], ["reuniao"]], "detalhe da reunião");
-        if (!/^\d+$/.test(String(re.codigo)) || Number(re.codigo) !== codigo) {
-          throw new RootNotFoundError("detalhe da reunião",
-            `Estrutura inesperada da fonte. Código ausente ou divergente na reunião ${codigo}.`);
-        }
-        if (!re.dataInicio && !re.descricao && !re.colegiadoCriador?.sigla) {
-          throw new RootNotFoundError("detalhe da reunião");
-        }
         const com = re.colegiadoCriador || {};
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, reuniaoPath, {
           dataset_id: `codigoReuniao=${codigo}`,
@@ -684,7 +707,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         });
         return resultWithProvenance({
           ...(outrasReunioes && { outrasReunioes }),
-          codigo: parseInt(re.codigo || "0"),
+          codigo,
           titulo: re.titulo || re.descricao || null,
           comissao: { sigla: com.sigla || null, nome: com.nome || null, casa: com.siglaCasa || null },
           data: re.dataInicio ? String(re.dataInicio).split("T")[0] : null,
