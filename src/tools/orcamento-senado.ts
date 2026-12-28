@@ -10,6 +10,7 @@
  * normalized to numbers; aggregation happens in-Worker.
  */
 
+import { RootNotFoundError } from "../utils/upstream-parse.js";
 import { paginar } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
@@ -61,10 +62,44 @@ export function vintageDoFeed(ano: number | undefined, posicao: string | null): 
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+// O arquivo inteiro alimenta todos os exercícios, modos e páginas. Validar antes
+// de armazenar impede que uma mensagem HTTP 200 ou um registro truncado vire zero.
+const valoresDespesa = [
+  "valor_dotacao_inicial", "valor_dotacao_atualizada", "valor_total_empenhado",
+  "valor_liquidado", "valor_pago",
+];
+function valorFinanceiro(v: unknown): boolean {
+  if (typeof v === "number") return Number.isFinite(v);
+  return typeof v === "string" && /^-?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(v.trim())
+    && Number.isFinite(parseBRL(v, NaN));
+}
+
+function exercicio(d: Record<string, unknown>) {
+  return d["exercício_financeiro_lan_ef"] ?? d.exercicio_financeiro_lan_ef;
+}
+
+function linhaValida(tipo: "despesas" | "receitas", item: unknown): boolean {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+  const r = item as Record<string, unknown>;
+  const ano = tipo === "despesas" ? exercicio(r) : r.ano;
+  if ((typeof ano !== "number" && typeof ano !== "string") || !/^[1-9]\d{3}$/.test(String(ano))) return false;
+  if (tipo === "despesas") return valoresDespesa.every(k => valorFinanceiro(r[k]));
+  return (typeof r.mes === "number" || typeof r.mes === "string") && /^(0?[1-9]|1[0-2])$/.test(String(r.mes))
+    && valorFinanceiro(r.receita_anual_prevista) && valorFinanceiro(r.receita_arrecadada);
+}
+
+function validarArquivo(corpo: unknown, tipo: "despesas" | "receitas") {
+  const linhas = (corpo as Record<string, unknown> | null)?.[tipo];
+  if (!Array.isArray(linhas) || !linhas.every(linha => linhaValida(tipo, linha))) {
+    throw new RootNotFoundError("execução orçamentária",
+      `A fonte oficial retornou uma estrutura inesperada no arquivo de ${tipo}. Não foi possível confirmar os valores.`);
+  }
+}
+
 /** Normalize a despesa item (decimal-comma strings → numbers). */
 export function parseDespesa(d: any) {
   return {
-    exercicio: d["exercício_financeiro_lan_ef"] ?? d.exercicio_financeiro_lan_ef ?? null,
+    exercicio: safeInt(exercicio(d)) || null,
     acao: d.acao_codigo ? `${d.acao_codigo} - ${d.acao_nome || ""}`.trim() : null,
     planoOrcamentario: d.plano_orcamentario_nome || null,
     grupoDespesa: d.grupo_despesa_nome || null,
@@ -268,11 +303,10 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
         const limite = params.limite ?? 100;
         const numPagina = params.pagina ?? 1;
         const feedPath = tipo === "despesas" ? PATH_DESPESAS : PATH_RECEITAS;
-        // O valor em cache leva o corpo E o Last-Modified; `v: 2` na chave para
-        // não ler uma entrada antiga, que guardava só o corpo.
+        // A versão 3 exclui entradas anteriores à validação. Preservar o Last-Modified.
         const { value: feed, fetchedAt } = await cachedFetchWithMeta(
           "senado_execucao_orcamentaria",
-          { tipo, v: 2 },
+          { tipo, v: 3 },
           CACHE_STATIC,
           async () => {
             let lastModified: string | null = null;
@@ -282,6 +316,7 @@ export function registerOrcamentoSenadoTools(server: SenadoToolHost) {
                 lastModified = h.get("last-modified");
               },
             });
+            validarArquivo(corpo, tipo);
             return { corpo, lastModified };
           },
         );
