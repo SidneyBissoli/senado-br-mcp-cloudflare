@@ -58,6 +58,28 @@ describe("upstreamFetch", () => {
     expect(mockFetch).toHaveBeenCalledOnce();
   });
 
+  it("orienta a busca estruturada quando a fonte recusa o termo, sem eco nem repetição", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ detail: "mensagem interna" }, 400));
+    const erro = await upstreamFetch("/processo", { termo: "valor enviado" }).catch(e => e);
+    expect(erro).toBeInstanceOf(UpstreamError);
+    expect(erro).toMatchObject({ status: 400, retryable: false, transport: false });
+    expect(erro).toHaveProperty("hint", expect.stringMatching(/Não é possível concluir.*tente mais tarde.*sigla.*número.*ano/));
+    expect(erro).not.toHaveProperty("hint", expect.stringMatching(/mensagem interna|valor enviado/));
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["/processo", "", 400],
+    ["/processo", "tema", 404],
+    ["/processo/documento", "tema", 400],
+  ] as const)("preserva a resposta anterior fora do caso de pesquisa %s %s HTTP %i", async (path, termo, status) => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({}, status));
+    const erro = await upstreamFetch(path, { termo }).catch(e => e);
+    expect(erro).toMatchObject({ status, retryable: false });
+    expect(erro).not.toHaveProperty("hint");
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
   it("builds URL with sorted query params", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({}));
     await upstreamFetch("/test", { b: "2", a: "1" });

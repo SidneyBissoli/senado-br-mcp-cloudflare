@@ -533,6 +533,16 @@ export async function upstreamFetch(
     }
 
     const traduzido = traduzirErro(err, path);
+    // A fonte já recusou termos válidos em conjunto. Um 400 pode ter
+    // outras causas. Não ler nem reproduzir o corpo de erro, não inferir
+    // indisponibilidade e não trocar a busca por uma consulta sem termo.
+    if (path === "/processo" && params.termo?.trim() && err.status === 400) {
+      throw Object.assign(traduzido, {
+        hint: "A fonte recusou a pesquisa com termo. Não é possível concluir que não há resultados. " +
+          "Confira o termo e os filtros. Se estiverem corretos, tente mais tarde. " +
+          "Se souber a sigla, o número e o ano, consulte esses três campos sem palavraChave.",
+      });
+    }
     if (traduzido.retryable) {
       // O que hoje termina a ida por esgotamento (429/503/5xx/rede/timeout) é o
       // que sempre contou como erro de upstream; 4xx e 404 são resposta da fonte.

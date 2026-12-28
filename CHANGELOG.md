@@ -6,6 +6,10 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.2.1] - 2026-12-28
+
+Quando a API de processos recusa com HTTP 400 uma busca com termo, o MCP orienta a conferir os filtros e tentar mais tarde. Se conhecidos, use sigla, número e ano para localizar uma matéria específica. A recusa não permite afirmar que a busca retornaria zero registros. O serviço preserva o erro da fonte e não repete a consulta automaticamente.
+
 ## [6.2.0] - 2026-12-28
 
 O DataSenado adota os contratos atuais nos dois perfis e dispensa retrocompatibilidade com clientes MCP antigos. Atualize o catálogo. As bases e os leitores de dados conservam seus formatos.
