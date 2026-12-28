@@ -69,7 +69,7 @@ export function ordenarBusca<T extends {
    preferencia?: "relevancia" | "dataApresentacao" | "dataDeliberacao") {
   const decisao = qp.dataInicioDeliberacao || qp.dataFimDeliberacao || qp.siglaTipoDeliberacao;
   const eixo = preferencia ?? (decisao ? "dataDeliberacao" : "dataApresentacao");
-  if (eixo === "relevancia") return () => null;
+  if (eixo === "relevancia") return { data: () => null, criterio: undefined };
   const data = (x: T) => String(x[eixo] ?? "").slice(0, 10);
   // Sem filtro de decisão, search_processos mantém a ordem da fonte.
   if (preferencia || decisao) {
@@ -81,7 +81,9 @@ export function ordenarBusca<T extends {
         String(a.idProcesso ?? a.id ?? "").localeCompare(String(b.idProcesso ?? b.id ?? ""));
     });
   }
-  return data;
+  // Mesmo com filtro de decisão é possível pedir a ordem de apresentação.
+  const criterio = eixo === "dataDeliberacao" ? "data de deliberação" : decisao ? "data de apresentação" : undefined;
+  return { data, criterio };
 }
 
 export function periodoDeliberacao(qp: Qp) {
