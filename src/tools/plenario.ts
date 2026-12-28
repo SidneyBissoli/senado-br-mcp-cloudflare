@@ -16,9 +16,9 @@ import { paginar } from "../utils/paginar.js";
 import { continuacao, paginarPorTamanho, partesDoTexto } from "../utils/paginar-tamanho.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
-import { upstreamFetch } from "../throttle/upstream.js";
+import { UpstreamError, upstreamFetch } from "../throttle/upstream.js";
 import { codigoPositivo, toolError, errorFrom, ensureArray, safeInt, normalizeText } from "../utils/validation.js";
-import { derivado, NOTA_DERIVACAO_APURACAO_VETOS, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
+import { derivado, leituraDoCache, NOTA_DERIVACAO_APURACAO_VETOS, provenanceFor, resultWithProvenance, type FieldSource } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND, CACHE_STATIC } from "../types.js";
 import { carimboDaJanela, carimboDoDia, carimboDoMes, lerFatias, maisAntigo, hojeEmBrasilia, paraCompacta, paraISO, recusarDataInvalida, recusarJanelaInvertida } from "../utils/janela.js";
 
@@ -301,6 +301,10 @@ export function parseOrientacaoVotacao(v: any) {
   };
 }
 
+function vetoDoResultado(response: any) {
+  return response?.ResultadoVetoItemCN?.Veto ?? response?.Veto;
+}
+
 /** Parse a veto list item (legacy PascalCase). */
 export function parseVeto(v: any) {
   const mat = v.Materia || {};
@@ -308,7 +312,7 @@ export function parseVeto(v: any) {
   const tipo = normalizeText(String(v.Total || v.TipoVeto || v.DescricaoTipoVeto || "")).trim();
   return {
     codigo: codigoPositivo(v.Codigo),
-    identificacao: mat.Sigla ? `${mat.Sigla} ${mat.Numero}/${mat.Ano}` : null,
+    identificacao: mat.Sigla && mat.Numero && mat.Ano ? `${mat.Sigla} ${mat.Numero}/${mat.Ano}` : null,
     ementa: mat.Ementa || null,
     emTramitacao: mat.EmTramitacao === "Sim",
     materiaVetada: vetada.Sigla ? {
@@ -379,8 +383,7 @@ export function enxugarResultadoVeto(resposta: unknown, codigoVeto?: number): { 
   // um veto total (Veto > Dispositivos > Dispositivo, cada um com uma chave só).
   const vazio = resposta && typeof resposta === "object" && !Array.isArray(resposta) && Object.keys(resposta).length === 0;
   if (!vazio && codigoVeto !== undefined) {
-    const r = resposta as any;
-    const veto = r?.ResultadoVetoItemCN?.Veto ?? r?.Veto;
+    const veto = vetoDoResultado(resposta);
     if (codigoPositivo(veto?.Codigo) !== codigoVeto) {
       throw new RootNotFoundError("resultado do veto", "Código ausente ou divergente no resultado do veto da fonte oficial.");
     }
@@ -405,12 +408,14 @@ export interface VetoApurado {
 
 /** As relações aritméticas não são verificáveis só pelo esquema de tipos. */
 export function conferirTotaisVetos(t: ReturnType<typeof apurarVetos>, apurados: number) {
-  const { vetosTotais, dispositivosVetosParciais, vetosSemTipo, unidadesApuracao } = t;
+  const { vetosTotais, vetosParciais, dispositivosVetosParciais, vetosSemTipo, unidadesApuracao } = t;
   const unidades = vetosTotais + dispositivosVetosParciais;
-  const contagens = [apurados, vetosTotais, dispositivosVetosParciais, vetosSemTipo, unidades,
+  const contagens = [apurados, vetosTotais, vetosParciais, dispositivosVetosParciais, vetosSemTipo, unidades, t.dispositivos.total,
     ...Object.values(t.desfechos)];
   if (!contagens.every(n => Number.isSafeInteger(n) && n >= 0) ||
-      vetosTotais + vetosSemTipo > apurados ||
+      vetosTotais + vetosParciais + vetosSemTipo !== apurados ||
+      dispositivosVetosParciais > t.dispositivos.total ||
+      (!vetosParciais && dispositivosVetosParciais > 0) ||
       Object.values(t.desfechos).reduce((s, n) => s + n, 0) !== apurados ||
       unidadesApuracao !== (vetosSemTipo ? null : unidades)) {
     throw new Error("Contagens incompatíveis na apuração de vetos.");
@@ -424,7 +429,7 @@ export function apurarVetos(vetos: VetoApurado[]) {
   };
   const dispositivos = { total: 0, rejeitados: 0, mantidos: 0, prejudicados: 0, naoApreciados: 0 };
   let comDispositivosNaoApreciados = 0;
-  let vetosTotais = 0, dispositivosVetosParciais = 0, vetosSemTipo = 0;
+  let vetosTotais = 0, vetosParciais = 0, dispositivosVetosParciais = 0, vetosSemTipo = 0;
   for (const v of vetos) {
     desfechos[v.desfecho]++;
     const d = v.dispositivos;
@@ -436,17 +441,32 @@ export function apurarVetos(vetos: VetoApurado[]) {
       + Object.values(d.outras ?? {}).reduce((s, n) => s + n, 0);
     dispositivos.total += quantidade;
     if (v.tipo === "total") vetosTotais++;
-    else if (v.tipo === "parcial") dispositivosVetosParciais += quantidade;
-    else vetosSemTipo++;
+    else if (v.tipo === "parcial") {
+      vetosParciais++;
+      dispositivosVetosParciais += quantidade;
+    } else vetosSemTipo++;
     if (d.naoApreciados > 0 && v.desfecho !== "naoApreciado") comDispositivosNaoApreciados++;
   }
   return {
     desfechos, comDispositivosNaoApreciados, dispositivos,
-    vetosTotais, dispositivosVetosParciais, vetosSemTipo,
+    vetosTotais, vetosParciais, dispositivosVetosParciais, vetosSemTipo,
     unidadesApuracao: vetosSemTipo ? null : vetosTotais + dispositivosVetosParciais,
     criterioContagem: "Entre os vetos apurados, cada veto total vale uma unidade e cada dispositivo de veto parcial vale uma. " +
       "dispositivos.total conta os registros publicados de todos os tipos. Se totaisCompletos=false, os valores são parciais.",
   };
+}
+
+/** Descreve a cobertura e as unidades uma vez por ano, nunca por página. */
+function sinteseApuracao(t: ReturnType<typeof apurarVetos>, ano: number, lidos: number, total: number) {
+  const { vetosTotais, vetosParciais, vetosSemTipo, dispositivosVetosParciais, unidadesApuracao } = t;
+  const cobertura = lidos === total ? `${lidos} ${lidos === 1 ? "veto" : "vetos"} em ${ano}`
+    : `Leitura incompleta de ${ano}. Apuração de ${lidos} de ${total} vetos`;
+  const tipos = `${vetosTotais} ${vetosTotais === 1 ? "total" : "totais"} e ${vetosParciais} ${vetosParciais === 1 ? "parcial" : "parciais"}`;
+  const parciais = vetosParciais === 1 ? "O veto parcial abrange" : "Os vetos parciais abrangem";
+  const unidades = unidadesApuracao === null ? "Quantidade de unidades de apuração indeterminada."
+    : `${vetosTotais} + ${dispositivosVetosParciais} = ${unidadesApuracao} ${unidadesApuracao === 1 ? "unidade" : "unidades"} de apuração.`;
+  return `${cobertura}, sendo ${tipos}${vetosSemTipo ? ` e ${vetosSemTipo} sem tipo identificado` : ""}. ` +
+    `${parciais} ${dispositivosVetosParciais} ${dispositivosVetosParciais === 1 ? "dispositivo" : "dispositivos"}. ${unidades}`;
 }
 
 /**
@@ -547,6 +567,8 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
     totalVetos: lista.length,
     vetosApurados: apurados.length,
     totaisCompletos: naoLidos.length === 0,
+    sinteseApuracao: sinteseApuracao(totais, ano, apurados.length, lista.length),
+    limite, totalPaginas: Math.ceil(apurados.length / limite),
     ...prox,
     argumentosProximaPagina: prox.temMais ? { ano, apuracao: true, limite, pagina: prox.proximaPagina } : null,
     ...totais,
@@ -560,7 +582,7 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
 /** Mantém a identificação, os links e os demais campos originais em cada página. */
 export function paginaDoVeto(response: any, pagina: number, limite: number) {
   const resultado = stripWrapper(response);
-  const veto = response?.ResultadoVetoItemCN?.Veto ?? response?.Veto;
+  const veto = vetoDoResultado(response);
   const lista = ensureArray(veto?.Dispositivos?.Dispositivo);
   // A validação do invólucro já ocorreu em enxugarResultadoVeto. Preserve o
   // formato original (inclusive dispositivo único como objeto) se couber.
@@ -748,7 +770,14 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F4. senado_vetos
   server.tool(
     "senado_vetos",
-    "Para listar, use {\"ano\":2019} ou {\"status\":\"encerrados\"}. Para totais anuais, use {\"ano\":2019,\"apuracao\":true}. Cite os totais uma única vez, pois se repetem nas páginas. Limite máximo 80. Retorna `{ total, count, pagina, aviso?, vetos }`, com cada veto trazendo `codigo`, `identificacao`, `ementa`, `emTramitacao`, `materiaVetada`, `tipo` (total/parcial), `assunto` e `dataLimiteVotacao` (prazo de sobrestamento de pauta). Siga `argumentosProximaPagina` até null. O limite padrão é 50. Para contar quantos vetos de um ano foram derrubados ou mantidos, use `ano` com `apuracao: true`: o servidor lê o resultado de cada veto e devolve `{ modo: \"apuracao\", totalVetos, desfechos: { derrubado, derrubadoEmParte, mantido, prejudicado, naoApreciado, indeterminado }, comDispositivosNaoApreciados, dispositivos, vetos }`, cada veto com `urlResultado`, `desfecho`, contagem de dispositivos por situação e `ultimaSessao`. O desfecho vem dos dispositivos já votados (derrubar um dispositivo é derrubar o veto naquele ponto; veto parcial com parte derrubada e parte mantida é `derrubadoEmParte`). O `ano` é o do veto (VET nº/ano), não o da sessão que o votou. Na apuração, `unidadesApuracao` soma `vetosTotais` e `dispositivosVetosParciais` apenas dos vetos lidos. Se `vetosSemTipo` for positivo, a soma é null. A apuração faz uma leitura por veto. Confira `totaisCompletos` e `naoLidos` antes de citar totais anuais. Para o resultado detalhado de UM veto (texto de cada dispositivo, PDF nominal) use `senado_resultado_veto`.",
+    'Para listar, use {"ano":2019} ou {"status":"encerrados"}. Para um veto, copie codigo do item cujo campo identificacao corresponde ao VET desejado. ' +
+    'Exemplo para VET 60/2019 em senado_resultado_veto com {"codigo":12985,"tipo":"veto","limite":80}. ' +
+    'Na lista, limite padrão 50, máximo 80. count conta os vetos da página, total conta os disponíveis em todas. Siga argumentosProximaPagina até null. ' +
+    'Cada veto inclui codigo, identificacao, tipo, assunto, emTramitacao e materiaVetada. A lista simples inclui ementa e dataLimiteVotacao (sobrestamento de pauta). ' +
+    'Para o balanço anual, use {"ano":2019,"apuracao":true}. O ano é o do veto. A apuração lê cada resultado, com urlResultado, desfecho, dispositivos por situação e ultimaSessao. ' +
+    'Confira totaisCompletos e naoLidos. Cite sinteseApuracao uma vez, pois os totais se repetem nas páginas. totalVetos conta a lista anual, vetosApurados conta os lidos. ' +
+    'Separe vetosTotais e vetosParciais da contagem de dispositivosVetosParciais. unidadesApuracao soma vetosTotais e dispositivosVetosParciais, ou é null se houver vetosSemTipo. ' +
+    'desfechos considera os dispositivos já votados. Parte derrubada e parte mantida dá derrubadoEmParte. Confira comDispositivosNaoApreciados e os casos de desfecho indeterminado.',
     {
       ano: z.number().int().min(1990).max(2100).optional().describe("Vetos do ano informado"),
       status: z.enum(["tramitando", "antes-rcn", "encerrados"]).optional().describe("tramitando = pós-RCN 1/2013 em tramitação (padrão); antes-rcn = anteriores à RCN; encerrados = tramitação encerrada"),
@@ -785,6 +814,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         });
         return resultWithProvenance({
           ...pagina,
+          limite, totalPaginas: Math.ceil(pagina.total / limite),
           temMais: prox.temMais, proximaPagina: prox.proximaPagina,
           argumentosProximaPagina: prox.temMais ? { ...params, limite, pagina: prox.proximaPagina } : null,
           vetos,
@@ -799,41 +829,81 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F5. senado_resultado_veto
   server.tool(
     "senado_resultado_veto",
-    "Obtém o resultado da apreciação de um veto presidencial. Para um só veto, use esta consulta sem apurar o ano. Total conta dispositivos. Siga proximaPagina com o mesmo limite até null. Retorna `{ codigo, tipo, resultado }`, onde `resultado` é o objeto bruto da API (sem wrappers), com campos variáveis — tipicamente identificação do veto, situação por dispositivo (ex.: \"Rejeitado\"/\"Mantido\") e link do PDF do resultado nominal (`PdfsResultadoVotacao`). A API **não** fornece placar numérico (sim/não) aqui — o detalhamento nominal está no PDF; vem **objeto vazio** quando o veto ainda não foi votado e **retorna erro** se o `codigo` não existir. `tipo` define o que `codigo` representa: `veto` (código do veto, padrão), `materia` (código do projeto vetado) ou `dispositivo` (dispositivo de veto parcial) — as três chaves apontam para o mesmo veto. Obtenha o código via `senado_vetos`. Para **listar** vetos (não o resultado de um) use `senado_vetos`.",
+    'Consulte um veto pelo código interno de senado_vetos ou pelo par numero e ano. Para VET 60/2019, use {"codigo":12985} ou {"numero":60,"ano":2019}. ' +
+    'O par requer uma correspondência única na lista anual. Se enviar codigo junto, precisa coincidir. Confira identificacao no retorno. ' +
+    'resultado traz o objeto da fonte sem invólucros, situação de cada dispositivo e links para PDFs nominais quando publicados. O placar numérico não vem aqui. ' +
+    'Objeto vazio indica ausência de resultado publicado. total conta a unidade indicada, normalmente dispositivos, e count conta os da página. ' +
+    'O tamanho da resposta pode encurtar uma página. Siga argumentosProximaPagina até null. Para listar ou apurar o ano use senado_vetos.',
     {
       pagina: z.number().int().positive().default(1).describe("Página de dispositivos, a partir de 1"),
-      limite: z.number().int().min(1).max(100).default(100).describe("Máximo de dispositivos por página. O tamanho pode reduzir a página."),
-      codigo: z.number().int().positive().describe("Código do veto, da matéria vetada ou do dispositivo — qual deles depende de `tipo`"),
-      tipo: z.enum(["veto", "materia", "dispositivo"]).optional().default("veto").describe("Define a chave em codigo: veto = código do veto (padrão); materia = código do projeto vetado; dispositivo = dispositivo de veto parcial"),
+      limite: z.number().int().min(1).max(100).default(100).describe("Até 100 dispositivos por página. Mantenha o limite na continuação."),
+      codigo: z.number().int().positive().optional().describe("Código interno conforme tipo. Para VET 60/2019 o código é 12985. Envie numero e ano se conhecer apenas a identificação pública."),
+      numero: z.number().int().positive().optional().describe("Número público do VET com ano, por exemplo 60 para VET 60/2019. Apenas tipo=veto."),
+      ano: z.number().int().min(1990).max(2100).optional().describe("Ano do VET junto com numero, por exemplo 2019."),
+      tipo: z.enum(["veto", "materia", "dispositivo"]).optional().default("veto").describe("Define a chave em codigo. Para materia (projeto vetado) e dispositivo, envie apenas o respectivo código."),
     },
     async (params) => {
+      const { numero, ano, tipo = "veto", pagina, limite } = params;
+      const dica = 'Confira codigo e identificacao em senado_vetos. Para VET 60/2019, use {"codigo":12985} ou {"numero":60,"ano":2019}.';
       try {
-        const tipo = params.tipo ?? "veto";
-        const path = tipo === "materia"
-          ? `/plenario/resultado/veto/materia/${params.codigo}`
-          : tipo === "dispositivo"
-            ? `/plenario/resultado/veto/dispositivo/${params.codigo}`
-            : `/plenario/resultado/veto/${params.codigo}`;
-        const { value: response, fetchedAt } = await cachedFetchWithMeta(
-          "senado_resultado_veto", { baseUrl, path, formato: 2 }, CACHE_ON_DEMAND,
+        let codigo = params.codigo;
+        let identificacao: string | null = null;
+        let fonteLista: FieldSource | undefined;
+        if (numero !== undefined || ano !== undefined) {
+          if (tipo !== "veto" || numero === undefined || ano === undefined) {
+            return toolError("Informe numero e ano juntos apenas para tipo=veto.", "contrato", false, dica);
+          }
+          // A lista anual completa é uma só leitura, compartilhada com senado_vetos.
+          const pathLista = `/materia/vetos/${ano}`;
+          const lista = await lerVetos(pathLista, baseUrl);
+          identificacao = `VET ${numero}/${ano}`;
+          const candidatos = lista.value.filter(v => v.identificacao === identificacao);
+          if (!candidatos.length) {
+            return toolError("Identificação do veto não encontrada na lista do ano informado.", "nao_encontrado", false, dica);
+          }
+          if (candidatos.length !== 1 || candidatos[0].codigo === null) {
+            return toolError("A fonte não fornece um código inequívoco para esse veto.", "fonte", false, dica);
+          }
+          if (codigo !== undefined && candidatos[0].codigo !== codigo) {
+            return toolError("Conflito entre codigo e o par numero e ano do veto.", "contrato", false, dica);
+          }
+          codigo = candidatos[0].codigo;
+          fonteLista = {
+            fields: ["codigo", "identificacao"], source_url: baseUrl.replace(/\/$/, "") + pathLista + ".json",
+            ...leituraDoCache(lista),
+          };
+        }
+        if (codigo === undefined) {
+          return toolError("Falta codigo ou o par numero e ano do veto.", "contrato", false, dica);
+        }
+        const path = tipo === "veto" ? `/plenario/resultado/veto/${codigo}` : `/plenario/resultado/veto/${tipo}/${codigo}`;
+        const { value, fetchedAt } = await cachedFetchWithMeta(
+          "senado_resultado_veto", { baseUrl, path, identificacao, formato: 3 }, CACHE_ON_DEMAND,
           async () => {
             const bruto = await upstreamFetch(path, {}, baseUrl);
             // Matéria e dispositivo têm chaves próprias. Só a rota direta pede Veto.Codigo.
-            enxugarResultadoVeto(bruto, tipo === "veto" ? params.codigo : undefined);
-            return bruto;
+            enxugarResultadoVeto(bruto, tipo === "veto" ? codigo : undefined);
+            const veto = vetoDoResultado(bruto);
+            const publicada = veto ? parseVeto(veto).identificacao : null;
+            if (veto && identificacao && publicada !== identificacao) {
+              throw new RootNotFoundError("resultado do veto", "Identificação ausente ou divergente entre lista e resultado do veto da fonte oficial.");
+            }
+            return { bruto, publicada };
           },
         );
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path + ".json", {
-          dataset_id: `${tipo}=${params.codigo}`, retrieved_at: fetchedAt,
+          dataset_id: `${tipo}=${codigo}`, retrieved_at: fetchedAt,
+          field_sources: fonteLista ? [fonteLista] : undefined,
         });
-        const parte = paginaDoVeto(response, params.pagina, params.limite);
+        const parte = paginaDoVeto(value.bruto, pagina, limite);
         return resultWithProvenance({
-          codigo: params.codigo, tipo, ...parte,
-          argumentosProximaPagina: parte.temMais ? { ...params, pagina: parte.proximaPagina } : null,
+          codigo, tipo, identificacao: value.publicada ?? identificacao, limite, ...parte,
+          // Fixar o código na continuação permite detectar uma troca de correspondência na lista.
+          argumentosProximaPagina: parte.temMais ? { ...params, codigo, pagina: parte.proximaPagina } : null,
         }, prov);
       } catch (e) {
-        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte");
-        return errorFrom(e, "Erro ao obter resultado do veto");
+        if (e instanceof RootNotFoundError) return toolError(e.message, "fonte", false, dica);
+        return errorFrom(e, "Erro ao obter resultado do veto", "", e instanceof UpstreamError && [400, 404].includes(e.status) ? dica : undefined);
       }
     },
   );

@@ -6,7 +6,8 @@
  */
 
 import type { SenadoToolHost } from "../tool-host.js";
-import { paginar } from "../utils/paginar.js";
+import { paginaProcesso } from "./pagina-processo.js";
+import { dataAgendaFalas } from "./data-agenda-falas.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
@@ -30,7 +31,7 @@ import {
 export const DISCURSOS_SEM_PERIODO_AVISO =
   "Sem dataInicio/dataFim, a fonte retorna apenas os discursos dos últimos 30 dias — " +
   "esta lista NÃO é o histórico completo do senador. Para consultar o histórico, informe " +
-  "o período explícito (YYYYMMDD), por exemplo desde o início do mandato.";
+  "o período explícito (AAAA-MM-DD ou AAAAMMDD), por exemplo desde o início do mandato.";
 
 interface Leitura {
   value: ReturnType<typeof pronunciamentosDaResposta>;
@@ -98,18 +99,18 @@ export function buildDiscursosSenadorResult(
   discursos: any[],
   temPeriodo: boolean,
   falhas: ReadonlyArray<{ fatia: Fatia }> = [],
-  pag: { limite: number; pagina: number } = { limite: 50, pagina: 1 },
+  pag: { limite: number; pagina: number; casa?: string; dataInicio?: string; dataFim?: string } = { limite: 50, pagina: 1 },
 ): Record<string, unknown> {
   // Paginado desde a varredura de lacunas de 30/11/2026: os apartes de uma carreira longa (Renan
   // Calheiros, código 70) chegavam a 80 mil caracteres, no limite do que o cliente recebe.
-  const { itens, aviso: avisoPagina, ...pagina } = paginar(discursos, pag.limite, pag.pagina, tipo === "apartes" ? "apartes" : "pronunciamentos");
+  const { aviso: avisoPagina, ...pagina } = paginarDiscursos(discursos, pag.limite, pag.pagina,
+    { ...pag, codigoSenador, tipo });
   return {
     codigoSenador,
     tipo,
     ...pagina,
     ...contarFalas(discursos, tipo),
     ...cobertura(falhas, tipo === "discursos" && !temPeriodo ? DISCURSOS_SEM_PERIODO_AVISO : undefined, avisoPagina),
-    discursos: itens,
   };
 }
 
@@ -151,17 +152,14 @@ export function discursosDoPlenario(response: unknown) {
  * respostas, camada 4b, 30/11/2026). `total` responde a contagem sem precisar
  * de todas as páginas; `aviso` só quando há mais do que veio.
  */
-export function paginarDiscursos<T>(todos: T[], limite: number, pagina: number) {
-  const inicio = (pagina - 1) * limite;
-  const discursos = todos.slice(inicio, inicio + limite);
-  const resto = todos.length - (inicio + discursos.length);
+export function paginarDiscursos<T>(todos: T[], limite: number, pagina: number, filtros: Record<string, unknown> = {}) {
+  const { itens: discursos, ...cabecalho } = paginaProcesso(todos, { ...filtros, limite, pagina }, limite);
+  const unidade = filtros.tipo === "apartes" ? "apartes" : "pronunciamentos";
   return {
-    total: todos.length,
-    count: discursos.length,
-    pagina,
-    ...(resto > 0
-      ? { aviso: `Exibindo ${discursos.length} de ${todos.length} pronunciamentos (página ${pagina}). Use pagina=${pagina + 1} para os próximos.` }
-      : {}),
+    ...cabecalho,
+    ...(cabecalho.temMais && {
+      aviso: `Exibindo ${discursos.length} de ${todos.length} ${unidade}. Copie argumentosProximaPagina (pagina=${pagina + 1}) sem mudar o limite.`,
+    }),
     discursos,
   };
 }
@@ -210,14 +208,14 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I1. senado_discursos_senador (tipo: discursos | apartes)
   server.tool(
     "senado_discursos_senador",
-    "Lista pronunciamentos de um senador, filtráveis por período e Casa. A unidade informa se o total conta pronunciamentos ou apartes. porTipoUsoPalavra detalha as contagens antes da paginação. O tipo Discurso é só uma das categorias. partido e uf vêm da data da fala quando disponíveis. Para as notas use codigoSessao como id em senado_notas_taquigraficas. `tipo` (padrão `discursos`) alterna entre `discursos` (falas próprias) e `apartes` (intervenções em falas de outros) — muda a fonte upstream e o conteúdo, mantendo a mesma estrutura. Retorna `{ codigoSenador, tipo, total, count, pagina, aviso?, discursos, periodosNaoLidos? }` — `total` conta itens dos períodos lidos, `count` o da página (`limite` padrão 50, `pagina`); `total` 0 e lista vazia quando não há pronunciamentos nos períodos lidos, cada item com `codigo`, `data`, `casa`, `tipoUsoPalavra`, `resumo`, `indexacao`, `url` e `nomeParlamentar` — sem o texto integral. ATENÇÃO: para `tipo=discursos`, omitir `dataInicio`/`dataFim` faz a fonte retornar SOMENTE os últimos 30 dias (frequentemente vazio) — para o histórico, informe o período explícito (ex.: desde o início do mandato; períodos de mais de 1 ano são lidos ano a ano por dentro, e um ano que a fonte não entregar aparece em `periodosNaoLidos`); `apartes` traz o histórico completo sem período e, com período, só os apartes dentro dele. Obtenha o `codigoSenador` via `senado_listar_senadores` e o texto completo em `senado_discurso_texto` (campo `codigo`). Para discursos de todos os senadores num período use `senado_discursos_plenario`, não esta.",
+    "Lista pronunciamentos ou apartes de um senador. Sem período, discursos abrange apenas os últimos 30 dias e apartes, todo o histórico. Discursos com período são lidos ano a ano. Confira periodosNaoLidos antes de usar total. A unidade identifica o que foi contado e porTipoUsoPalavra separa categorias antes da paginação. O tipo Discurso é só uma delas. Copie argumentosProximaPagina até null, preservando o limite. trecho indica posições inclusivas a partir de 1. Partido e UF são os da data da fala, quando disponíveis. Obtenha codigoSenador em senado_listar_senadores, use codigo em senado_discurso_texto e codigoSessao como id em senado_notas_taquigraficas. Para todos os senadores no Plenário use senado_discursos_plenario.",
     {
       codigoSenador: z.number().int().positive().describe("Código único do senador"),
       tipo: z.enum(["discursos", "apartes"]).optional().default("discursos").describe("discursos = pronunciamentos próprios (padrão); apartes = intervenções em discursos de outros — altera a fonte e o conteúdo retornado"),
       casa: z.string().optional().describe("Restringe à casa: SF (Senado Federal) ou CN (Congresso Nacional); vazio traz ambas"),
-      dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Início do período (YYYYMMDD); use junto com dataFim. Para tipo=discursos, sem período a fonte retorna só os últimos 30 dias"),
-      dataFim: z.string().regex(/^\d{8}$/).optional().describe("Fim do período (YYYYMMDD); para tipo=discursos, omitir o período limita a resposta aos últimos 30 dias"),
-      limite: z.number().int().min(1).max(60).optional().default(50).describe("Máximo de itens por página (padrão 50, máx. 60)"),
+      dataInicio: dataAgendaFalas.optional().describe("AAAA-MM-DD ou AAAAMMDD, como 2023-11-01. Para discursos, envie com dataFim."),
+      dataFim: dataAgendaFalas.optional().describe("Fim em AAAA-MM-DD ou AAAAMMDD. Para discursos, envie com dataInicio."),
+      limite: z.number().int().min(1).max(60).optional().default(50).describe("De 1 a 60 por página. Use limite=50 e mantenha nas próximas páginas."),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
     async (params) => {
@@ -269,7 +267,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           `codigoParlamentar=${params.codigoSenador}; tipo=${tipo}`);
         const pagina = buildDiscursosSenadorResult(
           params.codigoSenador, tipo, discursos, Boolean(params.dataInicio || params.dataFim),
-          falhas, { limite: params.limite ?? 50, pagina: params.pagina ?? 1 },
+          falhas, { ...params, limite: params.limite ?? 50, pagina: params.pagina ?? 1 },
         );
         return resultWithProvenance({ ...pagina, ...recorte }, derivado(prov, NOTA_TIPOS));
       } catch (e) {
@@ -281,16 +279,17 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I2. senado_discursos_plenario
   server.tool(
     "senado_discursos_plenario",
-    "Lista até 35 pronunciamentos do plenário por página (dataInicio e dataFim em YYYYMMDD). Siga `argumentosProximaPagina` até null. total inclui todas as intervenções nos períodos lidos. Para contar apenas o tipo Discurso, consulte porTipoUsoPalavra, calculado antes da paginação. Tipo ausente fica nulo. Confira periodosLidos, periodosNaoLidos e aviso. count é o tamanho da página de discursos, com limite padrão 20 e máximo 35. Cada item identifica tipoUsoPalavra, autor, data, resumo, indexação e link quando disponíveis. Para a íntegra individual use codigo em senado_discurso_texto. Para as notas da sessão use codigoSessao como id em senado_notas_taquigraficas. Para pronunciamentos de um parlamentar use senado_discursos_senador.",
+    "Lista até 35 pronunciamentos do plenário por página. Copie argumentosProximaPagina até null sem alterar o limite. trecho indica posições inclusivas a partir de 1. total inclui todas as intervenções nos períodos lidos. Para contar apenas o tipo Discurso, consulte porTipoUsoPalavra, calculado antes da paginação. Tipo ausente fica nulo. Confira periodosLidos, periodosNaoLidos e aviso. count é o tamanho da página de discursos, com limite padrão 20 e máximo 35. Cada item identifica tipoUsoPalavra, autor, data, resumo, indexação e link quando disponíveis. Para a íntegra individual use codigo em senado_discurso_texto. Para as notas da sessão use codigoSessao como id em senado_notas_taquigraficas. Para pronunciamentos de um parlamentar use senado_discursos_senador.",
     {
-      dataInicio: z.string().regex(/^\d{8}$/).describe("Data início (YYYYMMDD)"),
-      dataFim: z.string().regex(/^\d{8}$/).describe("Data fim (YYYYMMDD)"),
-      limite: z.number().int().min(1).max(35).optional().default(20).describe("Máximo de pronunciamentos por página (padrão 20, máx. 35 — cada um traz resumo e indexação, ~2 mil caracteres)"),
+      dataInicio: dataAgendaFalas.describe("Início em AAAA-MM-DD ou AAAAMMDD, por exemplo 2023-11-08."),
+      dataFim: dataAgendaFalas.describe("Fim em AAAA-MM-DD ou AAAAMMDD, por exemplo 20231108."),
+      limite: z.number().int().min(1).max(35).optional().default(20).describe("De 1 a 35 por página, padrão 20. Para a maior página, envie limite=35."),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de pronunciamentos (padrão 1)"),
     },
     async (params) => {
       try {
-        const invertida = recusarJanelaInvertida(params.dataInicio, params.dataFim);
+        const invertida = recusarDataInvalida(params.dataInicio, params.dataFim)
+          ?? recusarJanelaInvertida(params.dataInicio, params.dataFim);
         if (invertida) return invertida;
         // The source refuses (HTTP 400, generic) a window over 1 month — fim ≤ início + 1 mês,
         // measured 30/10/2026: read one calendar month per call.
@@ -307,8 +306,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
         if (lidas.length === 0 && falhas.length > 0) throw falhas[0].erro;
         const todos = lidas.flatMap(({ valor }) => valor.value);
         const limite = params.limite ?? 20;
-        const { discursos, ...pagina } = paginarDiscursos(todos, limite, params.pagina ?? 1);
-        const temMais = pagina.pagina * limite < todos.length;
+        const pagina = paginarDiscursos(todos, limite, params.pagina ?? 1, params);
         const leituras = lidas.map(({ valor, fatia }) => ({ ...valor, fatia, caminho: caminho(fatia) + ".json" }));
         const { prov, recorte } = fontesDasFalas(baseUrl, leituras, falhas.length > 0,
           carimboDaJanela(params.dataInicio, params.dataFim),
@@ -317,10 +315,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           {
             periodo: { dataInicio: params.dataInicio, dataFim: params.dataFim },
             ...pagina,
-            temMais, proximaPagina: temMais ? pagina.pagina + 1 : null,
-            argumentosProximaPagina: temMais ? { ...params, limite, pagina: pagina.pagina + 1 } : null,
             ...contarFalas(todos, "discursos"),
-            discursos,
             ...recorte,
             ...cobertura(falhas, pagina.aviso),
           },

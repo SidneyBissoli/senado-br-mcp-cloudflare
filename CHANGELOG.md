@@ -6,6 +6,15 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.3.0] - 2026-12-28
+
+Atualize o catálogo dos clientes atuais. O DataSenado dispensa compatibilidade com clientes MCP antigos. As instruções iniciais dos dois perfis orientam a validação de séries, a escolha de identificadores e a cobertura mensal. A projeção compacta institucional inclui resultados do Plenário e matérias nos dois perfis, além de votação em comissão e detalhe de veto no completo.
+
+- Agendas de comissões e discursos aceitam AAAAMMDD e AAAA-MM-DD. As consultas de votos do e-Cidadania aceitam `materia` em texto ou inteiro positivo seguro. Preserve zeros iniciais usando texto.
+- Os pronunciamentos indicam a continuação. Nas CPIs, a próxima parte é distinta da próxima página possível. Mudar o limite pode deslocar a leitura. Entradas acima do teto recebem orientação de correção.
+- Na busca de matéria ou norma, um único resultado com código válido pode oferecer `argumentosDetalhe`. Em vetos, o detalhe aceita o código ou número e ano com identificação inequívoca. A apuração separa vetos totais, parciais, dispositivos e unidades e informa se há lacunas.
+- Incorporamos as contribuições de Sidney Bissoli nos PRs #49 e #50. O total por matéria pode excluir emendas. Uma votação listada por senador exige confirmação no registro nominal. As listas em cache respeitam a origem e o índice de pesquisa respeita a idade das fontes e recuos do relógio.
+
 ## [6.2.1] - 2026-12-28
 
 Quando a API de processos recusa com HTTP 400 uma busca com termo, o MCP orienta a conferir os filtros e tentar mais tarde. Se conhecidos, use sigla, número e ano para localizar uma matéria específica. A recusa não permite afirmar que a busca retornaria zero registros. O serviço preserva o erro da fonte e não repete a consulta automaticamente.

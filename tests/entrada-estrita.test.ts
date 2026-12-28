@@ -10,6 +10,12 @@ import type { Env } from "../src/types.js";
 const casos: [string, Record<string, unknown>, RegExp][] = [
   ["discursos_plenario", { dataInicio: "20231108", dataFim: "20231108", limite: 100 }, /limite.*35.*filtros/],
   ["ecidadania_consultas_votos", { codigoMateria: 999999 }, /codigoMateria.*materia.*texto/],
+  ["ecidadania_consultas_votos", { materia: 1.5 }, /materia.*texto ou inteiro positivo/],
+  ["obter_legislacao", { codigo: null }, /buscar_legislacao.*codigo.*33382036/],
+  ["obter_materia", { idProcesso: 999999 }, /codigoMateria.*idProcesso/],
+  ["resultado_veto", { veto: "conteudo_privado" }, /numero.*ano.*senado_vetos.*12985/],
+  ["requerimentos_cpi", { siglaCpi: "CPIVD", tamanho: 100 }, /tamanho.*30.*pagina.*0/],
+  ["reunioes_comissao", { sigla: "CMA", dataInicio: "conteudo_privado" }, /dataInicio.*AAAAMMDD.*AAAA-MM-DD/],
   ["ecidadania_listar_ideias", { ordenarPor: "dataProposta" }, /ordenarPor=data\b/],
   ["votacao_comissao", { siglaComissao: "CCJ", limite: 80 }, /limite.*25.*filtros/],
   ["listar_comissoes", { limite: 10 }, /Retire limite.*tipo.*casa/],
@@ -46,7 +52,7 @@ for (const toolProfile of ["full", "openai-app"] as const) describe("Orientaçã
   }
 
   const noPerfil = toolProfile === "full" ? casos :
-    casos.filter(([op]) => ["ecidadania_listar_ideias", "listar_comissoes", "reunioes_comissao"].includes(op));
+    casos.filter(([op]) => ["obter_materia", "ecidadania_listar_ideias", "listar_comissoes", "reunioes_comissao"].includes(op));
   it.each(noPerfil)("orienta a correção de %s sem executar a consulta", async (op, args, mensagem) => {
     expect(await recusar(op, args)).toMatch(mensagem);
   });

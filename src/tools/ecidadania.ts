@@ -117,6 +117,12 @@ export const AVISO_DATAS_IDEIA =
   'Para ordenar pela data da proposta, envie ordenarPor="data". dataProposta é o campo de resposta. prazoApoios é a data limite para receber os 20.000 apoios. ' +
   "Só quando falta dataProposta, dataCriacaoEstimada traz uma estimativa de 120 dias antes do prazo, se disponível.";
 
+// Normalizar só a alternativa inteira. O texto pode conter zeros iniciais ou ser uma busca livre.
+export const materiaDosVotos = z.union([
+  z.string(),
+  z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).transform(String),
+]).optional().describe('Código exato como inteiro positivo seguro (134775) ou texto ("00134775"). Aceita também trecho do nome ou da ementa.');
+
 /** O corpus antigo guarda o prazo em dataPublicacao. A projeção já separa as datas. */
 function ideiaNaLista({ dataPublicacao, prazoApoios = dataPublicacao, dataProposta = null, ...item }: IdeiaDaLista) {
   return {
@@ -1230,7 +1236,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   server.tool(
     "senado_ecidadania_consultas_votos",
     'Acervo histórico de votos das consultas públicas do e-Cidadania por matéria e UF (CSV Arquimedes). Para o DF, envie {"materia":"134775","uf":"DF","limite":1}. ' +
-      'O parâmetro materia recebe texto, inclusive para o código exato entre aspas. Omita uf para o ranking nacional. Com uf, o ranking usa os votos daquele estado e inclui recorteUf. ' +
+      'O campo materia aceita também o inteiro 134775. Envie texto para preservar zeros iniciais ou buscar por nome ou ementa. Omita uf para o ranking nacional. Com uf, o ranking usa os votos daquele estado e inclui recorteUf. ' +
       'Use ordenarPor="total", "sim" ou "nao" e limite de 1 a 100. Ao mudar pagina, mantenha filtros, ordenação e limite. ' +
       "O status Descontinuado vem do arquivo. Para as consultas em tramitação mais votadas, use senado_ecidadania_consultas_analise com modo=volume e status=aberta. " +
       "Retorna total de matérias após os filtros, count, pagina, aviso, referencePeriod e consultas. Cada matéria traz id, materia, ementa, autoria, votosSim, votosNao e totalVotos nacionais, " +
@@ -1239,7 +1245,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
       ordenarPor: z.enum(["total", "sim", "nao"]).optional().default("total").describe("Métrica do ranking. Padrão total de votos."),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Direção do ranking. Padrão desc."),
       uf: z.string().length(2).optional().describe('Sigla de duas letras, como "DF". Filtra e ordena pelos votos na UF.'),
-      materia: z.string().optional().describe('Código exato em texto, como "134775", ou trecho do nome ou da ementa.'),
+      materia: materiaDosVotos,
       limite: z.number().int().min(1).max(100).optional().default(20).describe("Matérias por página, de 1 a 100. Padrão 20."),
       pagina: z.number().int().min(1).optional().default(1).describe("Página a partir de 1. Preserve filtros, ordenação e limite."),
     },

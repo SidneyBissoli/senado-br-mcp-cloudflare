@@ -87,3 +87,12 @@ describe("Uso eficiente das ferramentas", () => {
     else expect(texto).not.toContain("senado_remuneracoes_servidores");
   });
 });
+
+it.each(["full", "openai-app"] as const)("orienta desde a abertura de %s", perfil => {
+  const guia = instructionsForProfile(perfil);
+  expect(guia.slice(0, 350)).toContain("inputSchema de tools/list");
+  expect(guia).toMatch(/codigoMateria.*idProcesso/);
+  expect(guia).toMatch(/argumentosProximaPagina.*limite e filtros/);
+  expect(guia).toMatch(/senado_resultado_plenario.*escopo=mes.*mês civil/);
+  expect(guia.includes("senado_resultado_veto")).toBe(perfil === "full");
+});

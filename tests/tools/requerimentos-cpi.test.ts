@@ -15,6 +15,7 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
     const r = await chamar(nome, { ...cpi, pagina, parte: 2 }, () => new Response(""));
     expect(r).toMatchObject({ situacaoFonte: "sem_corpo", total: null, count: 0, proximaParte: null, proximaPaginaPossivel: null });
     expect(r.aviso).toMatch(/não é possível confirmar o primeiro requerimento/i);
+    expect(r).toMatchObject({ argumentosProximaPagina: null, argumentosProximaParte: null });
     const ok = await chamar(nome, { ...cpi, pagina }, () => lista(1));
     expect(urls).toHaveLength(1);
     expect(ok.count).toBe(1);
@@ -36,6 +37,7 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
   it("distingue uma coleção vazia válida da falta de corpo", async () => {
     const r = await chamar(nome, cpi, () => []);
     expect(r.situacaoFonte).toBe("colecao_vazia");
+    expect(r).toMatchObject({ argumentosProximaPagina: null, argumentosProximaParte: null });
     expect(r.aviso).toBe(REQUERIMENTOS_CPI_AVISO_VAZIO);
     expect(r.total).toBeNull();
     await chamar(nome, cpi, () => lista(1));
@@ -51,7 +53,9 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
     expect(r.aviso).toMatch(/pode.*pagina=1.*tamanho=20/i);
     expect(r.temMais).toBeUndefined();
     expect(r.provenance.derived).toBe(true);
-    const v = await chamar(nome, { ...cpi, pagina: r.proximaPaginaPossivel });
+    expect(r.argumentosProximaParte).toBeNull();
+    expect(r.argumentosProximaPagina).toEqual({ ...cpi, pagina: 1, tamanho: 20, parte: 1 });
+    const v = await chamar(nome, r.argumentosProximaPagina);
     expect(urls).toEqual([caminho + "1"]);
     expect(v).toMatchObject({ count: 0, total: null, proximaPaginaPossivel: null });
     expect(v.aviso).toMatch(/página 1.*não confirma/i);
@@ -68,6 +72,7 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
       proximaParte: null, proximaPaginaPossivel: null });
     expect(r.temMais).toBeUndefined();
     expect(r.orientacao).toMatch(/não confirma/i);
+    expect(r).toMatchObject({ argumentosProximaPagina: null, argumentosProximaParte: null });
   });
 
   it("varia a URL e o cache por tamanho e conserva a ordem da fonte", async () => {
@@ -85,6 +90,7 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
     const r = await chamar(nome, { ...cpi, pagina: 2147483647 }, () => lista(20));
     expect(r.proximaPaginaPossivel).toBeNull();
     expect(r.aviso).toMatch(/limite/i);
+    expect(r.argumentosProximaPagina).toBeNull();
   });
 
   it.each([{ tamanho: 4 }, { tamanho: 31 }, { tamanho: 5.5 }, { pagina: -1 }, { pagina: 2147483648 },
@@ -118,6 +124,7 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
     expect(r).toMatchObject({ tamanho: 5, count: 6, recebidosNaPagina: 6, total: null,
       proximaPaginaPossivel: null, requerimentos: lista(6) });
     expect(r.aviso).toMatch(/excedeu/i);
+    expect(r.argumentosProximaPagina).toBeNull();
   });
 
   it.each([
@@ -141,19 +148,25 @@ describe("C09 — páginas da fonte e partes da resposta de requerimentos", () =
     const rows = lista(5).map(r => ({ ...r, documentos: [{ texto: "ç".repeat(17500) }] }));
     const vistos: unknown[] = [];
     let parte = 1;
+    let args = { ...cpi, tamanho: 5, pagina: 4, parte };
     for (;;) {
-      const r = await chamar(nome, { ...cpi, tamanho: 5, pagina: 4, parte }, () => rows);
+      const r = await chamar(nome, args, () => rows);
       expect(r).toMatchObject({ recebidosNaPagina: 5, pagina: 4, tamanho: 5, parte, primeiroRegistro: vistos.length + 1 });
       expect(r.count).toBe(r.requerimentos.length);
       expect(urls).toEqual(parte === 1 ? [caminho + "4&tamanho=5"] : []);
       vistos.push(...r.requerimentos);
       if (!r.proximaParte) {
         expect(r.proximaPaginaPossivel).toBe(5);
+        expect(r.argumentosProximaParte).toBeNull();
+        expect(r.argumentosProximaPagina).toEqual({ ...cpi, pagina: 5, tamanho: 5, parte: 1 });
         expect(r.aviso).toContain("parte=1");
         break;
       }
       expect(r.proximaPaginaPossivel).toBeNull();
       expect(r.proximaParte).toBe(++parte);
+      expect(r.argumentosProximaPagina).toBeNull();
+      expect(r.argumentosProximaParte).toEqual({ ...cpi, pagina: 4, tamanho: 5, parte });
+      args = r.argumentosProximaParte;
       expect(r.aviso).toContain("parte=" + parte);
       expect(parte).toBeLessThanOrEqual(5);
     }

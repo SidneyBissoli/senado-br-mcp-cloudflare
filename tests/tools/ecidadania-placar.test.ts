@@ -88,7 +88,7 @@ it("distingue total nulo, zero e placar incompleto de contradições", () => {
   ]) expect(() => buildConsultaDetalheResult(dados)).toThrow(/inconsistente/);
 });
 
-it("explica a busca por código em texto e confere o histórico no corpus e na projeção", async () => {
+it("explica a busca por código em texto ou inteiro seguro e confere o histórico no corpus e na projeção", async () => {
   const linhas = linhasDeExemplo();
   Object.assign(linhas["consultas_votos/materias"][0], placarInvalido);
   const c = await cliente(bancoC3(linhas, [{
@@ -98,7 +98,8 @@ it("explica a busca por código em texto e confere o histórico no corpus e na p
     const tool = c.tools.find(t => t.name === "senado_ecidadania_consultas_votos");
     expect(tool?.description).toContain('{"materia":"134775","uf":"DF","limite":1}');
     expect(tool?.inputSchema.properties).toMatchObject({
-      materia: { type: "string" }, limite: { minimum: 1, maximum: 100 }, uf: { minLength: 2, maxLength: 2 },
+      materia: { anyOf: [{ type: "string" }, { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER }] },
+      limite: { minimum: 1, maximum: 100 }, uf: { minLength: 2, maxLength: 2 },
     });
     expect(tool?.inputSchema.properties).not.toHaveProperty("codigoMateria");
     for (const materia of ["77", "79"]) {

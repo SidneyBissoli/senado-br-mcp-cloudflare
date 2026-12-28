@@ -14,6 +14,7 @@
 
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
+import { dataAgendaFalas } from "./data-agenda-falas.js";
 import { AGENDA_RESUMO, cachedFetch, cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch, UpstreamError } from "../throttle/upstream.js";
 import { codigoPositivo, toolError, errorFrom, ensureArray, safeInt, toBool, normalizeText } from "../utils/validation.js";
@@ -84,6 +85,9 @@ export function buildRequerimentosCpiResult(
   const payload: Record<string, unknown> = {
     siglaCpi: sigla, pagina, tamanho, recebidosNaPagina, total: null, parte, primeiroRegistro,
     count: bloco.count, requerimentos: bloco.itens, fragmento, proximaParte, proximaPaginaPossivel,
+    argumentosProximaParte: proximaParte === null ? null : { siglaCpi: sigla, pagina, tamanho, parte: proximaParte },
+    argumentosProximaPagina: proximaPaginaPossivel === null ? null
+      : { siglaCpi: sigla, pagina: proximaPaginaPossivel, tamanho, parte: 1 },
   };
   const avisos: string[] = [];
   if (fragmento) {
@@ -548,11 +552,11 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E3. senado_reunioes_comissao
   server.tool(
     "senado_reunioes_comissao",
-    "Lista reuniões sem `limite` ou `pagina`. Informe a comissão pela `sigla` num intervalo `dataInicio`/`dataFim` (YYYYMMDD) de até 31 datas inclusivas. Sem datas, usa 14 dias até hoje em Brasília. Com uma só ponta, inclui 14 datas a partir do início ou até o fim. Sem reuniões, confira o aviso sobre a cobertura da agenda. Cada dia que a fonte não entregar aparece em `diasNaoLidos`, com `aviso`. Retorna `{ sigla, periodo, count, reunioes, agendaPrevista?, diasNaoLidos?, aviso? }`, cada reunião com `codigo`, `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. `reunioes` traz só as de até hoje; quando o período chega ao futuro, as marcadas para depois de hoje vêm à parte em `agendaPrevista` (`count`, `reunioes`, `aviso`) — são previsão e podem mudar. Descubra a `sigla` via `senado_listar_comissoes`; use o `codigo` retornado em `senado_reuniao_comissao` para os detalhes da pauta.",
+    "Lista reuniões sem limite ou pagina. Informe sigla e um intervalo de até 31 datas inclusivas. Sem datas, usa 14 dias até hoje em Brasília. Com uma só data, inclui 14 dias a partir do início ou até o fim. Filtra por comissão e separa reunioes até hoje das futuras em agendaPrevista, sujeitas a alteração. Confira periodo, count, diasNaoLidos e aviso antes de concluir que não houve reuniões. Procure sigla em senado_listar_comissoes. Passe codigo de uma reunião em codigoReuniao de senado_reuniao_comissao.",
     {
       sigla: z.string().min(2).describe("Sigla da comissão"),
-      dataInicio: z.string().regex(/^\d{8}$/).optional().describe("Data início (YYYYMMDD)"),
-      dataFim: z.string().regex(/^\d{8}$/).optional().describe("Data fim (YYYYMMDD); no máximo 30 dias depois do início"),
+      dataInicio: dataAgendaFalas.optional().describe("Início em AAAA-MM-DD ou AAAAMMDD, por exemplo 2026-12-01."),
+      dataFim: dataAgendaFalas.optional().describe("Fim em AAAA-MM-DD ou AAAAMMDD, até 30 dias após o início."),
     },
     async (params) => {
       try {
@@ -589,9 +593,9 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E5. senado_agenda_comissoes
   server.tool(
     "senado_agenda_comissoes",
-    "Obtém a agenda de reuniões de todas as comissões numa data (`data` YYYYMMDD; padrão: hoje), com filtro opcional `siglaComissao`. Retorna `{ data, siglaComissao, count, reunioes }`, cada reunião com `codigo`, `comissao` (`sigla`, `nome`), `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. Para o histórico de uma única comissão por período use `senado_reunioes_comissao`; para detalhes de uma reunião use `senado_reuniao_comissao` com o `codigo`.",
+    "Obtém a agenda de reuniões de todas as comissões numa data (padrão hoje em Brasília), com filtro opcional `siglaComissao`. Retorna `{ data, siglaComissao, count, reunioes }`, cada reunião com `codigo`, `comissao` (`sigla`, `nome`), `descricao`, `data`, `hora`, `local`, `tipo` e `situacao`. Para o histórico de uma única comissão por período use `senado_reunioes_comissao`; para detalhes de uma reunião use `senado_reuniao_comissao` com o `codigo`.",
     {
-      data: z.string().regex(/^\d{8}$/).optional().describe("Data específica (YYYYMMDD)"),
+      data: dataAgendaFalas.optional().describe("Dia em AAAA-MM-DD ou AAAAMMDD, por exemplo 2026-12-08."),
       siglaComissao: z.string().min(2).optional().describe("Filtrar por comissão específica"),
     },
     async (params) => {
@@ -618,7 +622,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E6. senado_reuniao_comissao
   server.tool(
     "senado_reuniao_comissao",
-    "Detalha uma reunião de comissão. Informe `codigoReuniao` ou `sigla`. Só com a sigla, detalha a última reunião realizada nos últimos 14 dias e lista as demais em `outrasReunioes`. Com `sigla` e `data` (YYYYMMDD), pede o código se houver várias no dia. Sem registro no dia, retorna `encontrada: false` e, se disponível, `ultimaReuniao` nos 14 dias anteriores. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria` (proposta), `resultado` (decisão da comissão), `codigoMateria` e `idProcesso`. Use `incluirTextoResultado=true` para ler a deliberação integral disponível). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): consulte a ata oficial (`urlAta`, quando publicada). Votos nominais (`senado_votacao_comissao` no perfil completo) e falas (`senado_notas_taquigraficas` com `tipo=reuniao`) dão indícios de participação. Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_reunioes_comissao` ou, no perfil completo, de `senado_agenda_comissoes`.",
+    "Detalha uma reunião de comissão. Informe `codigoReuniao` ou `sigla`. Só com a sigla, detalha a última reunião realizada nos últimos 14 dias e lista as demais em `outrasReunioes`. Com `sigla` e `data`, pede o código se houver várias no dia. Sem registro no dia, retorna `encontrada: false` e, se disponível, `ultimaReuniao` nos 14 dias anteriores. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria` (proposta), `resultado` (decisão da comissão), `codigoMateria` e `idProcesso`. Use `incluirTextoResultado=true` para ler a deliberação integral disponível). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): consulte a ata oficial (`urlAta`, quando publicada). Votos nominais (`senado_votacao_comissao` no perfil completo) e falas (`senado_notas_taquigraficas` com `tipo=reuniao`) dão indícios de participação. Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_reunioes_comissao` ou, no perfil completo, de `senado_agenda_comissoes`.",
     {
       codigoReuniao: z
         .number()
@@ -627,11 +631,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
         .optional()
         .describe("Código da reunião (campo 'codigo' na agenda). Sem ele, informe sigla e, opcionalmente, data."),
       sigla: z.string().min(2).optional().describe("Sigla da comissão (ex.: CAE) — alternativa ao código"),
-      data: z
-        .string()
-        .regex(/^\d{8}$/)
-        .optional()
-        .describe("Data da reunião (YYYYMMDD) — usada com `sigla`; sem ela, os últimos 14 dias"),
+      data: dataAgendaFalas.optional().describe("Com sigla, dia em AAAA-MM-DD ou AAAAMMDD, por exemplo 2026-12-08."),
       incluirTextoResultado: z.boolean().optional().describe("Inclui a deliberação integral disponível em cada item. Use codigoMateria para a matéria e idProcesso para o processo."),
     },
     async (params) => {
@@ -765,11 +765,11 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E7. senado_requerimentos_cpi
   server.tool(
     "senado_requerimentos_cpi",
-    "Lista requerimentos pela sigla da CPI em atividade (senado_listar_comissoes com tipo=cpi). Comece em pagina=0 e mantenha tamanho (5 a 30, padrão 20). recebidosNaPagina conta os registros da fonte nessa página e count os itens em requerimentos nesta parte. O total é desconhecido. Siga proximaParte na mesma página antes de tentar proximaPaginaPossivel com parte=1. Reúna fragmento.texto em ordem para recuperar um registro extenso. Uma página cheia pode ser a última. Em situacaoFonte, sem_corpo significa que não houve coleção para ler e colecao_vazia significa que a página veio vazia. Em ambos os casos, total=null. Não afirme inexistência, fim da lista nem identifique o primeiro requerimento sem registro.",
+    "Lista requerimentos pela sigla da CPI em atividade (senado_listar_comissoes com tipo=cpi). Comece em pagina=0 e mantenha tamanho (5 a 30, padrão 20). recebidosNaPagina conta os registros da fonte nessa página e count os itens em requerimentos nesta parte. O total é desconhecido. Copie argumentosProximaParte até null na mesma página. Só então, se houver argumentosProximaPagina, use-os para verificar se há mais registros. Reúna fragmento.texto em ordem para recuperar um registro extenso. Uma página cheia pode ser a última. Em situacaoFonte, sem_corpo significa que não houve coleção para ler e colecao_vazia significa que a página veio vazia. Em ambos os casos, total=null. Não afirme inexistência, fim da lista nem identifique o primeiro requerimento sem registro.",
     {
       siglaCpi: z.string().trim().min(3).regex(/^[A-Za-z0-9-]+$/).describe("Sigla da CPI, como CPIVD ou CPIPED"),
       pagina: z.number().int().min(0).max(PAGINA_MAX_CPI).optional().default(0).describe("Página na fonte, a partir de 0"),
-      tamanho: z.number().int().min(5).max(30).optional().default(TAMANHO_CPI).describe("Registros por página na fonte"),
+      tamanho: z.number().int().min(5).max(30).optional().default(TAMANHO_CPI).describe("De 5 a 30 por página. Use tamanho=20 e mantenha nas próximas páginas."),
       parte: z.number().int().min(1).optional().default(1).describe("Parte da mesma página, a partir de 1"),
     },
     async (params) => {

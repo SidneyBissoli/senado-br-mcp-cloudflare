@@ -61,7 +61,7 @@ export function registerLegislacaoTools(server: SenadoToolHost, baseUrl: string)
   // L1. senado_buscar_legislacao
   server.tool(
     "senado_buscar_legislacao",
-    "Busca normas jurídicas federais **já promulgadas** (leis, decretos, leis complementares, emendas constitucionais etc.) combinando os filtros `tipo`, `numero`, `ano` e `data` em modo AND; informe ao menos um: uma chamada sem nenhum filtro retorna erro determinístico, não uma lista vazia. Somente leitura, sem efeitos colaterais; consulta ao vivo à base oficial de dados abertos, cujos resultados podem variar entre chamadas. Retorna `{ total, count, pagina, aviso?, normas }`: `total` é o nº de normas que casam (0, sem erro, quando nenhuma casa), `count` o da página (`limite` padrão 50, `pagina` — um ano de leis passa de 200) e cada item traz `codigo`, `tipo`, `descricaoTipo`, `numero`, `ano`, `data` (ISO AAAA-MM-DD), `norma`, `ementa` e `apelido`, com `null` nos campos ausentes. Passe o `codigo` a `senado_obter_legislacao` para obter a indexação temática e a URL do texto integral. Para **proposições ainda em tramitação** (PEC, PL, PLP, MPV) use `senado_buscar_materias`; esta ferramenta cobre apenas normas já promulgadas.",
+    "Busca normas jurídicas federais **já promulgadas** (leis, decretos, leis complementares, emendas constitucionais etc.) combinando os filtros `tipo`, `numero`, `ano` e `data` em modo AND; informe ao menos um: uma chamada sem nenhum filtro retorna erro determinístico, não uma lista vazia. Somente leitura, sem efeitos colaterais; consulta ao vivo à base oficial de dados abertos, cujos resultados podem variar entre chamadas. Retorna `{ total, count, pagina, aviso?, normas }`: `total` é o nº de normas que casam (0, sem erro, quando nenhuma casa), `count` o da página (`limite` padrão 50, `pagina` — um ano de leis passa de 200) e cada item traz `codigo`, `tipo`, `descricaoTipo`, `numero`, `ano`, `data` (ISO AAAA-MM-DD), `norma`, `ementa` e `apelido`, com `null` nos campos ausentes. Confirme número e ano. Passe o `codigo` ou copie `argumentosDetalhe` (resultado único com código válido) a `senado_obter_legislacao` para obter a indexação temática e a URL do texto integral. Para **proposições ainda em tramitação** (PEC, PL, PLP, MPV) use `senado_buscar_materias`; esta ferramenta cobre apenas normas já promulgadas.",
     {
       tipo: z.string().optional().describe("Sigla oficial da espécie normativa: LEI, DEC (decreto), LCP (lei complementar), EMC (emenda constitucional), entre outras; catálogo completo em senado_tabelas_referencia (tabela=tipos-norma). Omitir alarga a busca a todas as espécies."),
       limite: z.number().int().min(1).max(120).optional().default(50).describe("Máximo de normas por página (padrão 50, máx. 120)"),
@@ -104,7 +104,10 @@ export function registerLegislacaoTools(server: SenadoToolHost, baseUrl: string)
         if (padrao) {
           pagina.aviso = [`Sem número, ano ou data, o total cobre somente o ano corrente (${qp.ano}).`, pagina.aviso].filter(Boolean).join(" ");
         }
-        return resultWithProvenance({ ...pagina, normas: itens }, prov);
+        const codigo = normas.length === 1 ? codigoPositivo(itens[0]?.codigo) : null;
+        return resultWithProvenance({
+          ...pagina, normas: itens, ...(codigo && { argumentosDetalhe: { codigo } }),
+        }, prov);
       } catch (e) {
         return errorFrom(e, "Erro na busca de legislação");
       }

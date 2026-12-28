@@ -8,7 +8,11 @@ Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional,
 
 Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
 
-**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.2.1. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em oito e quatro delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.3.0. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+
+**Da lista ao detalhe** — Confirme número, ano e órgão antes de abrir o resultado. Em matérias e normas, copie `argumentosDetalhe` quando disponível. Para a PEC 45/2019, use `{"codigoMateria":158930}` em `senado_obter_materia`. Para o VET 60/2019, use `{"numero":60,"ano":2019}` em `senado_resultado_veto`. O código interno desse veto é 12985.
+
+**Para ler uma série** — Consulte o máximo de cada ferramenta antes da primeira página e mantenha os filtros e o tamanho. Em pronunciamentos do Plenário cabem até 35 por página e em vetos até 80. Os requerimentos de CPI começam na página 0, com `tamanho` de 5 a 30. Esgote as partes de uma página antes de tentar a próxima. A ausência de corpo na fonte deixa o total desconhecido.
 
 [Histórico do DataSenado](https://github.com/DataSenado/senado-br-mcp/commits/master/) · [Status](https://mcp.senado.leg.br/transparencia/status) · [Privacidade](https://mcp.senado.leg.br/transparencia/privacy) · [Termos de uso](https://mcp.senado.leg.br/transparencia/terms)
 

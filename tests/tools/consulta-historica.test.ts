@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { conectarComoCliente } from "@sbissoli/mcp-surface/cliente";
 import { createServer } from "../../src/server.js";
+import { materiaDosVotos } from "../../src/tools/ecidadania.js";
 import { _resetStore } from "../../src/cache/l0-memory.js";
 import { bancoC3, d1De, linhasDeExemplo } from "../scraper/camada3-fixture.js";
 
@@ -17,7 +18,7 @@ async function cliente(db?: D1Database, toolProfile: "full" | "openai-app" = "fu
   await cli.listTools();
   return {
     fechar: () => cli.close(),
-    votos: async (materia: string, uf?: string, pagina?: number) => {
+    votos: async (materia: string | number, uf?: string, pagina?: number) => {
       const r = await cli.callTool({ name: "senado_ecidadania_consultas_votos", arguments: { materia, uf, pagina } });
       expect(r.isError).not.toBe(true);
       return r.structuredContent;
@@ -25,6 +26,48 @@ async function cliente(db?: D1Database, toolProfile: "full" | "openai-app" = "fu
     detalhe: (id: number) => cli.callTool({ name: "senado_ecidadania_obter_consulta", arguments: { id } }),
   };
 }
+
+it("normaliza só inteiros seguros positivos e preserva o filtro textual da matéria", () => {
+  expect(materiaDosVotos.parse(134775)).toBe("134775");
+  expect(materiaDosVotos.parse(Number.MAX_SAFE_INTEGER)).toBe("9007199254740991");
+  for (const texto of ["00134775", "PLS 2/2015", "Ementa"]) expect(materiaDosVotos.parse(texto)).toBe(texto);
+  for (const valor of [null, true, false, {}, [134775], 0, -1, 1.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(materiaDosVotos.safeParse(valor).success).toBe(false);
+  }
+});
+
+it("consulta 134775 por número ou texto na mesma edição, sem varredura ou coerção de outros tipos", async () => {
+  const dados = linhasDeExemplo();
+  const votos = {
+    ...exemplo, id: 134775, votosSim: 12094, votosNao: 67, totalVotos: 12161,
+    votosPorUf: { DF: { sim: 625, nao: 5 } }, referencePeriod: "2026-12-27",
+  };
+  const db = bancoC3(dados, [{ ...corpus[0], id: votos.id, payload: votos }]);
+  const d1 = d1De(db);
+  const spy = vi.spyOn(d1, "prepare");
+  const cli = await conectarComoCliente(createServer({ ECIDADANIA_DB: d1 } as never));
+  try {
+    await cli.listTools();
+    const chamada = (materia: unknown) => cli.callTool({
+      name: "senado_ecidadania_consultas_votos", arguments: { materia, uf: "DF", limite: 1 },
+    });
+    for (const invalido of [null, false, 0, -1, 134775.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect((await chamada(invalido)).isError).toBe(true);
+    }
+    expect(spy).not.toHaveBeenCalled();
+    for (const materia of [134775, "134775", "00134775"]) {
+      const r = await chamada(materia);
+      expect(r.isError).not.toBe(true);
+      expect(r.structuredContent).toMatchObject({
+        total: 1, consultas: [{ ...votos, recorteUf: { uf: "DF", votosSim: 625, votosNao: 5, totalVotos: 630 } }],
+      });
+    }
+    for (const [sql] of spy.mock.calls) {
+      if (/FROM c3_acervo_/.test(sql)) expect(sql).toMatch(/WHERE codigo = \?/);
+      if (/FROM ecidadania_current/.test(sql)) expect(sql).toMatch(/entity_id = \?/);
+    }
+  } finally { await cli.close(); db.close(); }
+});
 
 it("busca exata por índice, respeitando a edição de cada UF, a página e o complemento do corpus", async () => {
   const db = bancoC3(linhasDeExemplo(), corpus);

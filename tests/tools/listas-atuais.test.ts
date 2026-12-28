@@ -110,6 +110,44 @@ describe("cadastro atual, tabelas e índice", () => {
     expect(urls).toHaveLength(2);
   });
 
+  it("descarta a fonte com data futura se o relógio voltar para entre as duas coletas", async () => {
+    iniciar(true);
+    await ler("lista");
+    em(90);
+    await ler("indice");
+    em(60);
+    const indice = await ler("indice");
+    expect(urls).toEqual(["/comissao/lista/colegiados.json"]);
+    expect(indice.provenance.map((p: { retrieved_at: string }) => Date.parse(p.retrieved_at)))
+      .toEqual([t, t + 60_000]);
+  });
+
+  it("o aplicativo reutiliza a coleta das tabelas do completo só pelo prazo do cadastro", async () => {
+    iniciar(true);
+    const tabela = await ler("ufs");
+    _resetStore();
+    const app = await conectarComoCliente(createServer({} as Env, undefined, { toolProfile: "openai-app" }));
+    try {
+      const nomes = (await app.listTools()).tools.map(tool => tool.name);
+      expect(nomes).toContain("senado_listar_senadores");
+      expect(nomes).not.toContain("senado_tabelas_referencia");
+      expect(nomes).not.toContain("search");
+      const listar = () => app.callTool({ name: "senado_listar_senadores", arguments: { uf: "AC" } });
+      em(299.999);
+      expect((await listar()).structuredContent).toMatchObject({
+        count: 3, provenance: { retrieved_at: tabela.provenance.retrieved_at },
+      });
+      expect(urls).toEqual([atual]);
+      em(300);
+      const renovada = (await listar()).structuredContent;
+      expect(urls).toEqual([atual, atual]);
+      const partidos = await ler("partidos");
+      expect(urls).toEqual([]);
+      expect(partidos.provenance.retrieved_at).not.toBe(tabela.provenance.retrieved_at);
+      expect(renovada).toMatchObject({ count: 3, provenance: { retrieved_at: partidos.provenance.retrieved_at } });
+    } finally { await app.close(); }
+  });
+
   it.each(["ufs", "partidos", "afastados"])("isola duas origens para %s", async modo => {
     const fora = modo === "afastados";
     const nome = fora ? "senadores_afastados" : "tabelas_referencia";

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { classeAnexada } from "../../src/call-shape.js";
 import { registerPlenarioTools } from "../../src/tools/plenario.js";
-import { fonteLocal } from "../support/fonte-local.js";
+import { captura, fonteLocal } from "../support/fonte-local.js";
 
 const lista = (...codigos: string[]) => ({ Vetos: { Veto: codigos.map(Codigo => ({
   Codigo, Materia: { Sigla: "VET", Numero: Codigo, Ano: "2019" },
@@ -66,15 +66,16 @@ describe("C05 · validação do veto antes de guardar o resultado", () => {
   it("não classifica um valor desconhecido de Total como veto parcial", async () => {
     const r = await chamar("vetos", apurar, u => u.pathname.includes("materia")
       ? { Vetos: { Veto: [{ Codigo: "1", Total: "?" }] } } : resultado("1"));
-    expect(r).toMatchObject({ vetosTotais: 0, dispositivosVetosParciais: 0, vetosSemTipo: 1,
+    expect(r).toMatchObject({ vetosTotais: 0, vetosParciais: 0, dispositivosVetosParciais: 0, vetosSemTipo: 1,
       unidadesApuracao: null, dispositivos: { total: 1 } });
+    expect(r.sinteseApuracao).toMatch(/1 sem tipo identificado.*indeterminada/);
     expect(r.aviso).toMatch(/sem tipo/);
   });
 
   it("um veto total vale uma unidade mesmo se não houver dispositivo cadastrado", async () => {
     const r = await chamar("vetos", apurar, u => u.pathname.includes("materia")
       ? { Vetos: { Veto: [{ Codigo: "1", Total: "Sim" }] } } : {});
-    expect(r).toMatchObject({ vetosTotais: 1, dispositivosVetosParciais: 0,
+    expect(r).toMatchObject({ vetosTotais: 1, vetosParciais: 0, dispositivosVetosParciais: 0,
       unidadesApuracao: 1, dispositivos: { total: 0 } });
   });
 
@@ -92,6 +93,78 @@ describe("C05 · validação do veto antes de guardar o resultado", () => {
       expect(urls).toEqual(["/plenario/resultado/veto/" + tipo + "/" + codigo + ".json"]);
     },
   );
+});
+
+describe("Luna · número público e código interno do veto", () => {
+  const { chamar, recusar, urls } = fonteLocal("full", true);
+  const VET = { numero: 60, ano };
+  const codigo = 12985;
+  const captura2019 = new Map(captura("vetos-2019-apuracao").interacoes.map(i => [i.url, i.json]));
+  const fonte = (u: URL) => captura2019.get(u.href);
+  const item = (Ano: number, Codigo?: number) => ({ Codigo, Materia: { Sigla: "VET", Numero: "60", Ano } });
+  const detalhe = (Ano: number, Codigo: number) => ({
+    Veto: { ...resultado(Codigo).Veto, ...item(Ano, Codigo) },
+  });
+
+  it("resolve apenas o veto pedido, comprova as duas fontes e conserva a identidade na continuação", async () => {
+    const a = await chamar("resultado_veto", { ...VET, limite: 4 }, fonte);
+    expect(urls).toEqual(["/materia/vetos/2019.json", "/plenario/resultado/veto/12985.json"]);
+    expect(a).toMatchObject({ codigo, tipo: "veto", identificacao: "VET 60/2019", limite: 4, count: 4,
+      total: 7, unidade: "dispositivos", pagina: 1, proximaPagina: 2 });
+    expect(a.provenance.source_url).toMatch(/resultado\/veto\/12985.json$/);
+    expect(a.provenance.field_sources[0].source_url).toMatch(/materia\/vetos\/2019.json$/);
+    expect(a.argumentosProximaPagina).toEqual({ ...VET, codigo, tipo: "veto", limite: 4, pagina: 2 });
+    const b = await chamar("resultado_veto", a.argumentosProximaPagina, fonte);
+    expect(urls).toEqual([]);
+    expect(b).toMatchObject({ codigo, count: 3, limite: 4, total: 7, pagina: 2, argumentosProximaPagina: null });
+    const itens = [a, b].flatMap(p => p.resultado.Veto.Dispositivos.Dispositivo);
+    expect(itens.map(d => d.Situacao)).toEqual(Array(7).fill("Mantido"));
+    const c = await chamar("resultado_veto", { codigo }, fonte);
+    expect(urls).toEqual(["/plenario/resultado/veto/12985.json"]);
+    expect(c.identificacao).toBe(a.identificacao);
+    expect(itens).toEqual(c.resultado.Veto.Dispositivos.Dispositivo);
+  });
+
+  it("recusa identificação incompleta ou ambígua antes de ler o detalhe", async () => {
+    await recusar("resultado_veto", {}, /codigo.*numero e ano/);
+    for (const args of [{ numero: 60 }, { ano }, { tipo: "materia", codigo, ...VET }, { tipo: "dispositivo", ...VET }]) {
+      await recusar("resultado_veto", args, /numero e ano/);
+    }
+    await expect(chamar("resultado_veto", { codigo: 60, ...VET }, fonte)).rejects.toThrow(/Conflito/);
+    expect(urls).toEqual(["/materia/vetos/2019.json"]);
+  });
+
+  it("não reinterpreta codigo=60 como um número público", async () => {
+    const r = await chamar("resultado_veto", { codigo: 60 }, () => detalhe(2020, 60));
+    expect(urls).toEqual(["/plenario/resultado/veto/60.json"]);
+    expect(r).toMatchObject({ codigo: 60, identificacao: "VET 60/2020" });
+  });
+
+  it("distingue números iguais de anos diferentes sem misturar os caches", async () => {
+    for (const [ano, codigo] of [[2019, 12985], [2020, 99999]]) {
+      const r = await chamar("resultado_veto", { numero: 60, ano }, u => u.pathname.includes("materia")
+        ? { Vetos: { Veto: [item(ano, codigo)] } } : detalhe(ano, codigo));
+      expect(urls).toEqual([`/materia/vetos/${ano}.json`, `/plenario/resultado/veto/${codigo}.json`]);
+      expect(r).toMatchObject({ codigo, identificacao: `VET 60/${ano}` });
+    }
+  });
+
+  it.each([
+    { dados: [item(2020, codigo)], motivo: /não encontrada/ },
+    { dados: [item(ano)], motivo: /inequívoco/ },
+    { dados: [item(ano, codigo), item(ano, 12986)], motivo: /inequívoco/ },
+  ])("não escolhe um resultado sem uma correspondência única na lista anual", async ({ dados, motivo }) => {
+    await expect(chamar("resultado_veto", VET, () => ({ Vetos: { Veto: dados } }))).rejects.toThrow(motivo);
+    expect(urls).toEqual(["/materia/vetos/2019.json"]);
+  });
+
+  it("recusa detalhe com mesmo código e ano divergente antes de guardá-lo", async () => {
+    await expect(chamar("resultado_veto", VET, u => u.pathname.includes("materia")
+      ? fonte(u) : detalhe(2020, codigo))).rejects.toThrow(/divergente/);
+    const r = await chamar("resultado_veto", VET, fonte);
+    expect(urls).toEqual(["/plenario/resultado/veto/12985.json"]);
+    expect(r.total).toBe(7);
+  });
 });
 
 describe("C05 · classe da falha na telemetria", () => {

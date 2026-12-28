@@ -23,8 +23,7 @@
  * da comissão em legis.senado.leg.br/comissoes (padrão verificado ao vivo em
  * 03/09/2026: CAE=38, CCJ=34, CCAI=449 respondem 200; código inexistente 404).
  *
- * O índice vive neste módulo com TTL de 24 h (o L0 do cache, `src/cache/`, tem
- * TTL máximo de 600 s e 500 entradas — não serve para um índice); é construído
+ * O índice vive neste módulo por até 24 h desde a coleta mais antiga. É construído
  * no primeiro `search` e chamadas concorrentes compartilham a construção.
  * `fetch` reusa as leituras reais de `senado_obter_senador` e
  * `senado_obter_comissao` (`fetchSenadorDetalhe`/`fetchComissaoColegiado`),
@@ -91,6 +90,7 @@ interface IndiceCarregado {
    */
   extraidoEm: { senadores: string; colegiados: string };
   coletaMaisAntiga: number;
+  coletaMaisRecente: number;
 }
 
 /** O índice muda com posse, licença e criação de colegiado — nada que um dia não absorva. */
@@ -151,11 +151,13 @@ async function construirIndice(baseUrl: string): Promise<IndiceCarregado> {
   ]);
   const senadores = extractParlamentares(sen.value, "ListaParlamentarEmExercicio").map((p) => parseSenadorResumo(p, true));
   const comissoes = cadastroColegiados(com.value).map(parseComissaoItem);
+  const coletas = [Date.parse(sen.fetchedAt), Date.parse(com.fetchedAt)];
   return {
     index: createIndex([...entradasSenadores(senadores), ...entradasComissoes(comissoes)]),
     extraidoEm: { senadores: sen.fetchedAt, colegiados: com.fetchedAt },
     // Reconstruir o índice com listas do cache não renova a idade das fontes.
-    coletaMaisAntiga: Math.min(Date.parse(sen.fetchedAt), Date.parse(com.fetchedAt)),
+    coletaMaisAntiga: Math.min(...coletas),
+    coletaMaisRecente: Math.max(...coletas),
   };
 }
 
@@ -179,8 +181,8 @@ function provenanciaDoIndice(baseUrl: string, indice: IndiceCarregado): Provenan
 export async function obterIndice(baseUrl: string): Promise<IndiceCarregado> {
   const atual = indices.get(baseUrl);
   if (atual) {
-    const idade = Date.now() - atual.coletaMaisAntiga;
-    if (idade >= 0 && idade < INDICE_TTL_MS) return atual;
+    const agora = Date.now();
+    if (agora >= atual.coletaMaisRecente && agora - atual.coletaMaisAntiga < INDICE_TTL_MS) return atual;
   }
   let promessa = carregando.get(baseUrl);
   if (!promessa) {
