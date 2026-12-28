@@ -221,7 +221,17 @@ export function provenanceComVinculos(prov: Provenance, oficiais: readonly Mater
 }
 
 /** O campo das matérias oficiais na resposta: ausente quando os vínculos não estão no banco. */
-export const campoDasMateriasOficiais = (oficiais: MateriaOficial[] | null) => (oficiais ? { materiasOficiais: oficiais } : {});
+export function campoDasMateriasOficiais(oficiais: MateriaOficial[] | null) {
+  if (!oficiais) return {};
+  // A fila de autoria não revisita matérias já lidas. A coleta do resumo pode ser posterior.
+  const lida = oficiais.some(m => m.situacao === "lida");
+  return {
+    materiasOficiais: oficiais,
+    ...(lida ? {
+      avisoVinculos: "A autoria em materiasOficiais pode ter mudado. No Senado, conferidoEm indica quando foi consultada a lista de processos. Os autores podem ter sido lidos em data diferente. Para confirmar a composição atual, consulte a fonte oficial da matéria.",
+    } : {}),
+  };
+}
 export const provenanceDaAnaliseDeConsultas = (prov: Provenance): Provenance => derivado(prov, NOTA_DERIVACAO_ANALISE_CONSULTAS);
 export const provenanceDasIdeias = (prov: Provenance, ideias: ReadonlyArray<{ dataCriacaoEstimada?: string | null }>): Provenance =>
   derivadoSe(prov, ideias.some((i) => i.dataCriacaoEstimada != null), NOTA_DERIVACAO_DATA_ESTIMADA);
