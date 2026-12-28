@@ -3,7 +3,8 @@ import { rankingConsultasDaC3 } from "../../src/scraper/camada3.js";
 import { bancoC3, d1De, GERADO_EM } from "./camada3-fixture.js";
 
 const linha = (id: number, totalVotos: number, sim: number, status = "aberta") => ({
-  id, totalVotos, percentualSim: sim, percentualNao: 100 - sim, status,
+  id, totalVotos, votosSim: totalVotos * sim / 100, votosNao: totalVotos * (100 - sim) / 100,
+  percentualSim: sim, percentualNao: 100 - sim, status,
 });
 const opcoes = { status: "aberta", minimo: 1, margem: 10, percentual: 85, limite: 2, pagina: 1 };
 
@@ -14,7 +15,7 @@ describe("classificação e paginação no D1", () => {
     ["polarizada", [1, 3]],
   ] as const)("preserva totais e precedência da projeção em %s", async (modo, ids) => {
     const db = bancoC3({ "consultas/consultas": [
-      linha(1, 20, 50), linha(2, 8, 85), linha(3, 20, 55), linha(4, 100, 99, "encerrada"),
+      linha(1, 20, 50), linha(2, 8, 87.5), linha(3, 20, 55), linha(4, 100, 99, "encerrada"),
       linha(5, 10, 90), linha(7, 0, 50),
     ] }, [linha(1, 300, 100), linha(6, 80, 100)].map(payload => ({
       entidade: "consultas", id: payload.id, scrapedAt: GERADO_EM, payload,

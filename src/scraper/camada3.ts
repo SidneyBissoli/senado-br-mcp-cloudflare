@@ -20,6 +20,7 @@ import { avisarFalhaDoD1, lerD1ComRetentativa, readCurrentItem } from "./store.j
 import { ordenarIdeias, type IdeiaDaLista, type OrdemIdeias } from "./ordem-ideias.js";
 import { tabelaC3, TABELA_CONTROLE_C3 } from "./camada3-tabelas.js";
 import {
+  comPercentuaisDeUmaCasa,
   compararContagem,
   type ConsultaResumo,
   type ConsultaVotoResumo,
@@ -119,13 +120,15 @@ export function origensDoCorpus(scrapedAt: string, blocos: readonly ("Resumo" | 
 
 /** Consulta da camada 3 no formato da lista (`ConsultaResumo`) + origens. Percentual com uma casa (dataset). */
 export function consultaDaC3(l: LinhaConsultaC3): ConsultaResumo & OrigensDoBloco {
-  return {
+  const base = {
     id: l.id, materia: l.materia ?? "", ementa: l.ementa ?? "",
     votosSim: l.votosSim, votosNao: l.votosNao, totalVotos: l.totalVotos,
-    percentualSim: l.totalVotos ? l.percentualSim : null, percentualNao: l.totalVotos ? l.percentualNao : null,
+    percentualSim: null, percentualNao: null,
     autoria: l.autoria, relator: l.relator, status: l.status, url: l.url,
     ...origensDa(l),
   };
+  // Não preencher uma lacuna explícita da projeção a partir de outra coluna.
+  return l.percentualSim == null || l.percentualNao == null ? base : comPercentuaisDeUmaCasa(base);
 }
 
 export const sugestaoComoTexto = (numero: Num, ano: Num): string | null => (numero !== null && ano !== null ? `SUG ${numero}/${ano}` : null);
@@ -414,8 +417,18 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
   const meta = await metaDaC3(db, [T.consultas], staleMaxMin);
   if (!db || !meta) return null;
   const { modo, status, minimo, margem, percentual, limite, pagina } = opts;
-  const nota = modo === "volume" ? "votos" : modo === "consenso" ? "max(sim, nao)" : "abs(sim - nao)";
-  const corte = modo === "volume" ? "1" : modo === "consenso" ? "votos > 0 AND nota >= ?" : "votos > 0 AND nota <= ?";
+  // A classificação usa votos, inclusive quando o corpus só guarda o percentual inteiro.
+  // O corte compara produtos. Só a ordenação precisa da razão e só a exibição arredonda.
+  const parte = modo === "consenso" ? "max(sim, nao)" : "abs(sim - nao)";
+  const medida = modo === "volume" ? "votos" :
+    `CASE WHEN temPercentuais AND votos > 0 AND sim >= 0 AND nao >= 0 AND sim + nao = votos THEN ${parte} END`;
+  // Uma soma contraditória não pode desaparecer como se fosse uma lacuna de percentual.
+  // Aplicar a validação ao recorte antes do corte percentual, inclusive em página vazia.
+  const invalido = modo === "volume" ? "0" : `selecionada AND (
+    sim < 0 OR nao < 0 OR sim > votos OR nao > votos OR sim + nao <> votos
+  )`;
+  const nota = modo === "volume" ? "votos" : "1.0 * medida / votos";
+  const corte = modo === "volume" ? "1" : `100 * medida ${modo === "consenso" ? ">=" : "<="} ? * votos`;
   const ordem = modo === "volume" ? "nota DESC, chave ASC"
     : (modo === "consenso" ? "nota DESC" : "nota ASC") + ", extra DESC, chave DESC";
   const args = [status, status, minimo];
@@ -424,23 +437,27 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
   // Sem MATERIALIZED, o SQLite pode reler as duas fontes ao ordenar a página.
   const sql = `WITH origens AS (
       SELECT id AS chave, 0 AS extra, status AS situacao,
-        totalVotos AS votos, percentualSim AS sim, percentualNao AS nao
+        totalVotos AS votos, votosSim AS sim, votosNao AS nao,
+        (percentualSim IS NOT NULL AND percentualNao IS NOT NULL) AS temPercentuais
       FROM ${T.consultas}
       UNION ALL
       SELECT entity_id, 1, json_extract(payload_json,'$.status'),
         json_extract(payload_json,'$.totalVotos'),
-        json_extract(payload_json,'$.percentualSim'),
-        json_extract(payload_json,'$.percentualNao')
+        json_extract(payload_json,'$.votosSim'),
+        json_extract(payload_json,'$.votosNao'), 1
       FROM ecidadania_current WHERE entidade='consultas'
         AND entity_id NOT IN (SELECT id FROM ${T.consultas})
     ), notas AS (
-      SELECT chave, extra, situacao, votos, ${nota} AS nota FROM origens
+      SELECT chave, extra, situacao, votos, sim, nao, ${medida} AS medida,
+        ((?='todas' OR situacao=?) AND votos>=?) AS selecionada FROM origens
     ), classificadas AS MATERIALIZED (
-      SELECT chave, extra, nota, (situacao IS NULL OR votos IS NULL OR nota IS NULL) AS incompleta, ((?='todas' OR situacao=?) AND votos>=? AND ${corte}) AS elegivel FROM notas
+      SELECT chave, extra, ${nota} AS nota, (situacao IS NULL OR medida IS NULL) AS incompleta,
+        (${invalido}) AS inconsistente, (selecionada AND ${corte}) AS elegivel FROM notas
     ), pagina AS (
       SELECT chave, extra, nota FROM classificadas WHERE elegivel ORDER BY ${ordem} LIMIT ? OFFSET ?
     ), totais AS (
       SELECT count(*) AS universoTotal, coalesce(sum(extra),0) AS complementos,
+        count(*) FILTER (WHERE inconsistente) AS erros,
         count(*) FILTER (WHERE incompleta) AS lacunas, count(*) FILTER (WHERE elegivel) AS quantidade FROM classificadas
     )
     SELECT totais.*, pagina.*, ${COLS_CONSULTA.split(", ").map(k => "c." + k).join(", ")},
@@ -450,14 +467,14 @@ export async function rankingConsultasDaC3(db: D1Database | undefined, staleMaxM
     LEFT JOIN ecidadania_current e ON pagina.extra=1 AND e.entidade='consultas' AND e.entity_id=pagina.chave
     ORDER BY ${ordem.replace(/(chave|nota|extra)/g, "pagina.$1")}`;
   type Linha = LinhaConsultaC3 & { chave: number | null; extra: number; universoTotal: number;
-    complementos: number; lacunas: number; quantidade: number; payload_json: string; scraped_at: string };
+    complementos: number; erros: number; lacunas: number; quantidade: number; payload_json: string; scraped_at: string };
   const { results } = await lerD1ComRetentativa("rankingConsultasDaC3", () =>
     db.prepare(sql).bind(...args, limite, (pagina - 1) * limite).all<Linha>());
   const { universoTotal, quantidade, complementos } = results[0];
   const items = results.filter(r => r.chave !== null).map(r => r.extra
-    ? { ...JSON.parse(r.payload_json) as ConsultaResumo, ...origensDoCorpus(r.scraped_at, ["Resumo", "Detalhe"]) }
+    ? { ...comPercentuaisDeUmaCasa(JSON.parse(r.payload_json) as ConsultaResumo), ...origensDoCorpus(r.scraped_at, ["Resumo", "Detalhe"]) }
     : consultaDaC3(r));
-  return { items, total: quantidade, lacunas: results[0].lacunas, universo: universoTotal, meta: { ...meta, itensDoCorpus: complementos } };
+  return { items, total: quantidade, inconsistente: results[0].erros > 0, lacunas: results[0].lacunas, universo: universoTotal, meta: { ...meta, itensDoCorpus: complementos } };
 }
 
 /** Todas as consultas: camada 3 + as do corpus que ainda não entraram (origem marcada). */
@@ -468,7 +485,7 @@ export async function consultasDaC3(db: D1Database | undefined, staleMaxMin: num
   try {
     return await lerD1ComRetentativa("consultasDaC3", async () => {
       const extras = (await doCorpusForaDaC3(db, "consultas", T.consultas, "id"))
-        .map((e) => ({ ...(e.payload as unknown as ConsultaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }));
+        .map((e) => ({ ...comPercentuaisDeUmaCasa(e.payload as unknown as ConsultaResumo), ...origensDoCorpus(e.scrapedAt, ["Resumo", "Detalhe"]) }));
       const base = `SELECT ${COLS_CONSULTA} FROM ${T.consultas}`;
       const dados = { ...meta, itensDoCorpus: extras.length };
       if (!pagina) {
@@ -747,27 +764,37 @@ export async function ideiaInteiraDaC3(db: D1Database | undefined, id: number, s
   }
 }
 
-/** Distingue ausência do item de falha de leitura para orientar a consulta ao portal. */
+/** Distingue ausência do item de falha de leitura para orientar a consulta ao portal.
+ * A falha da série não invalida a apuração. Série nula é indisponível, vazia foi lida sem pontos. */
 export async function consultaInteiraDaC3(
   db: D1Database | undefined,
   id: number,
   staleMaxMin: number,
-): Promise<{ linha: LinhaConsultaC3; serie: PontoVotosC3[]; meta: MetaC3 }
+): Promise<{ linha: LinhaConsultaC3; serie: PontoVotosC3[] | null; meta: MetaC3 }
   | { motivo: "sem-banco" | "falha" | "sem-projecao" | "sem-item" }> {
   if (!db) return { motivo: "sem-banco" };
   let falhou = false;
-  const meta = await metaDaC3(db, [T.consultas, T.serieVotos], staleMaxMin, new Date(), () => { falhou = true; });
+  const completa = await metaDaC3(db, [T.consultas, T.serieVotos], staleMaxMin, new Date(), () => { falhou = true; });
+  const meta = completa ?? await metaDaC3(db, [T.consultas], staleMaxMin, new Date(), () => { falhou = true; });
   if (!meta) return { motivo: falhou ? "falha" : "sem-projecao" };
+
+  let linha: LinhaConsultaC3 | null;
   try {
-    return await lerD1ComRetentativa("consultaInteiraDaC3", async () => {
-      const linha = await db.prepare(`SELECT ${COLS_CONSULTA} FROM ${T.consultas} WHERE id = ?`).bind(id).first<LinhaConsultaC3>();
-      if (!linha) return { motivo: "sem-item" as const };
-      const s = await db.prepare(`SELECT id, voto, votos, desde, ate, leituras, origem FROM ${T.serieVotos} WHERE id = ?`).bind(id).all<PontoVotosC3>();
-      return { linha, serie: s.results ?? [], meta };
-    });
+    linha = await lerD1ComRetentativa("consultaInteiraDaC3", () =>
+      db.prepare(`SELECT ${COLS_CONSULTA} FROM ${T.consultas} WHERE id = ?`).bind(id).first<LinhaConsultaC3>());
   } catch (e) {
     avisarFalhaDoD1("consultaInteiraDaC3", e);
     return { motivo: "falha" };
+  }
+  if (!linha) return { motivo: "sem-item" };
+  if (!completa) return { linha, serie: null, meta };
+  try {
+    const s = await lerD1ComRetentativa("serieVotosDaC3", () =>
+      db.prepare(`SELECT id, voto, votos, desde, ate, leituras, origem FROM ${T.serieVotos} WHERE id = ?`).bind(id).all<PontoVotosC3>());
+    return { linha, serie: s.results ?? null, meta };
+  } catch (e) {
+    avisarFalhaDoD1("serieVotosDaC3", e);
+    return { linha, serie: null, meta };
   }
 }
 
