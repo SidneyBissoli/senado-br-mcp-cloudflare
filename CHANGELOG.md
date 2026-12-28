@@ -6,6 +6,11 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.3.2] - 2026-12-28
+
+- Nas consultas do e-Cidadania, consenso e polarização usam as contagens de votos antes de ordenar, paginar e arredondar para exibição. Dois percentuais iguais na tela podem representar proporções diferentes. O detalhe conserva a apuração com aviso quando a série não está disponível. No painel, confira primeiro o placar, as datas das coletas e os vínculos oficiais, depois os pontos mais recentes da série.
+- Em receitas próprias, use `modo=por-ano` para o total previsto no exercício e `modo=detalhe` para conferir o mês de lançamento. O mês pode variar conforme o exercício. O cálculo permanece o mesmo.
+
 ## [6.3.1] - 2026-12-28
 
 Primeira implantação prevista da série 6.3. Encurtamos descrições de cinco ferramentas para manter o catálogo compacto abaixo de 160 KiB, sem retirar campos das respostas. As recusas de identificação de veto distinguem a falta de dados inequívocos na fonte e entradas que o cliente pode corrigir.
