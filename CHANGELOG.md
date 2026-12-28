@@ -6,6 +6,14 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.0.1] - 2026-12-28
+
+O CSV Arquimedes deixa uma das parcelas de votos em branco quando a outra
+já soma o TOTAL da linha. Nesse caso o zero é verificável. O coletor exige
+o total publicado e rejeita duas parcelas vazias, números malformados ou
+somas divergentes. A versão 6.0.0 recusava também os brancos verificáveis.
+O ajuste é exclusivo do coletor e mantém os contratos MCP da 6.0.0.
+
 ## [6.0.0] - 2026-12-28
 
 Integra as contribuições de Sidney Bissoli nos PRs #25 a #48 do DataSenado.

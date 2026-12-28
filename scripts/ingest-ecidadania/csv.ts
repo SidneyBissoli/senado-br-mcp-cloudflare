@@ -79,6 +79,7 @@ const HEADER_KEYS = {
   uf: ["UF DO CIDADÃO", "UF DO CIDADAO"],
   votosSim: ["VOTO SIM"],
   votosNao: ["VOTO NÃO", "VOTO NAO"],
+  total: ["TOTAL"],
 } as const;
 
 function norm(s: string): string {
@@ -138,6 +139,17 @@ export function parseVotosCsv(text: string): ParsedVotosCsv {
     const rec = records[r];
     const codigoMateria = parseInt((rec[col.codigoMateria] ?? "").replace(/\D/g, ""), 10);
     if (!Number.isFinite(codigoMateria) || codigoMateria <= 0) continue; // skip blank/garbage lines
+    // Arquimedes deixa em branco a parcela sem votos em muitas linhas. O zero só
+    // é demonstrável se a outra parcela, publicada, já esgotar o total publicado.
+    const sim = rec[col.votosSim]?.trim();
+    const nao = rec[col.votosNao]?.trim();
+    const total = contagem(rec[col.total]);
+    if (sim === undefined || nao === undefined || (!sim && !nao))
+      throw new Error("CSV de votos com contagem não verificável");
+    const votosSim = sim ? contagem(sim) : 0;
+    const votosNao = nao ? contagem(nao) : 0;
+    if (votosSim + votosNao !== total)
+      throw new Error("CSV de votos com contagem divergente do total");
     rows.push({
       codigoMateria,
       materia: (rec[col.materia] ?? "").trim(),
@@ -145,8 +157,8 @@ export function parseVotosCsv(text: string): ParsedVotosCsv {
       autoria: (rec[col.autoria] ?? "").trim(),
       status: (rec[col.status] ?? "").trim(),
       uf: (rec[col.uf] ?? "").trim().toUpperCase(),
-      votosSim: contagem(rec[col.votosSim]),
-      votosNao: contagem(rec[col.votosNao]),
+      votosSim,
+      votosNao,
     });
   }
   return { referencePeriod, rows };
