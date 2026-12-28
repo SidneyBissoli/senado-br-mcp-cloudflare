@@ -530,12 +530,17 @@ scripts/apply-d1.sh scripts/ingest-ecidadania/out.sql
 | **L1** | Cloudflare Cache API (`caches.default`) | Per-colo (PoP) | 60-600s | Shared across requests at the same edge location |
 | **L2** | KV (optional) | Global | Variable | Reserved for rare, low-write data |
 
+The senator list, search and reference tables share a validated response
+per upstream base. A reader uses its own TTL even when another reader
+filled the cache. The 24-hour search index expires relative to the older
+of the two source collections (senators and committees).
+
 ### Cache categories
 
 | Category | L0 TTL | L1 TTL | Used for |
 |----------|--------|--------|----------|
-| **STATIC** | 300s | 600s | Legislation types, static reference |
-| **SEMI_STATIC** | 120s | 300s | Party list, UF list, committee details |
+| **STATIC** | 300s | 600s | Legislation types, party and UF tables |
+| **SEMI_STATIC** | 120s | 300s | Current senator list, search inputs, committee details |
 | **DYNAMIC** | 30s | 60s | Agendas, recent votes, meeting lists |
 | **ON_DEMAND** | 30s | 120s | Specific bill/senator/vote lookups |
 

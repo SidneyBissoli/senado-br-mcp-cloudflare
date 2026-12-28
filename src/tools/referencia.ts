@@ -10,7 +10,7 @@ import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
 import { errorFrom, safeInt } from "../utils/validation.js";
-import { extractParlamentares, lerParlamentares } from "./senadores.js";
+import { extractParlamentares, lerSenadoresAtuais } from "./senadores.js";
 import { colecaoOficial, RootNotFoundError, digArrayRoot } from "../utils/upstream-parse.js";
 import { hojeEmBrasilia } from "../utils/janela.js";
 import { NOTA_DERIVACAO_LEGISLATURA, NOTA_DERIVACAO_SOMAS, derivado, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
@@ -45,14 +45,6 @@ export const UFS = [
   { sigla: "SC", nome: "Santa Catarina" }, { sigla: "SP", nome: "São Paulo" }, { sigla: "SE", nome: "Sergipe" },
   { sigla: "TO", nome: "Tocantins" },
 ];
-
-/** Shared fetcher for the current senators list (used by partidos and ufs).
- *  Returns the upstream value + its real extraction timestamp (for provenance). */
-async function fetchSenadoresAtuais(baseUrl: string) {
-  return cachedFetchWithMeta("_senadores_atuais", {}, CACHE_STATIC, () =>
-    lerParlamentares("/senador/lista/atual", baseUrl),
-  );
-}
 
 /** Upstream path for the legislatura in force on an ISO date (`AAAA-MM-DD` → `/plenario/legislatura/AAAAMMDD`). */
 export function caminhoLegislaturaNaData(dataIso: string): string {
@@ -156,7 +148,7 @@ export function registerReferenciaTools(server: SenadoToolHost, baseUrl: string)
           }
 
           case "partidos": {
-            const { value, fetchedAt } = await fetchSenadoresAtuais(baseUrl);
+            const { value, fetchedAt } = await lerSenadoresAtuais(baseUrl, "tabela");
             const parlamentares = extractParlamentares(value, "ListaParlamentarEmExercicio");
             const partidos = tabularPartidos(parlamentares);
             const prov = provenanceFor("SENADO_LEGIS", baseUrl, "/senador/lista/atual", {
@@ -169,7 +161,7 @@ export function registerReferenciaTools(server: SenadoToolHost, baseUrl: string)
           }
 
           case "ufs": {
-            const { value, fetchedAt } = await fetchSenadoresAtuais(baseUrl);
+            const { value, fetchedAt } = await lerSenadoresAtuais(baseUrl, "tabela");
             const parlamentares = extractParlamentares(value, "ListaParlamentarEmExercicio");
             const ufs = tabularUfs(parlamentares);
             if (ufs.reduce((n, u) => n + u.senadores, 0) !== parlamentares.length) {

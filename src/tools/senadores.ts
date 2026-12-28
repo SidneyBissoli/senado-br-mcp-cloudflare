@@ -16,7 +16,7 @@ import { upstreamFetch } from "../throttle/upstream.js";
 import { codigoPositivo, dig, errorFrom, ensureArray, normalizeText, safeInt } from "../utils/validation.js";
 import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
 import { derivado, leituraDoCache, provenanceFor, resultWithProvenance, toBrasiliaIso, withFieldSources, type Provenance } from "../utils/provenance.js";
-import { CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
+import { CACHE_STATIC, CACHE_SEMI_STATIC, CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
 import { FILIACOES_PARTIDARIAS } from "../data/filiacoes-partidarias.js";
 import { casaPartido, partidosDaEpoca, siglaNaFonte, type Filiacao, type PartidosDaEpoca } from "../senadores/filiacoes.js";
 import {
@@ -342,6 +342,14 @@ export async function lerParlamentares(path: string, baseUrl: string) {
   return resposta;
 }
 
+/** Mesma resposta validada. As tabelas admitem uma coleta mais antiga que a lista e o índice. */
+export function lerSenadoresAtuais(baseUrl: string, uso: "cadastro" | "tabela") {
+  const prazo = uso === "tabela" ? CACHE_STATIC : CACHE_SEMI_STATIC;
+  const path = PATH_SENADORES_ATUAIS;
+  return cachedFetchWithMeta("senadores_atuais_v2", { baseUrl, path },
+    { ...prazo, retencao: CACHE_STATIC }, () => lerParlamentares(path, baseUrl));
+}
+
 /** Parse a senator leave-of-absence (licença) entry. */
 export function parseLicenca(l: any) {
   return {
@@ -609,8 +617,9 @@ export function registerSenadoresTools(server: SenadoToolHost, baseUrl: string) 
   // One cache entry per official list: `emExercicio: false` shares the afastados
   // entry with `senado_senadores_afastados`.
   const lerListaOficial = (path: string) =>
-    path === PATH_SENADORES_AFASTADOS
-      ? cachedFetchWithMeta("senado_senadores_afastados", {}, CACHE_SEMI_STATIC, () => lerParlamentares(path, baseUrl))
+    path === PATH_SENADORES_ATUAIS ? lerSenadoresAtuais(baseUrl, "cadastro")
+    : path === PATH_SENADORES_AFASTADOS
+      ? cachedFetchWithMeta("senado_senadores_afastados", { baseUrl }, CACHE_SEMI_STATIC, () => lerParlamentares(path, baseUrl))
       : cachedFetchWithMeta("senado_listar_senadores", { baseUrl, path }, CACHE_SEMI_STATIC, () => lerParlamentares(path, baseUrl));
 
   // A1. senado_listar_senadores (filtro `nome` substitui a antiga busca por nome)
