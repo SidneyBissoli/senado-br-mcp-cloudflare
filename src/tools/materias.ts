@@ -574,7 +574,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         if (secao === "textos") {
           const { value: response, fetchedAt } = await cachedFetchWithMeta(
             "senado_textos_materia",
-            { codigo: params.codigoMateria },
+            { baseUrl, codigo: params.codigoMateria },
             CACHE_ON_DEMAND,
             () => upstreamFetch("/processo/documento", { codigoMateria: String(params.codigoMateria) }, baseUrl),
           );
