@@ -6,6 +6,10 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.3.1] - 2026-12-28
+
+Primeira implantação prevista da série 6.3. Encurtamos descrições de cinco ferramentas para manter o catálogo compacto abaixo de 160 KiB, sem retirar campos das respostas. As recusas de identificação de veto distinguem a falta de dados inequívocos na fonte e entradas que o cliente pode corrigir.
+
 ## [6.3.0] - 2026-12-28
 
 Atualize o catálogo dos clientes atuais. O DataSenado dispensa compatibilidade com clientes MCP antigos. As instruções iniciais dos dois perfis orientam a validação de séries, a escolha de identificadores e a cobertura mensal. A projeção compacta institucional inclui resultados do Plenário e matérias nos dois perfis, além de votação em comissão e detalhe de veto no completo.

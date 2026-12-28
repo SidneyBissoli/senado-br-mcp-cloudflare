@@ -862,10 +862,10 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
             return toolError("Identificação do veto não encontrada na lista do ano informado.", "nao_encontrado", false, dica);
           }
           if (candidatos.length !== 1 || candidatos[0].codigo === null) {
-            return toolError("A fonte não fornece um código inequívoco para esse veto.", "fonte", false, dica);
+            return toolError("Resultado indisponível. A fonte não fornece um código inequívoco para esse veto.", "fonte", false, dica);
           }
           if (codigo !== undefined && candidatos[0].codigo !== codigo) {
-            return toolError("Conflito entre codigo e o par numero e ano do veto.", "contrato", false, dica);
+            return toolError("Conflito entre codigo e o par numero e ano do veto. Informe uma única identificação ou confira as duas.", "contrato", false, dica);
           }
           codigo = candidatos[0].codigo;
           fonteLista = {
@@ -874,7 +874,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           };
         }
         if (codigo === undefined) {
-          return toolError("Falta codigo ou o par numero e ano do veto.", "contrato", false, dica);
+          return toolError("Informe codigo ou o par numero e ano do veto.", "contrato", false, dica);
         }
         const path = tipo === "veto" ? `/plenario/resultado/veto/${codigo}` : `/plenario/resultado/veto/${tipo}/${codigo}`;
         const { value, fetchedAt } = await cachedFetchWithMeta(
