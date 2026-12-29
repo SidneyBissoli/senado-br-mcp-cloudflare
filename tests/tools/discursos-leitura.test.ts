@@ -128,6 +128,33 @@ describe("P12 · validar cada período antes de guardá-lo", () => {
     },
   );
 
+  it("aceita Pronunciamentos nulo só para o parlamentar confirmado pela fonte", async () => {
+    const dia = { codigoSenador: 5672, dataInicio: "20231108", dataFim: "20231108" };
+    const resposta = (codigo: unknown, colecao: unknown) => ({
+      DiscursosParlamentar: { Parlamentar: {
+        IdentificacaoParlamentar: { CodigoParlamentar: codigo }, Pronunciamentos: colecao,
+      } },
+    });
+    for (const falha of [resposta(undefined, null), resposta(1, null), resposta(5672, undefined),
+      resposta(5672, {}), resposta(5672, { Pronunciamento: null })]) {
+      await expect(chamar("discursos_senador", dia, () => falha)).rejects.toThrow(/fonte/i);
+    }
+    const r = await chamar("discursos_senador", dia, () => resposta("5672", null));
+    expect(r).toMatchObject({ codigoSenador: 5672, total: 0, count: 0, discursos: [],
+      argumentosProximaPagina: null });
+    expect(r.periodosNaoLidos).toBeUndefined();
+    expect(r.provenance.source_url).toContain("/senador/5672/discursos");
+  });
+
+  it("preserva o período vazio confirmado entre anos com e sem pronunciamentos", async () => {
+    const r = await chamar("discursos_senador", anos, u => u.searchParams.get("dataInicio") === "20220101"
+      ? { DiscursosParlamentar: { Parlamentar: { IdentificacaoParlamentar: { CodigoParlamentar: 5672 },
+        Pronunciamentos: null } } } : pessoa(5672, itens("nov")));
+    expect(r.total).toBe(2);
+    expect(r.periodosLidos).toEqual(["2022-01-01/2022-12-31", "2023-01-01/2023-12-31"]);
+    expect(r.periodosNaoLidos).toBeUndefined();
+  });
+
   it("não guarda uma falha de todas as fatias", async () => {
     await expect(chamar("discursos_plenario", meses, () => ({ outra: [] }))).rejects.toThrow(/fonte/i);
     expect((await chamar("discursos_plenario", meses, () => sessao([]))).total).toBe(0);

@@ -147,6 +147,11 @@ export function pronunciamentosDaResposta(response: unknown, tipo: string, codig
       codigoPositivo(id.CodigoParlamentar) !== codigoSenador) {
     throw new RootNotFoundError("identificação do parlamentar nos pronunciamentos");
   }
+  // Para um dia sem falas a fonte identifica o parlamentar e devolve o
+  // contêiner nulo. A chave ausente, uma folha nula ou outro ID não provam vazio.
+  if (tipo === "discursos" && codigoSenador !== undefined &&
+      codigoPositivo(id?.CodigoParlamentar) === codigoSenador &&
+      raiz?.Parlamentar?.Pronunciamentos === null) return [];
   const nomeParlamentar = id?.NomeParlamentar ?? null;
   const caminhos = tipo === "apartes"
     ? ["ApartesParlamentar.Parlamentar.Apartes.Aparte", "Apartes.Aparte"]

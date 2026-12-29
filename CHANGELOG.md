@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format based on
 
 ## [6.5.1] - 2026-12-29
 
+- Em `senado_discursos_senador`, uma consulta sem falas devolve uma lista vazia quando a fonte confirma o código do parlamentar e envia `Pronunciamentos` nulo. A ausência dessa chave ou a divergência de identidade continuam sinalizando falha de leitura.
 - Incorporamos a proposta do [PR 53 de Sidney Bissoli](https://github.com/DataSenado/senado-br-mcp/pull/53) para `senado_ecidadania_sugerir_tema_enquete`. Cada sugestão indica a unidade da participação, a situação e a origem do resumo. Votos e apoios têm significados diferentes.
 - A seleção aplica os cortes aos votos antes de arredondar e considera os destaques disponíveis antes de limitar as sugestões a dez. Apoios ausentes, inválidos ou zeros históricos ambíguos ficam de fora. Em caso de falha de acesso a uma origem, confira o aviso e `baseDosTotais`. Os totais e a ordem podem representar apenas a fonte que respondeu.
 
