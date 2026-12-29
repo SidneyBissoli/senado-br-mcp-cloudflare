@@ -18,7 +18,7 @@ import { errorFrom, ensureArray, normalizeText, parseBRL } from "../utils/valida
 import { unwrapAdmEnvelope } from "../utils/upstream-parse.js";
 import { NOTA_DERIVACAO_SOMAS, derivado, derivadoDeEstatisticas, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import {
-  computarEstatisticas,
+  estatisticasEmReais,
   arredondarEstatisticas,
   arredondarEntradas,
   type Estatisticas,
@@ -177,7 +177,7 @@ export function estatisticasCeaps(
     const valores = new Map(maiores.map(g => [g.id, [] as typeof filtrado]));
     for (const d of filtrado) valores.get(idFornecedor(d))?.push(d);
     const grupos = maiores.map(g => {
-      const e = computarEstatisticas(valores.get(g.id)!, valorCeaps, { topN: 0 }) as Estatisticas;
+      const e = estatisticasEmReais(valores.get(g.id)!, valorCeaps, { topN: 0 }) as Estatisticas;
       // Mantém a chave de agrupamento separada do nome, sem repetir documentos nos rankings.
       return { nomeExibicao: nomeExibicao(g.fornecedor), grupo: g.fornecedor ?? "(sem fornecedor)", ...arredondarEstatisticas(e), soma: g.soma / 100 };
     });
@@ -187,7 +187,7 @@ export function estatisticasCeaps(
     };
   }
   if (opts.agruparPor) {
-    const resultado = computarEstatisticas(filtrado, valorCeaps, {
+    const resultado = estatisticasEmReais(filtrado, valorCeaps, {
       agruparPor: CHAVE_GRUPO_CEAPS[opts.agruparPor],
       topN: 0, // groups already sorted by total desc = ranking; no per-group extremes
       maxGrupos: limiteGrupos,
@@ -200,7 +200,7 @@ export function estatisticasCeaps(
     };
   }
 
-  const e = computarEstatisticas(filtrado, valorCeaps, {
+  const e = estatisticasEmReais(filtrado, valorCeaps, {
     topN: opts.topN,
     identificar: (d: any) => ({
       codSenador: d.codSenador ?? null,

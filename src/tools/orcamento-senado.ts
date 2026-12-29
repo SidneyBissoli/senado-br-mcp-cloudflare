@@ -19,7 +19,7 @@ import { upstreamFetch } from "../throttle/upstream.js";
 import { toolError, errorFrom, ensureArray, safeInt, parseBRL } from "../utils/validation.js";
 import { NOTA_DERIVACAO_SOMAS, derivadoDeEstatisticas, derivadoSe, provenanceFor, resultWithProvenance, type Provenance } from "../utils/provenance.js";
 import {
-  computarEstatisticas,
+  estatisticasEmReais,
   arredondarEstatisticas,
   arredondarEntradas,
   type Estatisticas,
@@ -239,7 +239,7 @@ export function estatisticasExecucao(
   if (agruparInvalido) avisos.push(`O agrupamento solicitado não se aplica a ${opts.tipo}; os resultados não foram agrupados.`);
 
   if (agrupar) {
-    const resultado = computarEstatisticas(itens, acessores[campo], {
+    const resultado = estatisticasEmReais(itens, acessores[campo], {
       agruparPor: agrupar,
       topN: 0, // groups already sorted by total desc = ranking; no per-group extremes
       maxGrupos: 50,
@@ -254,7 +254,7 @@ export function estatisticasExecucao(
     };
   }
 
-  const e = computarEstatisticas(itens, acessores[campo], {
+  const e = estatisticasEmReais(itens, acessores[campo], {
     topN: opts.topN,
     identificar: opts.tipo === "despesas"
       ? (d: any) => ({ exercicio: d.exercicio ?? null, acao: d.acao ?? null, grupoDespesa: d.grupoDespesa ?? null, fonte: d.fonte ?? null })
