@@ -6,6 +6,11 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.5.1] - 2026-12-29
+
+- Incorporamos a proposta do [PR 53 de Sidney Bissoli](https://github.com/DataSenado/senado-br-mcp/pull/53) para `senado_ecidadania_sugerir_tema_enquete`. Cada sugestão indica a unidade da participação, a situação e a origem do resumo. Votos e apoios têm significados diferentes.
+- A seleção aplica os cortes aos votos antes de arredondar e considera os destaques disponíveis antes de limitar as sugestões a dez. Apoios ausentes, inválidos ou zeros históricos ambíguos ficam de fora. Em caso de falha de acesso a uma origem, confira o aviso e `baseDosTotais`. Os totais e a ordem podem representar apenas a fonte que respondeu.
+
 ## [6.5.0] - 2026-12-29
 
 - Em `senado_reuniao_comissao`, confira o total de itens da pauta por parte, espécie e resultado. Uma matéria pode aparecer mais de uma vez. A indicação de apreciação vem da fonte. Na consulta por data, use `argumentosReunioesAnteriores` em `senado_reunioes_comissao` para continuar a busca quando oferecido.

@@ -8,7 +8,7 @@ Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional,
 
 Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
 
-**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.5.0. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.5.1. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
 
 [Histórico do DataSenado](https://github.com/DataSenado/senado-br-mcp/commits/master/) · [Status](https://mcp.senado.leg.br/transparencia/status) · [Privacidade](https://mcp.senado.leg.br/transparencia/privacy) · [Termos de uso](https://mcp.senado.leg.br/transparencia/terms)
 

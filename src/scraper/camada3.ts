@@ -238,8 +238,19 @@ export interface PontoDeApoios { apoios: number | null; desde: string; ate: stri
 
 /** O corpus antigo registrava ausência de contagem como zero. Não fundir esse
  * ponto com um zero publicado e perder a origem que justifica a ressalva. */
+export function apoioValido(valor: number | null): valor is number {
+  return valor != null && Number.isSafeInteger(valor) && valor >= 0;
+}
+
+const INICIO_CONTAGEM_DE_APOIOS = "2026-10-18";
+
+export function zeroNoResumoAntigo(i: OrigensDoBloco & { apoios: number | null }) {
+  return i.apoios === 0 && i.origemResumo === "corpus" &&
+    (!i.coletadoEmResumo || i.coletadoEmResumo < INICIO_CONTAGEM_DE_APOIOS);
+}
+
 export function zeroDeApoiosAmbiguo(p: Pick<PontoDeApoios, "origem" | "apoios" | "desde">) {
-  return p.origem === "corpus" && p.apoios === 0 && p.desde < "2026-10-18";
+  return p.origem === "corpus" && p.apoios === 0 && p.desde < INICIO_CONTAGEM_DE_APOIOS;
 }
 
 /**
@@ -717,24 +728,40 @@ export async function ideiasParaEnqueteDaC3(
   db: D1Database | undefined,
   staleMaxMin: number,
   o: { apenasAbertas: boolean; minimo: number; topo: number },
-): Promise<{ analisadas: number; semApoios: number; qualificadas: number; topo: Array<IdeiaResumo & OrigensDoBloco>; meta: MetaC3 } | null> {
+): Promise<{ analisadas: number; semApoios: number; zerosAmbiguos: number; qualificadas: number; topo: Array<IdeiaResumo & OrigensDoBloco>; meta: MetaC3 } | null> {
   const meta = await metaDaC3(db, [T.ideias], staleMaxMin);
   if (!meta || !db) return null;
   try {
     return await lerD1ComRetentativa("ideiasParaEnqueteDaC3", async () => {
       const onde = o.apenasAbertas ? "WHERE status = 'aberta'" : "";
       const e = o.apenasAbertas ? "AND" : "WHERE";
-      const [n, q, top] = await Promise.all([
-        db.prepare(`SELECT COUNT(*) AS n, COUNT(*) - COUNT(apoios) AS faltantes FROM ${T.ideias} ${onde}`).first<{ n: number; faltantes: number }>(),
-        db.prepare(`SELECT COUNT(*) AS n FROM ${T.ideias} ${onde} ${e} apoios >= ?`).bind(o.minimo).first<{ n: number }>(),
-        db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ${e} apoios >= ? ORDER BY apoios DESC, id DESC LIMIT ?`).bind(o.minimo, o.topo).all<LinhaIdeiaC3>(),
+      // A mesma ressalva da série vale para o resumo antigo. Filtrar antes do LIMIT.
+      const ambiguo = `(apoios = 0 AND origemResumo IS 'corpus' AND COALESCE(coletadoEmResumo, '') < '${INICIO_CONTAGEM_DE_APOIOS}')`;
+      // Com mínimo positivo, zero nunca é elegível. Contar pelo índice sem ler origem e data.
+      const zeros = o.minimo === 0 ? `COUNT(CASE WHEN ${ambiguo} THEN 1 END)` : "0";
+      // A afinidade INTEGER do SQLite ainda aceita textos e frações. O mesmo
+      // critério precisa valer no total, na seleção, no complemento e fora da C3.
+      const contagem = "typeof(apoios) = 'integer' AND apoios BETWEEN 0 AND 9007199254740991";
+      const elegivel = `apoios >= ? AND ${contagem}${o.minimo === 0 ? " AND NOT " + ambiguo : ""}`;
+      const [n, top] = await Promise.all([
+        db.prepare(`SELECT COUNT(*) AS n, COUNT(*) - COUNT(CASE WHEN ${contagem} THEN 1 END) AS faltantes,
+          ${zeros} AS zeros,
+          COUNT(CASE WHEN ${elegivel} THEN 1 END) AS qualificadas FROM ${T.ideias} ${onde}`)
+          .bind(o.minimo).first<{ n: number; faltantes: number; zeros: number; qualificadas: number }>(),
+        db.prepare(`SELECT ${COLS_IDEIA} FROM ${T.ideias} ${onde} ${e} ${elegivel} ORDER BY apoios DESC, id DESC LIMIT ?`).bind(o.minimo, o.topo).all<LinhaIdeiaC3>(),
       ]);
       const extras = (await doCorpusForaDaC3(db, "ideias", T.ideias, "id"))
         .map((x) => ({ ...(x.payload as unknown as IdeiaResumo), ...origensDoCorpus(x.scrapedAt, ["Resumo", "Detalhe"]) }))
         .filter((i) => !o.apenasAbertas || i.status === "aberta");
-      const extrasQ = extras.filter((i) => i.apoios != null && i.apoios >= o.minimo);
+      const extrasQ = extras.filter((i) => apoioValido(i.apoios) && i.apoios >= o.minimo && !zeroNoResumoAntigo(i));
       const topo = [...extrasQ, ...(top.results ?? []).map((l) => ideiaDaC3(l))].sort((a, b) => compararContagem(a.apoios, b.apoios, false) || b.id - a.id).slice(0, o.topo);
-      return { semApoios: (n?.faltantes ?? 0) + extras.filter(i => i.apoios == null).length, analisadas: (n?.n ?? 0) + extras.length, qualificadas: (q?.n ?? 0) + extrasQ.length, topo, meta: { ...meta, itensDoCorpus: extras.length } };
+      return {
+        semApoios: (n?.faltantes ?? 0) + extras.filter(i => !apoioValido(i.apoios)).length,
+        zerosAmbiguos: o.minimo === 0 ? (n?.zeros ?? 0) + extras.filter(zeroNoResumoAntigo).length : 0,
+        analisadas: (n?.n ?? 0) + extras.length,
+        qualificadas: (n?.qualificadas ?? 0) + extrasQ.length,
+        topo, meta: { ...meta, itensDoCorpus: extras.length },
+      };
     });
   } catch (e) {
     avisarFalhaDoD1("ideiasParaEnqueteDaC3", e);

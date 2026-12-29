@@ -57,7 +57,7 @@ import {
   origensDa,
   paginaDeIdeiasDaC3,
   pontosDeApoios,
-  zeroDeApoiosAmbiguo,
+  zeroDeApoiosAmbiguo, zeroNoResumoAntigo, apoioValido,
   pontosDeVotos,
   situacoesNoTempo,
   TETO_SERIE,
@@ -520,23 +520,34 @@ export function consultaDetalheDaC3(c: Parameters<typeof consultaDaC3>[0], serie
     avisoCamada3: AVISO_CAMADA3,
   };
 }
-/**
- * Proveniência de `senado_ecidadania_sugerir_tema_enquete`: as sugestões cruzam DOIS corpora
- * do D1 (consultas e ideias), cada um com o seu `lastScrapedAt`. Até a 3.18.1 o topo levava só
- * o das consultas e o das ideias era descartado; agora cada corpus é sub-fonte das mesmas
- * contagens e o topo é o mais antigo (adaptador, contrato §3).
- */
-export function provenanceSugestaoEnquete(consultasMeta: unknown, ideiasMeta: unknown): Provenance {
-  const campos = ["sugestoes", "count", "totalAnalisados", "totalQualificados"];
-  const ts = (consultasMeta as { lastScrapedAt?: unknown } | null)?.lastScrapedAt;
-  const prov = provenanceEcidadania("/principalmateria", {
-    dataset_id: "consultas+ideias",
-    retrieved_at: typeof ts === "string" && ts ? ts : undefined,
+type OrigemDeEnquete = { fonte?: string; lastScrapedAt?: string | null } | null;
+
+/** Só as leituras que participaram dos totais. O topo usa o instante mais antigo disponível. */
+export function provenanceSugestaoEnquete(consultas: OrigemDeEnquete, ideias: OrigemDeEnquete): Provenance {
+  const campos = ["sugestoes", "count", "totalAnalisados", "totalQualificados", "baseDosTotais"];
+  const fontes: FieldSource[] = [];
+  if (consultas) fontes.push(subFonteDoCorpus(
+    consultas.fonte === "ao-vivo" ? "/restcolecaomaismateria" : "/principalmateria", "consultas", consultas, campos));
+  if (ideias) fontes.push(subFonteDoCorpus(
+    ideias.fonte === "ao-vivo" ? "/restcolecaomaisideia" : "/principalideia", "ideias", ideias, campos));
+  const prov = provenanceEcidadania(fontes[0].source_url, {
+    dataset_id: fontes.map(f => f.dataset_id).join("+"),
+    retrieved_at: fontes[0].retrieved_at,
   });
-  return derivado(withFieldSources(prov, [
-    subFonteDoCorpus("/principalmateria", "consultas", consultasMeta, campos),
-    subFonteDoCorpus("/principalideia", "ideias", ideiasMeta, campos),
-  ]), NOTA_DERIVACAO_ANALISE_CONSULTAS);
+  return derivado(withFieldSources(prov, fontes),
+    consultas ? NOTA_DERIVACAO_ANALISE_CONSULTAS : NOTA_DERIVACAO_RANKING_ECIDADANIA);
+}
+
+/** Só uma falha de leitura identificada pode produzir uma seleção parcial. */
+async function lerParaEnquete<T>(ler: () => Promise<T>) {
+  try {
+    return { dados: await ler(), falha: null };
+  } catch (e) {
+    if (!(e instanceof Error && "retryable" in e && typeof e.retryable === "boolean")) throw e;
+    const http = e.message.match(/HTTP (\d{3})\b/)?.[1];
+    if (!http && !e.retryable) throw e;
+    return { dados: null, falha: { erro: e, http, retryable: e.retryable } };
+  }
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -594,7 +605,31 @@ function avisoAdicional(pagina: { aviso?: string }, aviso: string) {
 
 const AVISO_DESTAQUES = "A coleção de destaques serve de amostra para a busca de abertas. O portal não confirma a situação individual nessa lista.";
 
-function baseDeEnquete(meta: MetaC3 | ReadMeta, analisados: number, qualificados: number) {
+// O portal pode destacar o mesmo registro duas vezes. Sem saber qual é a
+// contagem correta, não publicar um ranking nem deduplicar por ordem de chegada.
+function conferirDestaques(itens: { id: number }[]) {
+  const ids = new Set<number>();
+  for (const { id } of itens) {
+    if (ids.has(id)) throw ecidadaniaFetchError("Destaque repetido na mesma fonte da enquete.", false, "fonte");
+    ids.add(id);
+  }
+}
+
+function resumoDeEnquete(item: OrigensDoBloco & { status: string | null }, meta: MetaC3 | ReadMeta) {
+  const destaque = meta.fonte === "ao-vivo";
+  return {
+    status: item.status ?? null,
+    origemResumo: destaque ? "ao-vivo" : item.origemResumo ?? null,
+    coletadoEmResumo: destaque ? meta.lastScrapedAt : item.coletadoEmResumo ?? null,
+  };
+}
+
+function baseDeEnquete(meta: MetaC3 | ReadMeta | null, analisados: number, qualificados: number,
+  falha: { http?: string; retryable: boolean } | null) {
+  if (!meta) return {
+    fonte: "indisponivel" as const, destaques: null, analisados: null, qualificados: null,
+    atualizadoEm: null, possivelDesatualizacao: null, retryable: falha?.retryable, http: falha?.http,
+  };
   return {
     fonte: meta.fonte, destaques: meta.fonte === "ao-vivo", analisados, qualificados,
     atualizadoEm: meta.lastScrapedAt, possivelDesatualizacao: meta.possivelDesatualizacao,
@@ -618,10 +653,10 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
 
   // D3: as listas leem a camada 3 (cópia do dataset no D1); sem ela (tabela ainda não criada, cópia
   // vazia, canal stdio) o caminho de antes: o corpus em D1 / a leitura ao vivo.
-  async function consultasOuCorpus(pagina?: { status: string; offset: number; limite: number }): Promise<{ items: ConsultaResumo[]; total?: number; meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"] }> {
+  async function consultasOuCorpus(pagina?: { status: string; offset: number; limite: number }, comOrigemResumo = false): Promise<{ items: ConsultaResumo[]; total?: number; meta: MetaC3 | Awaited<ReturnType<typeof resolveList>>["meta"] }> {
     const c3 = await consultasDaC3(db, corpusStaleMaxMin(), pagina);
     if (c3) return c3;
-    const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: Number.MAX_SAFE_INTEGER }), undefined, CORPUS_RESOLVE);
+    const r = await resolveList(db, "consultas", corpusStaleMaxMin(), () => listarConsultasInternal({ limite: Number.MAX_SAFE_INTEGER }), undefined, { ...CORPUS_RESOLVE, comOrigemResumo });
     if (r.meta.amostraParcial) avisoAdicional(r.meta, AVISO_DESTAQUES);
     // Corpus e leitura ao vivo gravam o percentual inteiro; a resposta sai com uma casa, como a camada 3.
     return { ...r, items: r.items.map(comPercentuaisDaConsulta) };
@@ -1201,13 +1236,13 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G8. senado_ecidadania_sugerir_tema_enquete
   server.tool(
     "senado_ecidadania_sugerir_tema_enquete",
-    "Sugere temas para uma enquete pública mensal (seleção de pauta): analisa as consultas e ideias disponíveis em cada origem (acervo ou amostra de destaques, conforme `baseDosTotais` e `aviso`) e elege as de maior engajamento cidadão, filtrando por polarização/consenso e participação mínima. Retorna `{ criteriosAplicados, totalAnalisados, count, totalQualificados, sugestoes }` (até 10), cada sugestão com `tipo` (`consulta`/`ideia`), `id`, `titulo`, `motivo`, `metricas` (participação/polarização) e `url`, ordenadas por participação. `count` é o número de sugestões retornadas (≤10) e `totalQualificados` é quantas passaram nos critérios. Critérios opcionais em `criterios`: `evitarPolarizacao`/`evitarConsenso` (padrão true), `minimoParticipacao` (padrão 500), `apenasEmTramitacao` (padrão true → considera só consultas abertas, conforme a situação disponível). Para investigar uma sugestão, use `senado_ecidadania_obter_consulta` ou `senado_ecidadania_obter_ideia` conforme o `tipo`.",
+    "Sugere até dez temas para uma enquete mensal. Veja aviso e baseDosTotais por origem. totalAnalisados conta os registros disponíveis após o filtro de situação, totalQualificados conta os que passam nos critérios antes do corte e count indica quantos voltaram. Uma origem pode trazer só destaques ou ficar indisponível (contagens nulas, seleção parcial). Ordena por votos nas consultas e apoios nas ideias. Em empate vêm consultas por ID crescente, depois ideias por ID decrescente. Por padrão exige 500 participações e considera abertas, incluindo destaques de consultas com situação individual desconhecida. Para consultas, exige percentuais calculáveis. Evita diferença inferior a 20 pontos ou concentração acima de 85%. O índice polarizacao é 100 menos a diferença absoluta entre SIM e NÃO. Confira tipo e id juntos em sugestoes. Use senado_ecidadania_obter_consulta para consulta e senado_ecidadania_obter_ideia para ideia. Compare a coleta do resumo com a do detalhe.",
     {
       criterios: z.object({
-        evitarPolarizacao: z.boolean().optional().default(true).describe("Evita temas com ~50/50"),
-        evitarConsenso: z.boolean().optional().default(true).describe("Evita temas com >85%"),
+        evitarPolarizacao: z.boolean().optional().default(true).describe("Exclui consultas com diferença inferior a 20 pontos percentuais"),
+        evitarConsenso: z.boolean().optional().default(true).describe("Exclui consultas com mais de 85% em um dos lados"),
         minimoParticipacao: z.number().int().min(0).optional().default(500).describe("Mínimo de votos/apoios"),
-        apenasEmTramitacao: z.boolean().optional().default(true).describe("Apenas matérias em tramitação"),
+        apenasEmTramitacao: z.boolean().optional().default(true).describe("Apenas abertas, com a ressalva dos destaques de consultas"),
       }).optional().describe("Critérios de seleção do tema (polarização, consenso, participação mínima, tramitação)"),
     },
     async (params) => {
@@ -1217,74 +1252,110 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           minimoParticipacao: 500, apenasEmTramitacao: true,
         };
 
-        // apenasEmTramitacao is now honored against the real /processo-derived status (aberta ⟺ em
-        // tramitação), so the criterion is no longer inert (§2.1 / §7).
         const apenasEmTramitacao = criterios.apenasEmTramitacao ?? true;
         const minimo = criterios.minimoParticipacao ?? 500;
-        // D3: as ideias vêm contadas e ranqueadas no banco (as 10 mais apoiadas bastam: a resposta leva
-        // no máximo 10 sugestões); sem a camada 3, o corpus inteiro filtrado aqui.
-        const [cRes, iC3] = await Promise.all([
-          consultasOuCorpus(),
-          ideiasParaEnqueteDaC3(db, corpusStaleMaxMin(), { apenasAbertas: apenasEmTramitacao, minimo, topo: 10 }),
+        // As dez primeiras ideias da projeção bastam mesmo com empates.
+        const leituraConsultas = lerParaEnquete(() => consultasOuCorpus(undefined, true));
+        const [cRes, iRes] = await Promise.all([
+          leituraConsultas,
+          lerParaEnquete(async () => {
+            const c3 = await ideiasParaEnqueteDaC3(db, corpusStaleMaxMin(), { apenasAbertas: apenasEmTramitacao, minimo, topo: 10 });
+            if (c3) return { c3, meta: c3.meta, itens: c3.topo };
+            // Sem a projeção, evite materializar os dois corpora em paralelo.
+            // Sem banco, as duas leituras de destaques continuam simultâneas.
+            if (db) await leituraConsultas;
+            const { items, meta } = await resolveList(
+              db, "ideias", corpusStaleMaxMin(), () => listarIdeiasInternal({ limite: Number.MAX_SAFE_INTEGER }),
+              undefined, { ...CORPUS_RESOLVE, comOrigemResumo: true },
+            );
+            const itens = (items as IdeiaResumo[]).filter(i => !apenasEmTramitacao || i.status === "aberta");
+            return { c3: null, meta, itens };
+          }),
         ]);
-        const iRes = iC3 ? null : await resolveList(
-          db, "ideias", corpusStaleMaxMin(),
-          () => listarIdeiasInternal({ limite: 100 }),
-          undefined, CORPUS_RESOLVE,
-        );
-        const consultas = (cRes.items as ConsultaResumo[]).filter(
-          (c) => !apenasEmTramitacao || c.status === "aberta" || cRes.meta.fonte === "ao-vivo",
-        );
-        // OBS-12(i): apenasEmTramitacao must also gate ideias, else 2017–2020
-        // encerradas/convertidas get suggested as current poll topics.
-        const ideias = iC3 ? iC3.topo : (iRes!.items as IdeiaResumo[]).filter(
-          (i) => !apenasEmTramitacao || i.status === "aberta",
-        );
+        if (cRes.falha && iRes.falha) throw cRes.falha.erro;
+        const cMeta = cRes.dados?.meta ?? null;
+        const iMeta = iRes.dados?.meta ?? null;
+        if (cRes.dados?.meta.fonte === "ao-vivo") conferirDestaques(cRes.dados.items);
+        if (iRes.dados?.meta.fonte === "ao-vivo") conferirDestaques(iRes.dados.itens);
+        const consultas = (cRes.dados?.items ?? []).filter(c =>
+          !apenasEmTramitacao || c.status === "aberta" || (c.status == null && cMeta?.fonte === "ao-vivo"));
+        const ideias = iRes.dados?.itens ?? [];
+        const iC3 = iRes.dados?.c3;
         const ideiasAnalisadas = iC3 ? iC3.analisadas : ideias.length;
-        const ideiasQualificadas = iC3 ? iC3.qualificadas : ideias.filter((i) => i.apoios != null && i.apoios >= minimo).length;
-        const iMeta = iC3 ? iC3.meta : iRes!.meta;
+        const zerosAmbiguos = minimo === 0 && (iC3 ? iC3.zerosAmbiguos : ideias.some(zeroNoResumoAntigo));
 
-        const sugestoes: any[] = [];
+        type Sugestao = {
+          tipo: "consulta" | "ideia"; id: number; titulo: string; motivo: string; url: string;
+          metricas: { participacao: number; unidade: "votos" | "apoios"; percentualSim?: number; percentualNao?: number; polarizacao?: number };
+          materiaRelacionada?: string;
+        } & ReturnType<typeof resumoDeEnquete>;
+        const sugestoes: Sugestao[] = [];
+        let qualificadas = 0;
+        // Conte todas as qualificadas, mas retenha só as dez melhores, inclusive sem a projeção.
+        // No empate, consultas antes de ideias, consultas por ID crescente e ideias por ID decrescente.
+        function posicao(tipo: Sugestao["tipo"], id: number, participacao: number) {
+          qualificadas++;
+          const pos = sugestoes.findIndex(s => {
+            if (participacao !== s.metricas.participacao) return participacao > s.metricas.participacao;
+            if (tipo !== s.tipo) return tipo === "consulta";
+            return tipo === "consulta" ? id < s.id : id > s.id;
+          });
+          if (pos < 0) return sugestoes.length < 10 ? sugestoes.length : -1;
+          if (sugestoes.length === 10) sugestoes.pop();
+          return pos;
+        }
 
         for (const c of consultas) {
-          if (!comPercentuais(c) || c.totalVotos < minimo) continue;
           conferirVotos(c);
-          const polarizacao = Math.abs(c.percentualSim - c.percentualNao);
-          if (criterios.evitarPolarizacao && polarizacao < 20) continue;
-          if (criterios.evitarConsenso && Math.max(c.percentualSim, c.percentualNao) > 85) continue;
+          if (!comPercentuais(c) || c.votosSim == null || c.votosNao == null || c.totalVotos < minimo) continue;
+          // Os cortes são estritos e usam os votos, mesmo se 85,01% aparecer como 85,0%.
+          const diferenca = 100 * Math.abs(c.votosSim - c.votosNao);
+          if (criterios.evitarPolarizacao && diferenca < 20 * c.totalVotos) continue;
+          if (criterios.evitarConsenso && 100 * Math.max(c.votosSim, c.votosNao) > 85 * c.totalVotos) continue;
+          const pos = posicao("consulta", c.id, c.totalVotos);
+          if (pos < 0) continue;
+          const taxas = comPercentuaisDaConsulta(c);
+          const polarizacao = diferenca / c.totalVotos;
           let motivo = "Tema com boa participação cidadã";
           if (polarizacao >= 20 && polarizacao <= 40) motivo = "Tema com divisão moderada de opiniões, ideal para debate";
           else if (polarizacao > 40 && polarizacao <= 70) motivo = "Tema com tendência clara mas ainda com debate significativo";
-          sugestoes.push({
+          sugestoes.splice(pos, 0, {
             tipo: "consulta", id: c.id, titulo: sanitizeScrapedText(c.ementa.substring(0, 200)), motivo,
-            metricas: { participacao: c.totalVotos, polarizacao: 100 - polarizacao },
+            ...resumoDeEnquete(c, cMeta!),
+            metricas: { participacao: c.totalVotos, unidade: "votos", percentualSim: taxas.percentualSim,
+              percentualNao: taxas.percentualNao, polarizacao: Math.round((100 * c.totalVotos - diferenca) * 10 / c.totalVotos) / 10 },
             materiaRelacionada: c.materia ? sanitizeScrapedText(c.materia) : undefined, url: c.url,
           });
         }
 
-        const consultasQualificadas = sugestoes.length;
+        const consultasQualificadas = qualificadas;
         for (const i of ideias) {
-          if (i.apoios == null || i.apoios < minimo) continue;
-          sugestoes.push({
+          if (!apoioValido(i.apoios) || i.apoios < minimo || zeroNoResumoAntigo(i)) continue;
+          const pos = posicao("ideia", i.id, i.apoios);
+          if (pos < 0) continue;
+          sugestoes.splice(pos, 0, {
             tipo: "ideia", id: i.id, titulo: neutralizeUntrustedText(i.titulo.substring(0, 200)),
-            motivo: `Ideia popular com ${formatIntBR(i.apoios)} apoios`,
-            metricas: { participacao: i.apoios }, url: i.url,
+            ...resumoDeEnquete(i, iMeta!),
+            motivo: `Ideia com ${formatIntBR(i.apoios)} ${i.apoios === 1 ? "apoio" : "apoios"}`,
+            metricas: { participacao: i.apoios, unidade: "apoios" }, url: i.url,
           });
         }
 
-        sugestoes.sort((a, b) => b.metricas.participacao - a.metricas.participacao);
-
-        const retornadas = sugestoes.slice(0, 10);
-        const incluiArquivo = !apenasEmTramitacao && iMeta.fonte !== "ao-vivo";
+        const ideiasQualificadas = iC3 ? iC3.qualificadas : qualificadas - consultasQualificadas;
+        const incluiArquivo = !apenasEmTramitacao && iMeta != null && iMeta.fonte !== "ao-vivo";
         const arquivo = db && incluiArquivo ? await coberturaDoArquivo(db) : null;
         const paginaComFalha = arquivo?.paginaComFalha ?? null;
         const paginasARevisitar = arquivo?.paginasARevisitar ?? null;
         const baseDosTotais = {
-          consultas: baseDeEnquete(cRes.meta, consultas.length, consultasQualificadas),
-          ideias: { ...baseDeEnquete(iMeta, ideiasAnalisadas, ideiasQualificadas), paginaComFalha, paginasARevisitar },
+          consultas: baseDeEnquete(cMeta, consultas.length, consultasQualificadas, cRes.falha),
+          ideias: { ...baseDeEnquete(iMeta, ideiasAnalisadas, ideiasQualificadas, iRes.falha), paginaComFalha, paginasARevisitar },
         };
         const avisos = ["Totais e sugestões limitados aos registros disponíveis após o filtro de situação."];
         for (const [nome, base] of Object.entries(baseDosTotais)) {
+          if (base.fonte === "indisponivel") {
+            avisos.unshift(`Seleção parcial. Fonte de ${nome} indisponível${base.http ? " (HTTP " + base.http + ")" : ""}. Totais e ordem consideram só a outra fonte.`);
+            continue;
+          }
           avisos.push(base.destaques
             ? `Para ${nome}, apenas a amostra de destaques do portal. Mesmo vazia, ela não exclui outros resultados.`
             : `Para ${nome}, registros do acervo${base.possivelDesatualizacao ? " possivelmente desatualizado" : ""}.`);
@@ -1293,8 +1364,9 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         if (incluiArquivo && !arquivo) avisos.push("Cobertura do arquivo de ideias encerradas desconhecida.");
         if (paginasARevisitar) avisos.push(`Cobertura parcial das ideias encerradas. Páginas puladas ainda a revisitar: ${paginasARevisitar}.`);
         if (baseDosTotais.consultas.destaques) avisos.push(AVISO_DESTAQUES);
-        if (consultas.some(c => !comPercentuais(c)) || (iC3 ? iC3.semApoios : ideias.some(i => i.apoios == null)))
-          avisos.push("Registros com métricas ausentes ou sem percentual calculável não entram nas sugestões.");
+        if (consultas.some(c => !comPercentuais(c)) || (iC3 ? iC3.semApoios : ideias.some(i => !apoioValido(i.apoios))))
+          avisos.push("Registros com métricas ausentes, inválidas ou sem percentual calculável não entram nas sugestões.");
+        if (zerosAmbiguos) avisos.push("Zeros do corpus anteriores a 18/10/2026 ou sem data podem ser contagens ausentes. Foram excluídos das sugestões.");
         if (paginaComFalha) avisos.push(`Cobertura parcial das ideias encerradas. Falha registrada na página ${paginaComFalha} do arquivo.`);
         return resultWithProvenance({
           aviso: avisos.join(" "),
@@ -1303,11 +1375,11 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           totalAnalisados: consultas.length + ideiasAnalisadas,
           // OBS-12(ii): `count` now means "itens retornados" (consistent with the other tools);
           // the full qualified count moves to `totalQualificados`.
-          count: retornadas.length,
+          count: sugestoes.length,
           totalQualificados: consultasQualificadas + ideiasQualificadas,
-          sugestoes: retornadas,
-          meta: { consultas: cRes.meta, ideias: iMeta },
-        }, provenanceSugestaoEnquete(cRes.meta, iMeta));
+          sugestoes,
+          meta: { consultas: cMeta, ideias: iMeta },
+        }, provenanceSugestaoEnquete(cMeta, iMeta));
       } catch (e) { return ecidadaniaError(e); }
     },
   );
