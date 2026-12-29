@@ -152,3 +152,79 @@ it("aceita UF parcial, sem exigir igualdade com o país nem completar o placar a
     expect(await votos("79", "DF")).toMatchObject({ consultas: [{ totalVotos: null, recorteUf: { votosSim: 2, votosNao: null, totalVotos: null } }] });
   } finally { await c.fechar(); }
 });
+
+const siglas = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
+
+it("reconcilia as 27 UFs uma vez na edição da matéria, inclusive com recorte, sem ampliar os rankings", async () => {
+  const linhas = linhasDeExemplo();
+  const m = linhas["consultas_votos/materias"][0];
+  Object.assign(m, { codigo: 134775, votosSim: 12094, votosNao: 67, totalVotos: 12161, referencePeriod: "2026-12-27",
+    coletadoEm: "2026-12-28T10:00:00.000Z" });
+  // Distribuição fictícia com os totais do caso de referência, inclusive no DF.
+  const atuais = siglas.map(uf => ({
+    codigo: 134775, uf, sim: uf === "DF" ? 625 : uf === "SP" ? 11469 : 0,
+    nao: uf === "DF" ? 5 : uf === "SP" ? 62 : 0, desde: m.coletadoEm, ate: m.coletadoEm, leituras: 1, origem: "csv",
+  }));
+  const df = atuais.find(l => l.uf === "DF")!;
+  linhas["consultas_votos/votos-uf"] = [
+    ...atuais, { ...df, sim: 1, desde: GERADO_EM },
+    { ...df, sim: 2, desde: "2026-10-01T00:00:00.000Z", ate: GERADO_EM },
+  ];
+  const c = await cliente(bancoC3(linhas));
+  try {
+    for (const args of [{ materia: 134775, uf: "DF" }, { materia: "00134775" }]) {
+      const r = await c.chamar("consultas_votos", args);
+      expect(r.structuredContent).toMatchObject({
+        consultas: [{
+          ...(args.uf && { recorteUf: { totalVotos: 630 } }),
+          reconciliacaoUf: {
+            situacao: "confere", quantidadeUfs: 27, ufsPresentes: siglas, codigosAdicionais: [],
+            somaUfs: { sim: 12094, nao: 67, total: 12161 }, diferencaNacionalMenosUfs: { sim: 0, nao: 0, total: 0 },
+            origemNacional: expect.stringContaining("CSV Arquimedes"), aviso: expect.stringContaining("não identifica votos sem UF"),
+          },
+        }],
+      });
+    }
+    for (const args of [{ limite: 1 }, { materia: "PLS 1/" }]) {
+      const r = await c.chamar("consultas_votos", args);
+      expect(r.structuredContent).toMatchObject({ consultas: [{ id: 134775 }] });
+      expect(r.structuredContent).not.toHaveProperty("consultas.0.reconciliacaoUf");
+    }
+  } finally { await c.fechar(); }
+});
+
+it("separa N/INF e ZZ, exige siglas oficiais e distingue divergência de contagens e datas incompletas", async () => {
+  const zero = { sim: 0, nao: 0 };
+  const ufs = Object.fromEntries(siglas.map(uf => [uf, zero]));
+  const extras = { "N/INF": { sim: 4, nao: 2 }, ZZ: { sim: 1, nao: 0 } };
+  const base = { votosSim: 5, votosNao: 2, totalVotos: 7, referencePeriod: "2026-12-27" };
+  const casos = [
+    { votosPorUf: { ...ufs, ...extras } },
+    { votosPorUf: ufs },
+    { votosPorUf: { ...ufs, DF: undefined, ZZ: zero } }, // 27 chaves, só 26 oficiais
+    { votosPorUf: { DF: zero } },
+    { votosPorUf: { ...ufs, AC: { sim: null, nao: 0 } } },
+    { votosPorUf: ufs, referencePeriod: null },
+    { votosPorUf: ufs, referencePeriod: "2026-02-30" },
+    { votosPorUf: { ...ufs, DF: { sim: 90, nao: 0, referencePeriod: "2026-12-26" } } },
+    { votosPorUf: ufs, votosNao: null },
+    { votosPorUf: { ...ufs, ZZ: { sim: 1, nao: null } } },
+  ];
+  const c = await cliente(bancoC3(linhasDeExemplo(), casos.map((caso, i) => ({
+    entidade: "consultas_votos", id: 100 + i, scrapedAt: GERADO_EM, payload: { id: 100 + i, ...base, ...caso },
+  }))));
+  try {
+    for (const [i, caso] of casos.entries()) {
+      const r = await c.chamar("consultas_votos", { materia: 100 + i });
+      const esperado = i < 2 ? {
+        situacao: i === 0 ? "confere" : "divergente", quantidadeUfs: 27,
+        somaUfs: { ...zero, total: 0 }, diferencaNacionalMenosUfs: { sim: 5, nao: 2, total: 7 },
+        codigosAdicionais: i === 0 ? [{ codigo: "N/INF", ...extras["N/INF"] }, { codigo: "ZZ", ...extras.ZZ }] : [],
+      } : {
+        situacao: "inconclusiva", somaUfs: null, diferencaNacionalMenosUfs: null,
+        quantidadeUfs: i === 2 ? 26 : i === 3 ? 1 : 27,
+      };
+      expect(r.structuredContent, JSON.stringify(caso)).toMatchObject({ consultas: [{ reconciliacaoUf: esperado }] });
+    }
+  } finally { await c.fechar(); }
+});

@@ -28,6 +28,9 @@ it.each([1, 2, 6, 7])("a página %i informa o universo e os tipos antes do recor
   expect(s.total).toBe(118);
   expect(s.count).toBe(pagina === 7 ? 0 : pagina === 6 ? 18 : 20);
   expect(s.unidade).toBe("pronunciamentos");
+  expect(s).toMatchObject({ oradoresDistintos: 47, pronunciamentosComCodigoParlamentar: 118,
+    pronunciamentosSemCodigoParlamentar: 0, contagemOradoresCompleta: true });
+  expect(s.criterioOradores).toMatch(/codigoParlamentar.*períodos lidos.*antes da paginação/);
   expect(s.porTipoUsoPalavra).toContainEqual({ tipoUsoPalavra: "Discurso", total: 10 });
   expect(s.porTipoUsoPalavra).toContainEqual({ tipoUsoPalavra: "Orientação à bancada", total: 58 });
   expect(s.porTipoUsoPalavra.reduce((n: number, g: any) => n + g.total, 0)).toBe(118);
@@ -39,9 +42,11 @@ it("as quatro páginas no limite levam à sessão original, sem perder a íntegr
   for (let pagina = 1; pagina <= 4; pagina++) {
     const s = await plenaria(pagina, 35);
     expect(s.comoConsultarNotas).toContain("senado_notas_taquigraficas");
+    expect(s.oradoresDistintos).toBe(47);
     todos.push(...s.discursos);
   }
   expect(todos).toHaveLength(118);
+  expect(new Set(todos.map(d => d.codigoParlamentar)).size).toBe(47);
   expect(todos.every(d => d.codigoSessao === 368878)).toBe(true);
   const originais = (fontes[0].json as any).DiscursosSessao.Sessoes.Sessao[0].Pronunciamentos.Pronunciamento;
   expect(todos.map(d => [d.codigo, d.url])).toEqual(originais.map((p: any) => [p.CodigoPronunciamento, p.TextoIntegral ?? null]));
@@ -52,6 +57,7 @@ it("o caminho por senador traz a sessão, o partido e a UF da data", async () =>
   const s = r.structuredContent;
   expect(s.discursos[0]).toMatchObject({ codigoSessao: 368149, partido: "UNIÃO", uf: "AC" });
   expect(s.porTipoUsoPalavra).toEqual([{ tipoUsoPalavra: "Pela ordem", total: 1 }]);
+  expect(s).not.toHaveProperty("oradoresDistintos");
   expect(s.comoConsultarNotas).toContain("codigoSessao");
   expect(s.provenance.derived).toBe(true);
 });

@@ -11,7 +11,7 @@ import { dataAgendaFalas } from "./data-agenda-falas.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { upstreamFetch } from "../throttle/upstream.js";
-import { codigoPositivo, errorFrom, safeInt } from "../utils/validation.js";
+import { codigoPositivo, errorFrom } from "../utils/validation.js";
 import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
 import { derivado, provenanceFor, resultWithProvenance, withFieldSources } from "../utils/provenance.js";
 import { CACHE_DYNAMIC, CACHE_ON_DEMAND } from "../types.js";
@@ -72,17 +72,38 @@ function idDaSessao(valor: unknown) {
 }
 
 const NOTA_TIPOS = "Contagens por tipo de uso da palavra calculadas sobre os registros lidos após os filtros e antes da paginação.";
+const CRITERIO_ORADORES = "Cada codigoParlamentar válido conta uma vez entre todos os tipos de pronunciamento dos períodos lidos, antes da paginação.";
 
-export function contarFalas(itens: ReadonlyArray<{ tipoUsoPalavra?: unknown; codigoSessao?: number | null }>, tipo: string) {
+export function contarFalas(
+  itens: ReadonlyArray<{ tipoUsoPalavra?: unknown; codigoSessao?: number | null; codigoParlamentar?: number | null }>,
+  tipo: string, plenario?: { parcial: boolean },
+) {
   const totais = new Map<string | null, number>();
+  // Mesmo conjunto para todas as sessões e meses. A rota por senador não traz
+  // o código individual em cada item e não participa desta contagem.
+  const oradores = plenario ? new Set<number>() : null;
+  let semCodigo = 0;
+  let temSessao = false;
   for (const item of itens) {
     const chave = typeof item.tipoUsoPalavra === "string" ? item.tipoUsoPalavra.trim() || null : null;
     totais.set(chave, (totais.get(chave) ?? 0) + 1);
+    temSessao ||= item.codigoSessao != null;
+    if (oradores) {
+      if (item.codigoParlamentar == null) semCodigo++;
+      else oradores.add(item.codigoParlamentar);
+    }
   }
   return {
     unidade: tipo === "apartes" ? "apartes" : "pronunciamentos",
     porTipoUsoPalavra: Array.from(totais, ([tipoUsoPalavra, total]) => ({ tipoUsoPalavra, total })),
-    ...(itens.some(i => i.codigoSessao != null) ? {
+    ...(oradores ? {
+      oradoresDistintos: oradores.size,
+      pronunciamentosComCodigoParlamentar: itens.length - semCodigo,
+      pronunciamentosSemCodigoParlamentar: semCodigo,
+      contagemOradoresCompleta: !plenario?.parcial && semCodigo === 0,
+      criterioOradores: CRITERIO_ORADORES,
+    } : {}),
+    ...(temSessao ? {
       comoConsultarNotas: "Em senado_notas_taquigraficas, use tipo=sessao e id igual a codigoSessao. A cobertura das notas varia por sessão.",
     } : {}),
   };
@@ -198,7 +219,7 @@ export function parseDiscursoPlenario(p: any) {
     indexacao: p.Indexacao || null,
     url: p.TextoIntegral || null,
     nomeParlamentar: p.NomeAutor || null,
-    codigoParlamentar: p.CodigoParlamentar ? safeInt(p.CodigoParlamentar) : null,
+    codigoParlamentar: codigoPositivo(p.CodigoParlamentar),
     partido: p.Partido || null,
     uf: p.UF || null,
   };
@@ -279,7 +300,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I2. senado_discursos_plenario
   server.tool(
     "senado_discursos_plenario",
-    "Lista até 35 pronunciamentos do plenário por página. Copie argumentosProximaPagina até null sem alterar o limite. trecho indica posições inclusivas a partir de 1. total inclui todas as intervenções nos períodos lidos. Para contar apenas o tipo Discurso, consulte porTipoUsoPalavra, calculado antes da paginação. Tipo ausente fica nulo. Confira periodosLidos, periodosNaoLidos e aviso. count é o tamanho da página de discursos, com limite padrão 20 e máximo 35. Cada item identifica tipoUsoPalavra, autor, data, resumo, indexação e link quando disponíveis. Para a íntegra individual use codigo em senado_discurso_texto. Para as notas da sessão use codigoSessao como id em senado_notas_taquigraficas. Para pronunciamentos de um parlamentar use senado_discursos_senador.",
+    "Para um dia, repita a data em dataInicio e dataFim. Copie argumentosProximaPagina até null sem mudar o limite (padrão 20, máximo 35). trecho indica posições inclusivas a partir de 1. count conta a página. Nos períodos lidos, total conta pronunciamentos, oradoresDistintos conta códigos parlamentares únicos e porTipoUsoPalavra separa os tipos, inclusive Discurso. Confira contagemOradoresCompleta, periodosNaoLidos e aviso. Os totais se repetem nas páginas. Para a íntegra use codigo em senado_discurso_texto. Para notas use codigoSessao como id em senado_notas_taquigraficas. Por parlamentar use senado_discursos_senador.",
     {
       dataInicio: dataAgendaFalas.describe("Início em AAAA-MM-DD ou AAAAMMDD, por exemplo 2023-11-08."),
       dataFim: dataAgendaFalas.describe("Fim em AAAA-MM-DD ou AAAAMMDD, por exemplo 20231108."),
@@ -298,13 +319,18 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
         const { lidas, falhas } = await lerFatias(fatias, (f) =>
           cachedFetchWithMeta(
             "senado_discursos_plenario",
-            { baseUrl, dataInicio: paraCompacta(f.inicio), dataFim: paraCompacta(f.fim), formato: 2 },
+            // A projeção anterior podia aceitar prefixos numéricos em CodigoParlamentar.
+            { baseUrl, dataInicio: paraCompacta(f.inicio), dataFim: paraCompacta(f.fim), formato: 3 },
             CACHE_DYNAMIC,
             async () => discursosDoPlenario(await upstreamFetch(caminho(f), {}, baseUrl)),
           ),
         );
         if (lidas.length === 0 && falhas.length > 0) throw falhas[0].erro;
         const todos = lidas.flatMap(({ valor }) => valor.value);
+        const contagens = contarFalas(todos, "discursos", { parcial: falhas.length > 0 });
+        const avisoOradores = contagens.pronunciamentosSemCodigoParlamentar
+          ? "Pronunciamentos sem código parlamentar válido entram no total, mas não identificam oradores. A contagem de oradores é mínima."
+          : undefined;
         const limite = params.limite ?? 20;
         const pagina = paginarDiscursos(todos, limite, params.pagina ?? 1, params);
         const leituras = lidas.map(({ valor, fatia }) => ({ ...valor, fatia, caminho: caminho(fatia) + ".json" }));
@@ -315,11 +341,11 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           {
             periodo: { dataInicio: params.dataInicio, dataFim: params.dataFim },
             ...pagina,
-            ...contarFalas(todos, "discursos"),
+            ...contagens,
             ...recorte,
-            ...cobertura(falhas, pagina.aviso),
+            ...cobertura(falhas, pagina.aviso, avisoOradores),
           },
-          derivado(prov, NOTA_TIPOS),
+          derivado(prov, NOTA_TIPOS + " Oradores contados por códigos parlamentares distintos."),
         );
       } catch (e) {
         return errorFrom(e, "Erro ao obter discursos do plenário");

@@ -12,7 +12,7 @@
 import { lerAutoriaResumo, textoDaAutoria } from "../utils/autoria-resumo.js";
 import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { AJUDA_PAGINA_PROCESSO, paginaProcesso } from "./pagina-processo.js";
-import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { avisoDecisaoVazia, ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
 import { z } from "zod";
@@ -536,7 +536,8 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
           reference_period: periodoDeliberacao(qp) ?? (di && df ? carimboDaJanela(di, df) : params.ano ? String(params.ano) : recorte || di || df || undefined),
           retrieved_at: fetchedAt,
         });
-        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, pagina.limite, corte.data, "resultados", pagina.pagina, corte.criterio)]
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano),
+          avisoDecisaoVazia(qp.siglaTipoDeliberacao, todos.length), avisoDeCorte(todos, pagina.limite, corte.data, "resultados", pagina.pagina, corte.criterio)]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           ...pagina,

@@ -12,7 +12,7 @@ import { lerAutoriaResumo } from "../utils/autoria-resumo.js";
 import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { paginar } from "../utils/paginar.js";
 import { AJUDA_PAGINA_PROCESSO, paginaProcesso } from "./pagina-processo.js";
-import { ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { avisoDecisaoVazia, ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
 import { z } from "zod";
@@ -296,7 +296,8 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         const avisoAutoria = processos.some(p => p.totalAutores === null)
           ? "Autoria parcial ou indisponível nesta página. A contagem de autores identificados, quando presente, é um mínimo."
           : "";
-        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano), avisoDeCorte(todos, pagina.limite, corte.data, "processos", pagina.pagina, corte.criterio), avisoAutoria]
+        const aviso = [recorte, avisoDeProcessosNaoLidos(naoLidos, plano), avisoDeCobertura(plano),
+          avisoDecisaoVazia(qp.siglaTipoDeliberacao, todos.length), avisoDeCorte(todos, pagina.limite, corte.data, "processos", pagina.pagina, corte.criterio), avisoAutoria]
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           ...pagina,

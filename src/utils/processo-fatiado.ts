@@ -48,8 +48,18 @@ const dataDeliberacao = z.string().regex(/^(\d{8}|\d{4}-\d{2}-\d{2})$/).refine(
 export const filtrosDeliberacao = {
   dataInicioDeliberacao: dataDeliberacao.optional().describe("Data inicial da decisão (YYYYMMDD ou YYYY-MM-DD). Informe também a final para delimitar o período de até um ano."),
   dataFimDeliberacao: dataDeliberacao.optional().describe("Data final da decisão (YYYYMMDD ou YYYY-MM-DD). Com uma data só, a fonte pode limitar a busca a um ano."),
-  siglaTipoDeliberacao: z.string().trim().min(1).optional().describe("Tipo de decisão, como APROVADA_NO_PLENARIO, RETIRADO_PELO_AUTOR ou PREJUDICADO. A tabela tipos-decisao está disponível apenas no perfil completo. Combine com datas ou outro critério."),
+  siglaTipoDeliberacao: z.string().trim().min(1).optional().describe("Use datas ou outro filtro. Separe APROVADA_NO_PLENARIO de APROVADA_EM_COMISSAO_TERMINATIVA. Para projetos, confira a espécie e exclua requerimentos. Veja tipos-decisao no perfil completo."),
 };
+
+// A API também pode devolver uma lista vazia para uma sigla desconhecida.
+// Preserve o filtro, sem consultar uma tabela adicional ou trocar a instância.
+export function avisoDecisaoVazia(tipo: string | undefined, total: number): string | undefined {
+  if (!tipo || total !== 0) return;
+  const comissao = tipo === "APROVADA_EM_COMISSAO"
+    ? " Para decisões terminativas use APROVADA_EM_COMISSAO_TERMINATIVA. Esse recorte é distinto das decisões de Plenário."
+    : "";
+  return "O resultado vazio não confirma que a fonte reconhece a sigla de deliberação. Confira a tabela tipos-decisao em senado_tabelas_processo no perfil completo antes de concluir que não houve decisões." + comissao;
+}
 
 type Deliberacao = { [K in keyof typeof filtrosDeliberacao]?: string };
 

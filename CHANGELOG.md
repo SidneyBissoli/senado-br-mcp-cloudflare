@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.4.0] - 2026-12-29
+
+- Em `senado_ceaps`, confira o ano, o mês, o período de referência e os filtros aplicados junto dos valores. O mês é nulo na consulta anual. Filtros de texto indicam presença, sem reproduzir o texto pesquisado.
+- Em `senado_discursos_plenario`, a contagem de oradores distintos considera os códigos parlamentares em todo o recorte lido. Confira a cobertura da identificação antes de tratar o número como definitivo.
+- Em `senado_consultas_votos` por matéria, `reconciliacaoUf` compara as 27 UFs com a apuração nacional, separa códigos adicionais e sinaliza dados insuficientes. A comparação usa a mesma coleta, inclusive ao selecionar uma UF.
+- Em buscas de matérias e processos, o catálogo distingue aprovação terminativa em comissão da aprovação em Plenário. Uma busca vazia com tipo de decisão orienta a conferir a sigla aceita pela fonte.
+
 ## [6.3.2] - 2026-12-28
 
 - No painel do aplicativo, endereços longos da fonte oficial continuam na linha seguinte em telas estreitas.

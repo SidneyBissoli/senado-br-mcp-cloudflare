@@ -13,6 +13,7 @@
 import { cabecalhoDePagina } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
+import { UFS } from "./referencia.js";
 import { cachedFetchWithMeta } from "../cache/manager.js";
 import { errorFrom, toolError } from "../utils/validation.js";
 import {
@@ -182,6 +183,7 @@ function conferirVotosHistoricos(v: ConsultaVotoResumo) {
   for (const u of Object.values(v.votosPorUf)) {
     const favor = contagemDeVotos(u.sim);
     const contra = contagemDeVotos(u.nao);
+    if ("referencePeriod" in u && u.referencePeriod !== v.referencePeriod) continue;
     if (favor != null) sim += favor;
     if (contra != null) nao += contra;
   }
@@ -193,6 +195,53 @@ function conferirVotosHistoricos(v: ConsultaVotoResumo) {
 
 function totalDaUf({ sim, nao }: { sim: number | null; nao: number | null }) {
   return sim == null || nao == null ? null : sim + nao;
+}
+
+const SIGLAS_UF = new Set(UFS.map(u => u.sigla));
+
+// O leitor da camada 3 já escolheu uma linha por sigla na coleta da matéria.
+// No corpus, o mapa e o nacional pertencem ao mesmo item do CSV. A data da
+// coleta não substitui a referência do arquivo nem precisa coincidir com ela.
+function reconciliarVotos(v: ConsultaVotoResumo) {
+  const ufsPresentes: string[] = [];
+  const codigosAdicionais: { codigo: string; sim: number | null; nao: number | null }[] = [];
+  let sim = 0, nao = 0, extraSim = 0, extraNao = 0;
+  let mesmaReferencia = z.iso.date().safeParse(v.referencePeriod).success;
+  let completas = true;
+  for (const [codigo, linha] of Object.entries(v.votosPorUf)) {
+    if ("referencePeriod" in linha && linha.referencePeriod !== v.referencePeriod) mesmaReferencia = false;
+    const oficial = SIGLAS_UF.has(codigo);
+    if (oficial) ufsPresentes.push(codigo);
+    else codigosAdicionais.push({ codigo, sim: linha.sim ?? null, nao: linha.nao ?? null });
+    if (linha.sim == null || linha.nao == null) {
+      completas = false;
+    } else if (oficial) {
+      sim += linha.sim;
+      nao += linha.nao;
+    } else {
+      extraSim += linha.sim;
+      extraNao += linha.nao;
+    }
+  }
+  const base = {
+    origemNacional: "Soma das linhas do próprio CSV Arquimedes, incluindo códigos adicionais.",
+    quantidadeUfs: ufsPresentes.length, ufsPresentes, codigosAdicionais,
+  };
+  if (!mesmaReferencia || ufsPresentes.length !== SIGLAS_UF.size || !completas
+    || v.votosSim == null || v.votosNao == null || v.totalVotos == null) {
+    return {
+      ...base, situacao: "inconclusiva", somaUfs: null, diferencaNacionalMenosUfs: null,
+      aviso: !mesmaReferencia ? "Referência ausente, inválida ou diferente entre as contagens."
+        : "A comparação exige as 27 UFs e contagens completas. Ausência não comprova zero votos.",
+    };
+  }
+  const diferenca = { sim: v.votosSim - sim, nao: v.votosNao - nao, total: v.totalVotos - sim - nao };
+  const confere = diferenca.sim === extraSim && diferenca.nao === extraNao;
+  return {
+    ...base, situacao: confere ? "confere" : "divergente",
+    somaUfs: { sim, nao, total: sim + nao }, diferencaNacionalMenosUfs: diferenca,
+    aviso: "A conferência compara o nacional às 27 UFs mais os códigos adicionais. A diferença por si só não identifica votos sem UF.",
+  };
 }
 
 /**
@@ -1254,7 +1303,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
       'Use ordenarPor="total", "sim" ou "nao" e limite de 1 a 100. Ao mudar pagina, mantenha filtros, ordenação e limite. ' +
       "O status Descontinuado vem do arquivo. Para as consultas em tramitação mais votadas, use senado_ecidadania_consultas_analise com modo=volume e status=aberta. " +
       "Retorna total de matérias após os filtros, count, pagina, aviso, referencePeriod e consultas. Cada matéria traz id, materia, ementa, autoria, votosSim, votosNao e totalVotos nacionais, " +
-      "votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Confira a data de referência. A ausência de uma UF não comprova zero votos.",
+      "votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Por código de matéria, reconciliacaoUf compara as 27 UFs e os códigos adicionais com o nacional da mesma referência. A ausência de uma UF não comprova zero votos.",
     {
       ordenarPor: z.enum(["total", "sim", "nao"]).optional().default("total").describe("Métrica do ranking. Padrão total de votos."),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Direção do ranking. Padrão desc."),
@@ -1299,9 +1348,10 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const daPagina = c3 ? await c3.completar(fatia as Parameters<typeof c3.completar>[0]) : fatia;
         const out = daPagina.map((v) => {
           conferirVotosHistoricos(v);
-          if (!uf) return v;
+          const item = codigo === undefined ? v : { ...v, reconciliacaoUf: reconciliarVotos(v) };
+          if (!uf) return item;
           const u = v.votosPorUf[uf]!;
-          return { ...v, recorteUf: { uf, votosSim: u.sim, votosNao: u.nao, totalVotos: contagemDeVotos(totalDaUf(u)) } };
+          return { ...item, recorteUf: { uf, votosSim: u.sim, votosNao: u.nao, totalVotos: contagemDeVotos(totalDaUf(u)) } };
         });
 
         const referencePeriod = (items[0] as ConsultaVotoResumo | undefined)?.referencePeriod ?? null;

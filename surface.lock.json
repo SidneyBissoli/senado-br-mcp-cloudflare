@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "6.3.2",
-    "sha256": "044d1da75e5241348dd400c93e49b8c8d59e2724a73f0d2b881a998b36413c34",
+    "versao": "6.4.0",
+    "sha256": "c9afdf6cec461d89c41110afda1d80c497078be3fd0d0bab719b09385d689646",
     "conteudo": {
       "full": {
         "initialize": {
@@ -2869,7 +2869,7 @@
                   "type": "string"
                 },
                 "siglaTipoDeliberacao": {
-                  "description": "Tipo de decisão, como APROVADA_NO_PLENARIO, RETIRADO_PELO_AUTOR ou PREJUDICADO. A tabela tipos-decisao está disponível apenas no perfil completo. Combine com datas ou outro critério.",
+                  "description": "Use datas ou outro filtro. Separe APROVADA_NO_PLENARIO de APROVADA_EM_COMISSAO_TERMINATIVA. Para projetos, confira a espécie e exclua requerimentos. Veja tipos-decisao no perfil completo.",
                   "minLength": 1,
                   "type": "string"
                 },
@@ -3292,7 +3292,7 @@
               "readOnlyHint": true,
               "title": "Gastos CEAPS (cota parlamentar)"
             },
-            "description": "Despesas anuais dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros são aplicados antes do agrupamento. Com estatisticas=true, agruparPor gera grupos por soma decrescente, com distribuição por grupo. Sem agruparPor, topN limita os extremos individuais em top e bottom. As estatísticas abrangem todas as despesas filtradas. Lançamentos negativos reduzem o total e podem aparecer no mínimo e em bottom sem representar a menor despesa. Sem estatísticas, os modos agregados devolvem agregado por total decrescente, com chave, total e despesas. O modo detalhe lista despesas com data, senador, tipo, fornecedor, documento e valor. Use limite e pagina para percorrer esses modos. O total conta grupos ou despesas, conforme o modo. Obtenha codSenador em senado_listar_senadores.",
+            "description": "Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -5623,7 +5623,7 @@
               "readOnlyHint": true,
               "title": "Discursos no plenário"
             },
-            "description": "Lista até 35 pronunciamentos do plenário por página. Copie argumentosProximaPagina até null sem alterar o limite. trecho indica posições inclusivas a partir de 1. total inclui todas as intervenções nos períodos lidos. Para contar apenas o tipo Discurso, consulte porTipoUsoPalavra, calculado antes da paginação. Tipo ausente fica nulo. Confira periodosLidos, periodosNaoLidos e aviso. count é o tamanho da página de discursos, com limite padrão 20 e máximo 35. Cada item identifica tipoUsoPalavra, autor, data, resumo, indexação e link quando disponíveis. Para a íntegra individual use codigo em senado_discurso_texto. Para as notas da sessão use codigoSessao como id em senado_notas_taquigraficas. Para pronunciamentos de um parlamentar use senado_discursos_senador.",
+            "description": "Para um dia, repita a data em dataInicio e dataFim. Copie argumentosProximaPagina até null sem mudar o limite (padrão 20, máximo 35). trecho indica posições inclusivas a partir de 1. count conta a página. Nos períodos lidos, total conta pronunciamentos, oradoresDistintos conta códigos parlamentares únicos e porTipoUsoPalavra separa os tipos, inclusive Discurso. Confira contagemOradoresCompleta, periodosNaoLidos e aviso. Os totais se repetem nas páginas. Para a íntegra use codigo em senado_discurso_texto. Para notas use codigoSessao como id em senado_notas_taquigraficas. Por parlamentar use senado_discursos_senador.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -7454,7 +7454,7 @@
               "readOnlyHint": true,
               "title": "Votos em consultas por UF"
             },
-            "description": "Acervo histórico de votos das consultas públicas do e-Cidadania por matéria e UF (CSV Arquimedes). Para o DF, envie {\"materia\":\"134775\",\"uf\":\"DF\",\"limite\":1}. O campo materia aceita também o inteiro 134775. Envie texto para preservar zeros iniciais ou buscar por nome ou ementa. Omita uf para o ranking nacional. Com uf, o ranking usa os votos daquele estado e inclui recorteUf. Use ordenarPor=\"total\", \"sim\" ou \"nao\" e limite de 1 a 100. Ao mudar pagina, mantenha filtros, ordenação e limite. O status Descontinuado vem do arquivo. Para as consultas em tramitação mais votadas, use senado_ecidadania_consultas_analise com modo=volume e status=aberta. Retorna total de matérias após os filtros, count, pagina, aviso, referencePeriod e consultas. Cada matéria traz id, materia, ementa, autoria, votosSim, votosNao e totalVotos nacionais, votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Confira a data de referência. A ausência de uma UF não comprova zero votos.",
+            "description": "Acervo histórico de votos das consultas públicas do e-Cidadania por matéria e UF (CSV Arquimedes). Para o DF, envie {\"materia\":\"134775\",\"uf\":\"DF\",\"limite\":1}. O campo materia aceita também o inteiro 134775. Envie texto para preservar zeros iniciais ou buscar por nome ou ementa. Omita uf para o ranking nacional. Com uf, o ranking usa os votos daquele estado e inclui recorteUf. Use ordenarPor=\"total\", \"sim\" ou \"nao\" e limite de 1 a 100. Ao mudar pagina, mantenha filtros, ordenação e limite. O status Descontinuado vem do arquivo. Para as consultas em tramitação mais votadas, use senado_ecidadania_consultas_analise com modo=volume e status=aberta. Retorna total de matérias após os filtros, count, pagina, aviso, referencePeriod e consultas. Cada matéria traz id, materia, ementa, autoria, votosSim, votosNao e totalVotos nacionais, votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Por código de matéria, reconciliacaoUf compara as 27 UFs e os códigos adicionais com o nacional da mesma referência. A ausência de uma UF não comprova zero votos.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -24219,7 +24219,7 @@
                   "type": "string"
                 },
                 "siglaTipoDeliberacao": {
-                  "description": "Tipo de decisão, como APROVADA_NO_PLENARIO, RETIRADO_PELO_AUTOR ou PREJUDICADO. A tabela tipos-decisao está disponível apenas no perfil completo. Combine com datas ou outro critério.",
+                  "description": "Use datas ou outro filtro. Separe APROVADA_NO_PLENARIO de APROVADA_EM_COMISSAO_TERMINATIVA. Para projetos, confira a espécie e exclua requerimentos. Veja tipos-decisao no perfil completo.",
                   "minLength": 1,
                   "type": "string"
                 },
@@ -32174,7 +32174,7 @@
                   "type": "string"
                 },
                 "siglaTipoDeliberacao": {
-                  "description": "Tipo de decisão, como APROVADA_NO_PLENARIO, RETIRADO_PELO_AUTOR ou PREJUDICADO. A tabela tipos-decisao está disponível apenas no perfil completo. Combine com datas ou outro critério.",
+                  "description": "Use datas ou outro filtro. Separe APROVADA_NO_PLENARIO de APROVADA_EM_COMISSAO_TERMINATIVA. Para projetos, confira a espécie e exclua requerimentos. Veja tipos-decisao no perfil completo.",
                   "minLength": 1,
                   "type": "string"
                 },
@@ -32605,7 +32605,7 @@
               "readOnlyHint": true,
               "title": "Gastos CEAPS (cota parlamentar)"
             },
-            "description": "Despesas anuais dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros são aplicados antes do agrupamento. Com estatisticas=true, agruparPor gera grupos por soma decrescente, com distribuição por grupo. Sem agruparPor, topN limita os extremos individuais em top e bottom. As estatísticas abrangem todas as despesas filtradas. Lançamentos negativos reduzem o total e podem aparecer no mínimo e em bottom sem representar a menor despesa. Sem estatísticas, os modos agregados devolvem agregado por total decrescente, com chave, total e despesas. O modo detalhe lista despesas com data, senador, tipo, fornecedor, documento e valor. Use limite e pagina para percorrer esses modos. O total conta grupos ou despesas, conforme o modo. Obtenha codSenador em senado_listar_senadores.",
+            "description": "Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,

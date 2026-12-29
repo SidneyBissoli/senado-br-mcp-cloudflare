@@ -214,7 +214,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
   // O1. senado_ceaps
   server.tool(
     "senado_ceaps",
-    "Despesas anuais dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros são aplicados antes do agrupamento. Com estatisticas=true, agruparPor gera grupos por soma decrescente, com distribuição por grupo. Sem agruparPor, topN limita os extremos individuais em top e bottom. As estatísticas abrangem todas as despesas filtradas. Lançamentos negativos reduzem o total e podem aparecer no mínimo e em bottom sem representar a menor despesa. Sem estatísticas, os modos agregados devolvem agregado por total decrescente, com chave, total e despesas. O modo detalhe lista despesas com data, senador, tipo, fornecedor, documento e valor. Use limite e pagina para percorrer esses modos. O total conta grupos ou despesas, conforme o modo. Obtenha codSenador em senado_listar_senadores.",
+    "Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
     {
       ano: z.number().int().min(2008).max(2100).describe("Ano das despesas"),
       modo: z.enum(["por-senador", "por-tipo", "por-mes", "por-fornecedor", "detalhe"]).optional().default("por-senador").describe("Agregação ou detalhe (padrão: por-senador). Ignorado quando estatisticas=true"),
@@ -239,27 +239,40 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
           CACHE_STATIC,
           () => admFetchLarge(`/senadores/despesas_ceaps/${params.ano}`, {}, admBaseUrl),
         );
-        const filtrado = filtrarCeaps(ensureArray(bruto), {
+        const filtros: CeapsFiltros = {
           mes: params.mes,
           codSenador: params.codSenador,
           nomeSenador: params.nomeSenador,
           tipoDespesa: params.tipoDespesa,
           fornecedor: params.fornecedor,
-        });
-        const totalGeral = filtrado.reduce((s, d) => s + centavos(d), 0) / 100;
+        };
+        const filtrado = filtrarCeaps(ensureArray(bruto), filtros);
+        const ano = params.ano;
+        const mes = filtros.mes ?? null;
+        const periodoReferencia = mes === null ? String(ano) : ano + "-" + String(mes).padStart(2, "0");
+        // O ano seleciona o arquivo. Só os demais critérios de filtrarCeaps
+        // recortam suas linhas. Não devolver nomes, documentos ou texto livre.
+        const filtrosAplicados: Record<string, number | true> = { ano };
+        for (const [campo, valor] of Object.entries(filtros)) {
+          if (typeof valor === "number") filtrosAplicados[campo] = valor;
+          else if (valor) filtrosAplicados[campo] = true;
+        }
+        const resumo = {
+          ano, mes, periodoReferencia, filtrosAplicados,
+          totalDespesas: filtrado.length,
+          valorTotal: filtrado.reduce((s, d) => s + centavos(d), 0) / 100,
+        };
 
-        const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1/senadores/despesas_ceaps/${params.ano}`, {
-          dataset_id: `ceaps; ano=${params.ano}`,
-          reference_period: params.mes ? `${params.ano}-${String(params.mes).padStart(2, "0")}` : String(params.ano),
+        const prov = provenanceFor("SENADO_ADM", admBaseUrl, `/api/v1/senadores/despesas_ceaps/${ano}`, {
+          dataset_id: `ceaps; ano=${ano}`,
+          reference_period: periodoReferencia,
           retrieved_at: fetchedAt,
         });
 
         if (params.estatisticas) {
           return resultWithProvenance({
-            ano: params.ano,
+            ...resumo,
             modo: "estatisticas",
-            totalDespesas: filtrado.length,
-            valorTotal: totalGeral,
             ...estatisticasCeaps(filtrado, { agruparPor: params.agruparPor, topN: params.topN ?? 10, limiteGrupos: params.limiteGrupos }),
           }, derivadoDeEstatisticas(prov));
         }
@@ -286,13 +299,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
           resultado = { ...pagina, agregado: itens, ...(modo === "por-fornecedor" && { criterioFornecedor }) };
         }
 
-        return resultWithProvenance({
-          ano: params.ano,
-          modo,
-          totalDespesas: filtrado.length,
-          valorTotal: totalGeral,
-          ...resultado,
-        }, provenanceDoCeaps(prov));
+        return resultWithProvenance({ ...resumo, modo, ...resultado }, provenanceDoCeaps(prov));
       } catch (e) {
         return errorFrom(e, "Erro ao consultar despesas CEAPS");
       }

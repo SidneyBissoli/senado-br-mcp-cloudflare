@@ -16,6 +16,41 @@ describe("P12 · validar cada período antes de guardá-lo", () => {
   const meses = { dataInicio: "20231001", dataFim: "20231130", limite: 1 };
   const anos = { codigoSenador: 5672, dataInicio: "20220101", dataFim: "20231231", limite: 1 };
 
+  it("conta por código, sem deduzir o orador por nome ou aproveitar parte de um código inválido", async () => {
+    const codigos = [12, "12", "13", undefined, null, "", 0, -1, 2.5, "14x", "9007199254740992"];
+    const registros = codigos.map((CodigoParlamentar, i) => ({
+      CodigoParlamentar, CodigoPronunciamento: String(i + 1), NomeAutor: i === 1 ? "Outro nome" : "Mesmo nome",
+    }));
+    const r = await chamar("discursos_plenario", { dataInicio: "20231108", dataFim: "20231108" }, () => sessao(registros));
+    expect(urls).toEqual(["/plenario/lista/discursos/20231108/20231108.json"]);
+    expect(r).toMatchObject({ total: 11, count: 11, oradoresDistintos: 2, pronunciamentosComCodigoParlamentar: 3,
+      pronunciamentosSemCodigoParlamentar: 8, contagemOradoresCompleta: false });
+    expect(r.discursos.map((d: any) => d.codigoParlamentar)).toEqual([12, 12, 13, ...Array(8).fill(null)]);
+    expect(r.aviso).toMatch(/sem código parlamentar válido.*mínima/);
+    expect(r.periodosNaoLidos).toBeUndefined();
+  });
+
+  it("consolida os meses antes da paginação e marca leitura parcial mesmo quando todos os códigos são válidos", async () => {
+    const outubro = sessao([{ CodigoPronunciamento: "1", CodigoParlamentar: "12" }]);
+    const novembro = sessao([{ CodigoPronunciamento: "2", CodigoParlamentar: 12 },
+      { CodigoPronunciamento: "3", CodigoParlamentar: 13 }]);
+    const ler = (pagina: number, out: unknown) => chamar("discursos_plenario", { ...meses, pagina },
+      u => u.pathname.includes("20231001") ? out : novembro);
+    const parcial = await ler(1, { outra: [] });
+    expect(urls).toHaveLength(2);
+    expect(parcial).toMatchObject({ total: 2, count: 1, oradoresDistintos: 2, pronunciamentosComCodigoParlamentar: 2,
+      pronunciamentosSemCodigoParlamentar: 0, contagemOradoresCompleta: false,
+      periodosNaoLidos: ["2023-10-01/2023-10-31"] });
+    expect(parcial.aviso).toMatch(/parcial.*reinicie/i);
+    for (const pagina of [1, 2, 3]) {
+      const r = await ler(pagina, outubro);
+      expect(urls).toHaveLength(pagina === 1 ? 1 : 0);
+      expect(r).toMatchObject({ total: 3, count: 1, oradoresDistintos: 2, pronunciamentosComCodigoParlamentar: 3,
+        pronunciamentosSemCodigoParlamentar: 0, contagemOradoresCompleta: true });
+      expect(r.periodosNaoLidos).toBeUndefined();
+    }
+  });
+
   it.each([
     ["raiz", { outra: [] }],
     ["sessões", { DiscursosSessao: { Sessoes: { Outra: [] } } }],
@@ -27,6 +62,8 @@ describe("P12 · validar cada período antes de guardá-lo", () => {
     for (const pagina of [1, 2]) {
       const r = await ler(pagina, falha);
       expect(r.periodosNaoLidos).toEqual(["2023-10-01/2023-10-31"]);
+      expect(r).toMatchObject({ oradoresDistintos: 0, pronunciamentosComCodigoParlamentar: 0,
+        pronunciamentosSemCodigoParlamentar: 2, contagemOradoresCompleta: false });
       expect(r.periodosLidos).toEqual(["2023-11-01/2023-11-30"]);
       expect(r.provenance.source_url).toContain("/20231101/20231130");
       expect(r.total).toBe(2);
@@ -66,6 +103,8 @@ describe("P12 · validar cada período antes de guardá-lo", () => {
       expect(r.periodosLidos).toHaveLength(2);
       expect(r.periodosNaoLidos).toBeUndefined();
       expect(r.total).toBe(0);
+      expect(r).toMatchObject({ oradoresDistintos: 0, pronunciamentosComCodigoParlamentar: 0,
+        pronunciamentosSemCodigoParlamentar: 0, contagemOradoresCompleta: true });
     },
   );
 
