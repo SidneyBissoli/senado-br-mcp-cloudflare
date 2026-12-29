@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "6.4.0",
-    "sha256": "c9afdf6cec461d89c41110afda1d80c497078be3fd0d0bab719b09385d689646",
+    "versao": "6.4.1",
+    "sha256": "0008fa10275e583a4fd8bd7f3aebd1ad3d8a6bf5f027ba4a3c3984df3eab5529",
     "conteudo": {
       "full": {
         "initialize": {
@@ -10589,7 +10589,7 @@
               "readOnlyHint": true,
               "title": "Sugerir tema de enquete"
             },
-            "description": "Sugere temas para uma enquete pública mensal (seleção de pauta): analisa as consultas e ideias disponíveis em cada origem (acervo ou amostra de destaques, conforme `baseDosTotais` e `aviso`) e elege as de maior engajamento cidadão, filtrando por polarização/consenso e participação mínima. Retorna `{ criteriosAplicados, totalAnalisados, count, totalQualificados, sugestoes }` (até 10), cada sugestão com `tipo` (`consulta`/`ideia`), `id`, `titulo`, `motivo`, `metricas` (participação/polarização) e `url`, ordenadas por participação. `count` é o número de sugestões retornadas (≤10) e `totalQualificados` é quantas passaram nos critérios. Critérios opcionais em `criterios`: `evitarPolarizacao`/`evitarConsenso` (padrão true), `minimoParticipacao` (padrão 500), `apenasEmTramitacao` (padrão true → considera só consultas abertas, conforme a situação disponível). Para investigar uma sugestão, use `senado_ecidadania_obter_consulta` ou `senado_ecidadania_obter_ideia` conforme o `tipo`.",
+            "description": "Sugere até dez temas para uma enquete mensal. Veja aviso e baseDosTotais por origem. totalAnalisados conta os registros disponíveis após o filtro de situação, totalQualificados conta os que passam nos critérios antes do corte e count indica quantos voltaram. Uma origem pode trazer só destaques ou ficar indisponível (contagens nulas, seleção parcial). Ordena por votos nas consultas e apoios nas ideias. Em empate vêm consultas por ID crescente, depois ideias por ID decrescente. Por padrão exige 500 participações e considera abertas, incluindo destaques de consultas com situação individual desconhecida. Para consultas, exige percentuais calculáveis. Evita diferença inferior a 20 pontos ou concentração acima de 85%. O índice polarizacao é 100 menos a diferença absoluta entre SIM e NÃO. Confira tipo e id juntos em sugestoes. Use senado_ecidadania_obter_consulta para consulta e senado_ecidadania_obter_ideia para ideia. Compare a coleta do resumo com a do detalhe.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -10599,17 +10599,17 @@
                   "properties": {
                     "apenasEmTramitacao": {
                       "default": true,
-                      "description": "Apenas matérias em tramitação",
+                      "description": "Apenas abertas, com a ressalva dos destaques de consultas",
                       "type": "boolean"
                     },
                     "evitarConsenso": {
                       "default": true,
-                      "description": "Evita temas com >85%",
+                      "description": "Exclui consultas com mais de 85% em um dos lados",
                       "type": "boolean"
                     },
                     "evitarPolarizacao": {
                       "default": true,
-                      "description": "Evita temas com ~50/50",
+                      "description": "Exclui consultas com diferença inferior a 20 pontos percentuais",
                       "type": "boolean"
                     },
                     "minimoParticipacao": {
