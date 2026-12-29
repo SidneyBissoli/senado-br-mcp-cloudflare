@@ -115,8 +115,20 @@ export {
 };
 
 export const AVISO_DATAS_IDEIA =
-  'Para ordenar pela data da proposta, envie ordenarPor="data". dataProposta é o campo de resposta. prazoApoios é a data limite para receber os 20.000 apoios. ' +
-  "Só quando falta dataProposta, dataCriacaoEstimada traz uma estimativa de 120 dias antes do prazo, se disponível.";
+  'Use ordenarPor="data" para dataProposta. prazoApoios é a data limite dos 20.000 apoios. ' +
+  "Sem dataProposta, dataCriacaoEstimada é uma estimativa de 120 dias antes do prazo, se disponível.";
+
+function avisoDatasDaLista(meta: MetaC3 | ReadMeta) {
+  const referencia = meta.fonte === "camada3" ? "a geração mais antiga entre as tabelas consultadas da projeção"
+    : meta.fonte === "ao-vivo" ? "a leitura dos destaques" : "a última coleta bem-sucedida do corpus de ideias";
+  const leitura = meta.lastScrapedAt
+    ? `meta.lastScrapedAt e provenance.retrieved_at indicam ${referencia}.`
+    : "Sem lastScrapedAt, provenance.retrieved_at indica apenas a leitura pelo servidor.";
+  const itens = meta.fonte === "camada3"
+    ? " coletadoEmResumo e coletadoEmDetalhe indicam as coletas de cada item. meta.itensDoCorpus conta só as ideias adicionais fora da projeção após os filtros e antes da paginação."
+    : "";
+  return `${AVISO_DATAS_IDEIA} ${leitura}${itens} meta.respostaGeradaEm é o instante da resposta no servidor.`;
+}
 
 // Normalizar só a alternativa inteira. O texto pode conter zeros iniciais ou ser uma busca livre.
 export const materiaDosVotos = z.union([
@@ -869,6 +881,9 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           total = arr.length;
           arr = arr.slice(offset, offset + limite);
         }
+        // A biblioteca exige retrieved_at. Se faltar a referência da fonte,
+        // registrar a leitura desta página sem preencher a data da coleta.
+        const prov = provLista("/principalideia", "ideias", meta);
         const ideias = arr.map(ideiaNaLista);
         const num = params.pagina ?? 1;
         const pagina = cabecalhoDaLista(meta, total, ideias.length, limite, num, "ideias");
@@ -887,12 +902,14 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const aviso = avisos.filter(Boolean).join(" ");
         return resultWithProvenance(
           {
-            ...pagina, ordenacao, ...(aviso ? { aviso } : {}),
+            ...pagina,
+            ordenacao: ordenacao.campo === "id" ? ordenacao : { ...ordenacao, desempate: { campo: "id", ordem: "desc" } },
+            ...(aviso ? { aviso } : {}),
             ideias: tagUntrustedList("ideias", ideias as unknown as Record<string, unknown>[]),
-            avisoDatas: AVISO_DATAS_IDEIA,
-            meta,
+            avisoDatas: avisoDatasDaLista(meta),
+            meta: { ...meta, respostaGeradaEm: new Date().toISOString() },
           },
-          provenanceDasIdeias(provLista("/principalideia", "ideias", meta), ideias),
+          provenanceDasIdeias(prov, ideias),
         );
       } catch (e) { return ecidadaniaError(e); }
     },

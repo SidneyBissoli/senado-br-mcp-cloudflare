@@ -12,7 +12,7 @@ import { lerAutoriaResumo } from "../utils/autoria-resumo.js";
 import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { paginar } from "../utils/paginar.js";
 import { AJUDA_PAGINA_PROCESSO, paginaProcesso } from "./pagina-processo.js";
-import { avisoDecisaoVazia, ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { orientarDatas, avisoDecisaoVazia, ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
 import { z } from "zod";
@@ -301,6 +301,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           .filter(Boolean).join(" ") || undefined;
         return resultWithProvenance({
           ...pagina,
+          ...orientarDatas(qp),
           ...(naoLidos.length ? { partesNaoLidas: naoLidos } : {}),
           ...(aviso ? { aviso } : {}),
           processos,

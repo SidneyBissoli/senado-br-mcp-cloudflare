@@ -11,57 +11,81 @@ import { OPENAI_APP_TOOL_ALLOWLIST, type SenadoToolProfile } from "./app-surface
 import type { McpServer } from "@modelcontextprotocol/server";
 import { TIPOS_MATERIA, UFS } from "./tools/referencia.js";
 
-/** Overview guide: what the server does and which tool group to reach for. */
+/** Os exemplos deste guia são executados sobre as gravações em tests/guia.test.ts. */
 export function buildGuia(perfil: SenadoToolProfile = "full"): string {
-  if (perfil === "openai-app") return [
-    "# Guia do perfil reduzido",
-    "Para localizar um senador use senado_listar_senadores. Confira seus votos em senado_votacoes_senador e as despesas em senado_ceaps.",
-    "Para matérias e decisões, comece com senado_buscar_materias, senado_search_votacoes ou senado_resultado_plenario.",
-    "Consulte senado_reunioes_comissao antes de pedir detalhes. Para falas, procure senado_notas_taquigraficas se houver notas da sessão ou reunião.",
-    "Para participação cidadã use senado_ecidadania_listar_consultas e senado_ecidadania_listar_ideias. Confira amostra e validade antes de comparar totais.",
-    "Quando houver proximaPagina, mantenha os filtros e o limite até temMais=false. Consulte senado://catalogo para as ferramentas deste perfil.",
+  const completo = perfil === "full";
+  return [
+    completo ? "# Senado BR MCP — guia do perfil completo" : "# Guia do perfil reduzido",
+    "## Cobertura por intenção",
+    "Veja as ferramentas deste perfil em senado://catalogo e os argumentos em `tools/list`. " +
+    "As datas abaixo são exemplos. Informe as datas reais da pergunta em horário de Brasília. " +
+    "Confira a fonte e o período em `provenance` e leia os avisos da resposta. Este guia descreve capacidades. " +
+    "Se uma fonte falhar ou a leitura for parcial, informe o que ficou sem verificação. " +
+    "Mantenha filtros e limite entre páginas. Não some totais repetidos.",
+    "### O que aconteceu no Senado no último mês?",
+    'Nos dados legislativos, consulte `senado_resultado_plenario` `{"escopo":"mes","data":"20261201"}` ' +
+    "para cada mês civil atingido. Siga `argumentosProximaPagina` até null e selecione as datas pedidas. " +
+    "Separe Senado (SF) e Congresso (CN) pela Casa. Conte cada sessão uma vez, mesmo quando dividida entre páginas. " +
+    "O resumo mensal omite sessões sem itens. Confira o resultado de cada item, o último turno e o destino. " +
+    "Para um panorama mais amplo, consulte também as comissões. Atualizações de processos, sozinhas, não resumem o mês.",
+    "### O que aconteceu ontem na comissão de meio ambiente?",
+    'Confirme a sigla CMA em `senado_listar_comissoes` `{"casa":"SF"}`. Na agenda legislativa, repita a data nos dois campos de ' +
+    '`senado_reunioes_comissao` `{"sigla":"CMA","dataInicio":"20261221","dataFim":"20261221"}`. ' +
+    "A lista cobre até 31 dias inclusivos, sem paginação. Para cada reunião, passe `codigo` como `codigoReuniao` a `senado_reuniao_comissao`. " +
+    "Distinga reunião realizada, cancelada, previsão e dia sem registro. Confira `diasNaoLidos`. Agenda ainda não publicada não prova ausência. " +
+    "Se buscar por sigla e data, `ultimaReuniao` pode pertencer a outro dia.",
+    "### Quem propôs a PEC?",
+    'Na base legislativa, use `senado_buscar_materias` `{"sigla":"PEC","numero":45,"ano":2019}`. ' +
+    "O ano identifica a numeração. Se necessário, continue com `argumentosProximaPagina`. " +
+    "Para a matéria escolhida, copie `argumentosDetalhe` quando disponível ou passe `codigo` como `codigoMateria` " +
+    'a `senado_obter_materia` `{"codigoMateria":158930}`. `idProcesso` é outra chave. ' +
+    "Leia `autoriaIniciativa` para identificar os proponentes e `autoriaDocumento` para os autores do texto. " +
+    "Se uma lista faltar, não a deduza da outra.",
+    "### Como pesquisar decisões sobre um tema?",
+    "Em `senado_buscar_materias`, combine `palavraChave` com `dataInicioDeliberacao` e `dataFimDeliberacao` em intervalos de até um ano. " +
+    (completo
+      ? "Confira as siglas em `senado_tabelas_processo` com `tabela=tipos-decisao`. "
+      : "Sem equivalente neste perfil para consultar a tabela de tipos de decisão. ") +
+    "Em `siglaTipoDeliberacao`, distinga `APROVADA_NO_PLENARIO` e `APROVADA_EM_COMISSAO_TERMINATIVA`. " +
+    "Verifique data, órgão e efeito de cada decisão. " +
+    "Teste termos alternativos e conte uma vez cada código de matéria. Recusa do termo, sigla desconhecida ou `partesNaoLidas` não comprovam ausência.",
+    "### Qual foi o placar da comissão?",
+    completo
+      ? 'Nos dados legislativos, use `senado_votacao_comissao` `{"por":"comissao","siglaComissao":"CCJ","dataInicio":"20231101","dataFim":"20231110"}`. ' +
+        "As datas são da reunião. Siga `argumentosProximaPagina`. Confira o objeto, `codigoReuniao` e o código da votação, próprio da comissão. " +
+        "Conte cada votação uma vez e use `totalSim`, `totalNao` e `totalAbstencao` publicados. A lista nominal pode ser parcial ou repetida. " +
+        "Para votações do Plenário use `senado_search_votacoes` e `senado_obter_votacao`."
+      : "Sem equivalente neste perfil para a consulta de votações em comissão. O resultado da reunião pode informar a decisão. " +
+        "Os códigos de `senado_obter_votacao` são do Plenário. Nunca use o placar de uma consulta pública como voto parlamentar.",
+    "### Qual é a lei promulgada?",
+    completo
+      ? 'Busque a norma na legislação federal com `senado_buscar_legislacao` `{"tipo":"LEI","numero":14133,"ano":2021}`. ' +
+        "Se houver mais normas, avance `pagina` conforme o aviso, com os mesmos filtros e limite. Use `argumentosDetalhe` ou o código da norma em " +
+        '`senado_obter_legislacao` `{"codigo":33382036}`. Confira espécie, número, ano, código e data no detalhe. ' +
+        "A Lei 14.133/2021 pode vir como `LEI-n`. Uma emenda constitucional é outra espécie de norma."
+      : "Sem equivalente neste perfil para buscar e abrir a norma promulgada. A aprovação de uma matéria não comprova vigência.",
+    "### Quem mais recebeu pela CEAPS?",
+    'Na base administrativa anual use `senado_ceaps` `{"ano":2023,"mes":1,"estatisticas":true,"agruparPor":"fornecedor","limiteGrupos":3}`. ' +
+    "Omita `mes` para o exercício inteiro. Confira `periodoReferencia`, `filtrosAplicados` e `criterioFornecedor`. " +
+    "A ferramenta filtra antes de agrupar por fornecedor. Use `limiteGrupos` (1 a 50) para os maiores valores somados, sem paginação. " +
+    "`totalDespesas` e `valorTotal` abrangem todo o recorte. Para os extremos individuais, use `estatisticas=true` e `topN` sem `agruparPor`.",
+    "### Como votaram os cidadãos?",
+    'No e-Cidadania use `senado_ecidadania_listar_consultas` `{"status":"todas"}`. ' +
+    "Siga o aviso de próxima página com os mesmos filtros e limite. Passe o `id` da consulta a `senado_ecidadania_obter_consulta`. " +
+    "São votos de participantes no corte informado, distintos dos votos parlamentares. Uma amostra de destaques não cobre o universo. " +
+    (completo
+      ? "Para o histórico por UF, use `senado_ecidadania_consultas_votos` com `materia` e `uf`. Uma UF ausente não comprova zero votos."
+      : "Sem equivalente neste perfil para o histórico por UF."),
+    "## Outros caminhos",
+    "- Localize parlamentares em `senado_listar_senadores` e consulte seus votos em `senado_votacoes_senador`.\n" +
+    "- Para contratos e lotações, comece em `senado_contratos` e `senado_servidores`, respectivamente.\n" +
+    "- Para ideias e apoios, comece em `senado_ecidadania_listar_ideias`.\n" +
+    "- Para falas, consulte `senado_notas_taquigraficas` quando houver notas da sessão ou reunião. " +
+    (completo
+      ? "Para contar pronunciamentos no período use `senado_discursos_plenario`.\n" +
+        "- Consulte siglas e tipos em `senado_tabelas_referencia` e processos em `senado_obter_processo` com `idProcesso`."
+      : "Sem equivalente neste perfil para contar os pronunciamentos do Plenário por período."),
   ].join("\n\n");
-  return `# Senado BR MCP — guia de uso
-
-Servidor MCP de dados abertos do Senado Federal (API legislativa, API administrativa e portal
-e-Cidadania). 69 ferramentas, respostas em pt-BR. Abaixo, por onde começar conforme o objetivo.
-
-## Senadores
-- \`senado_listar_senadores\` — lista/busca por nome, UF ou partido (use o filtro \`nome\` quando só tiver o nome).
-- \`senado_obter_senador\` — dossiê biográfico + mandatos.
-- \`senado_senador_historico\` — \`tipo\`: licencas | comissoes | cargos | historico-academico | filiacoes | profissoes.
-- \`senado_votacoes_senador\` — votos nominais do parlamentar.
-
-## Matérias, processos e votações
-- \`senado_buscar_materias\` / \`senado_obter_materia\` (\`secao\`: detalhe | tramitacao | textos).
-- \`senado_search_processos\` / \`senado_obter_processo\` / \`senado_processo_detalhe\` (\`secao\`: emendas | relatorias | prazos).
-- \`senado_search_votacoes\` (por período/\`dias\`), \`senado_obter_votacao\`, \`senado_votos_materia\`.
-- \`senado_votacao_comissao\` (\`por\`: comissao | senador | materia).
-
-## Comissões e plenário
-- \`senado_listar_comissoes\` / \`senado_obter_comissao\` (\`secao\`: resumo | membros) / agenda e reuniões.
-- \`senado_agenda_plenario\`, \`senado_resultado_plenario\`, \`senado_orientacao_bancada\`, \`senado_vetos\`.
-
-## Composição, discursos e legislação
-- \`senado_listar_blocos\`, \`senado_liderancas\`, \`senado_mesa\` (\`casa\`: senado | congresso).
-- \`senado_discursos_senador\` (\`tipo\`: discursos | apartes), \`senado_discursos_plenario\`, \`senado_discurso_texto\`.
-- \`senado_buscar_legislacao\` / \`senado_obter_legislacao\`.
-
-## Administrativo (transparência)
-- \`senado_ceaps\` (cota parlamentar), \`senado_senadores_admin\`, \`senado_servidores\`,
-  \`senado_remuneracoes_servidores\`, \`senado_contratos\`, \`senado_licitacoes\`, \`senado_execucao_orcamentaria\`.
-
-## e-Cidadania (participação cidadã)
-- \`senado_ecidadania_listar_consultas\` / \`_consultas_analise\` (consenso/polarização),
-  \`_listar_ideias\`, \`_listar_eventos\`, \`_sugerir_tema_enquete\`.
-- Acervo **histórico** de votos por UF: \`senado_ecidadania_consultas_votos\` (ranking por estado).
-
-## Tabelas de referência
-- \`senado_tabelas_referencia\` (\`tabela\`: tipos-materia | partidos | ufs | legislatura-atual | tipos-norma | tipos-uso-palavra).
-- \`senado_tabelas_processo\`, \`senado_tabelas_plenario\`.
-
-Dica: vários tools usam um parâmetro enum (\`secao\`/\`tipo\`/\`por\`/\`modo\`/\`tabela\`) para cobrir variações —
-leia a descrição do tool para os valores aceitos.`;
 }
 
 /** Compact grouped catalog of all 69 tools. */

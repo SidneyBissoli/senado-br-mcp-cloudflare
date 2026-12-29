@@ -12,7 +12,7 @@
 import { lerAutoriaResumo, textoDaAutoria } from "../utils/autoria-resumo.js";
 import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { AJUDA_PAGINA_PROCESSO, paginaProcesso } from "./pagina-processo.js";
-import { avisoDecisaoVazia, ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
+import { orientarDatas, avisoDecisaoVazia, ordenarBusca, recorteApresentacao, filtrosDeliberacao, parametrosDeliberacao, periodoDeliberacao, avisoDeCobertura, avisoDeProcessosNaoLidos, ehFamiliaRequerimentos, lerFonteProcesso, lerProcessos, planoDeLeitura } from "../utils/processo-fatiado.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { lerDetalheProcesso } from "../utils/processo-detalhe.js";
 import { z } from "zod";
@@ -542,6 +542,7 @@ export function registerMateriasTools(server: SenadoToolHost, baseUrl: string) {
         return resultWithProvenance({
           ...pagina,
           ...(aviso ? { aviso } : {}),
+          ...orientarDatas(qp),
           ...(naoLidos.length ? { partesNaoLidas: naoLidos } : {}),
           // Uma busca parcial sem registros não permite afirmar que o termo não está no índice.
           ...(todos.length === 0 && params.palavraChave ? {

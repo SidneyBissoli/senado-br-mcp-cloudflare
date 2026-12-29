@@ -30,6 +30,26 @@ describe("P12 · validar cada período antes de guardá-lo", () => {
     expect(r.periodosNaoLidos).toBeUndefined();
   });
 
+  it("omite só a indexação da página pedida e preserva a leitura original em cache", async () => {
+    const pedido = { dataInicio: "20231108", dataFim: "20231108", limite: 1 };
+    const fonte = () => sessao([1, 2].map(n => ({
+      CodigoPronunciamento: String(n), CodigoParlamentar: n, Indexacao: "tema " + n,
+    })));
+    const curta = await chamar("discursos_plenario", { ...pedido, incluirIndexacao: false }, fonte);
+    expect(curta).toMatchObject({ indexacaoIncluida: false, total: 2, oradoresDistintos: 2,
+      argumentosProximaPagina: { ...pedido, incluirIndexacao: false, pagina: 2 } });
+    const ultima = await chamar("discursos_plenario", curta.argumentosProximaPagina, fonte);
+    expect(ultima.argumentosProximaPagina).toBeNull();
+    expect(ultima.discursos[0]).not.toHaveProperty("indexacao");
+    for (const filtros of [pedido, { ...pedido, incluirIndexacao: true }]) {
+      const completa = await chamar("discursos_plenario", filtros, fonte);
+      expect(urls).toHaveLength(0);
+      const { indexacao, ...resto } = completa.discursos[0];
+      expect(indexacao).toBe("tema 1");
+      expect(curta.discursos).toEqual([resto]);
+    }
+  });
+
   it("consolida os meses antes da paginação e marca leitura parcial mesmo quando todos os códigos são válidos", async () => {
     const outubro = sessao([{ CodigoPronunciamento: "1", CodigoParlamentar: "12" }]);
     const novembro = sessao([{ CodigoPronunciamento: "2", CodigoParlamentar: 12 },

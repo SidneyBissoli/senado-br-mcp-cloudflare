@@ -399,19 +399,30 @@ export async function ausenciaNoDia(sigla: string, dia: string, baseUrl: string,
   const inicio = somarDias(dia, -14);
   const fim = somarDias(dia, -1);
   const anterior = await lerPeriodoAgenda(inicio, fim, baseUrl).catch((erro: unknown) => {
-    if (!(erro instanceof UpstreamError)) throw erro;
+    if (!(erro instanceof UpstreamError || erro instanceof RootNotFoundError)) throw erro;
     return undefined;
   });
   const completa = anterior && !anterior.falhas.length;
   const ultima = completa ? ultimaRealizada(reunioesDaSigla(anterior.reunioes, sigla)) : undefined;
+  const periodoAnterior = { dataInicio: paraCompacta(inicio), dataFim: paraCompacta(fim) };
+  const diasNaoLidos = anterior ? anterior.falhas.map(f => f.fatia.inicio)
+    : fatiar(inicio, fim, "dia").map(f => f.inicio);
+  // O trecho ainda não lido vai do início do mês até a véspera da janela.
+  // Com lacuna, refazer a janela para também recuperar as realizadas dos dias lidos.
+  const ate = paraCompacta(somarDias(inicio, -1));
+  const argumentosReunioesAnteriores = ultima ? null : completa
+    ? { sigla, dataInicio: ate.slice(0, 6) + "01", dataFim: ate }
+    : { sigla, ...periodoAnterior };
   const aviso = avisoSemReuniao(sigla, `em ${dataBR(dia)}`) + (!completa
-    ? " Não foi possível consultar todos os 14 dias anteriores para localizar a última reunião."
-    : ultima ? " Para detalhar a última realizada, use codigoReuniao com o código indicado."
-      : " Também não há reunião realizada registrada nos 14 dias anteriores.");
+    ? " Não foi possível consultar todos os 14 dias anteriores. Para localizar a última realizada, cubra primeiro os diasNaoLidos."
+    : ultima ? " Para detalhar a última realizada registrada nessa janela, use codigoReuniao com o código indicado."
+      : " Também não há reunião realizada registrada nos 14 dias anteriores.") +
+    (ultima ? "" : " Se precisar da reunião anterior, use argumentosReunioesAnteriores em senado_reunioes_comissao.");
   const prov = provenanceReunioesComissao(baseUrl, sigla, completa ? inicio : dia, dia,
     maisAntigo([fetchedAt, completa && anterior.fetchedAt].filter((t): t is string => !!t)), hojeEmBrasilia());
   return anexarClasse(resultWithProvenance({
-    encontrada: false, sigla, data: dia, aviso,
+    encontrada: false, sigla, data: dia, aviso, periodoAnterior, argumentosReunioesAnteriores,
+    ...(diasNaoLidos.length ? { diasNaoLidos } : {}),
     ...(ultima ? { ultimaReuniao: resumoDaReuniao(ultima) } : {}),
   }, prov), { classe: "nao_encontrado" });
 }
@@ -424,19 +435,93 @@ export async function ausenciaNoDia(sigla: string, dia: string, baseUrl: string,
 export const provenanceDaDistribuicao = (prov: Provenance, tipo: string): Provenance =>
   derivadoSe(prov, tipo === "relatoria", NOTA_DERIVACAO_SOMAS);
 
+// Rótulos completos de resultado. Não procurar palavras na proposta de parecer
+// ou na narrativa, que pode mencionar várias decisões e até pedidos negados.
+const ESTADOS_PAUTA = new Map([
+  ["adiado", "adiado"], ["vista concedida", "vista_concedida"],
+  ["aprovado", "aprovado"], ["aprovado com emendas", "aprovado_com_emendas"],
+  ["aprovado o relatorio", "relatorio_aprovado"], ["aprovado o substitutivo", "substitutivo_aprovado"],
+  ["aprovada a apresentacao para o plenario do senado", "apresentacao_aprovada"],
+  ["retirado de pauta", "retirado_de_pauta"], ["prejudicado", "prejudicado"], ["rejeitado", "rejeitado"],
+]);
+
+function estadoPauta(resultado: unknown, texto: unknown, sigla: unknown, situacao: unknown) {
+  const rotulo = (s: unknown) => typeof s === "string" ? normalizeText(s).trim().replace(/\.$/, "") : "";
+  const principal = rotulo(resultado);
+  if (!principal && !rotulo(texto)) return "sem_resultado";
+  const estado = ESTADOS_PAUTA.get(principal);
+  if (!estado) return "incerto";
+  for (const campo of [sigla, situacao, texto]) {
+    const outro = ESTADOS_PAUTA.get(rotulo(campo));
+    if (outro && outro !== estado) return "incerto";
+  }
+  return estado;
+}
+
 /** A decisão e o parecer são campos distintos. As duas chaves também são independentes. */
 export function parseItemPauta(i: any, incluirTextoResultado = false) {
   const texto = i.resultado?.texto;
+  const resultado = (typeof i.resultado === "object" ? i.resultado?.descricao : i.resultado) ||
+    i.descricaoResultado || i.siglaResultado || null;
+  const sigla = typeof i.doma?.sigla === "string" ? i.doma.sigla.trim().toUpperCase() : "";
+  const apreciado = typeof i.apreciado === "string" ? i.apreciado.trim().toLowerCase() : i.apreciado;
   return {
     identificacao: i.nome || i.nomeFormatadoComOrdem || i.descricao || null,
+    especie: /^[A-Z]{2,12}$/.test(sigla) ? sigla : null,
     ementa: i.doma?.ementa || i.ementa || null,
     autoria: i.doma?.autoria || null,
     relatoria: i.siglaRelatorio || i.relatorio || null,
-    resultado: (typeof i.resultado === "object" ? i.resultado?.descricao : i.resultado) ||
-      i.descricaoResultado || i.siglaResultado || null,
+    resultado,
+    estadoResultado: estadoPauta(resultado, texto, i.siglaResultado, i.situacao?.descricaoTipoResultado),
+    apreciado: apreciado === true || apreciado === "true" ? true
+      : apreciado === false || apreciado === "false" ? false : null,
     ...(texto && (incluirTextoResultado ? { textoResultado: texto } : { resultadoResumido: true })),
     codigoMateria: codigoPositivo(i.doma?.codigoMateria),
     idProcesso: codigoPositivo(i.doma?.idProcesso),
+  };
+}
+
+/** Há objetos únicos, listas e envelopes com coleção nula. O envelope não conta como item. */
+function colecaoPauta(valor: any, chave: "parte" | "item") {
+  const lista = valor && typeof valor === "object" && chave in valor ? valor[chave] : valor;
+  return ensureArray(lista).filter(x => x && typeof x === "object" && Object.keys(x).length);
+}
+
+function pautaDaReuniao(re: any, incluirTextoResultado: boolean) {
+  const materias = new Set<number>();
+  const itensPorEspecie: Record<string, number> = {};
+  const itensPorEstado: Record<string, number> = {};
+  let totalItensPauta = 0, itensSemCodigoMateria = 0, itensComResultado = 0;
+  let itensApreciados: number | null = 0;
+  const partes = colecaoPauta(re.partes, "parte").map(p => {
+    const itens = colecaoPauta(p.itens, "item").map(i => parseItemPauta(i, incluirTextoResultado));
+    totalItensPauta += itens.length;
+    for (const item of itens) {
+      const especie = item.especie ?? "naoIdentificada";
+      itensPorEspecie[especie] = (itensPorEspecie[especie] ?? 0) + 1;
+      const estado = item.estadoResultado;
+      itensPorEstado[estado] = (itensPorEstado[estado] ?? 0) + 1;
+      if (estado !== "sem_resultado") itensComResultado++;
+      if (item.codigoMateria === null) itensSemCodigoMateria++;
+      else materias.add(item.codigoMateria);
+      if (item.apreciado === null) itensApreciados = null;
+      else if (itensApreciados !== null && item.apreciado) itensApreciados++;
+    }
+    return {
+      parte: p.sequencialFormatado || null,
+      titulo: p.nome || p.descricaoTipo || null,
+      deliberativa: p.isDeliberativa === "true" || p.isDeliberativa === true,
+      evento: p.evento ? {
+        finalidade: p.evento.finalidade || null,
+        resultado: p.evento.resultadoTexto || null,
+        convidados: ensureArray(p.evento.convidados).map((c: any) => c.nome).filter(Boolean),
+      } : undefined,
+      totalItens: itens.length, itens,
+    };
+  });
+  return {
+    totalItensPauta, itensPorEspecie, itensPorEstado, itensComResultado, itensApreciados,
+    totalMateriasDistintas: itensSemCodigoMateria ? null : materias.size, itensSemCodigoMateria, partes,
   };
 }
 
@@ -622,7 +707,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E6. senado_reuniao_comissao
   server.tool(
     "senado_reuniao_comissao",
-    "Detalha uma reunião de comissão. Informe `codigoReuniao` ou `sigla`. Só com a sigla, detalha a última reunião realizada nos últimos 14 dias e lista as demais em `outrasReunioes`. Com `sigla` e `data`, pede o código se houver várias no dia. Sem registro no dia, retorna `encontrada: false` e, se disponível, `ultimaReuniao` nos 14 dias anteriores. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria` (proposta), `resultado` (decisão da comissão), `codigoMateria` e `idProcesso`. Use `incluirTextoResultado=true` para ler a deliberação integral disponível). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): consulte a ata oficial (`urlAta`, quando publicada). Votos nominais (`senado_votacao_comissao` no perfil completo) e falas (`senado_notas_taquigraficas` com `tipo=reuniao`) dão indícios de participação. Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_reunioes_comissao` ou, no perfil completo, de `senado_agenda_comissoes`.",
+    "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
     {
       codigoReuniao: z
         .number()
@@ -717,6 +802,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
             retrieved_at: fonteAgenda.fetchedAt, dataset_id: "agenda de comissões",
           }] }),
         });
+        const pauta = pautaDaReuniao(re, params.incluirTextoResultado ?? false);
         return resultWithProvenance({
           ...(outrasReunioes && { outrasReunioes }),
           codigo,
@@ -734,20 +820,12 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
           urlPauta: re.urlUltimaPautaCheiaPublicada || re.urlUltimaPautaSimplesPublicada || null,
           urlResultado: re.urlUltimoResultadoPublicado || null,
           urlAta: re.urlUltimaAtaPublicada || null,
-          avisoResultado: "Relatoria indica a proposta de parecer. Resultado registra a decisão da comissão e não comprova promulgação." +
-            (params.incluirTextoResultado ? "" : " Para itens com resultadoResumido, use incluirTextoResultado=true."),
-          partes: ensureArray(re.partes?.parte ?? re.partes).map((p: any) => ({
-            parte: p.sequencialFormatado || null,
-            titulo: p.nome || p.descricaoTipo || null,
-            deliberativa: p.isDeliberativa === "true" || p.isDeliberativa === true,
-            evento: p.evento ? {
-              finalidade: p.evento.finalidade || null,
-              resultado: p.evento.resultadoTexto || null,
-              convidados: ensureArray(p.evento.convidados).map((c: any) => c.nome).filter(Boolean),
-            } : undefined,
-            itens: ensureArray(p.itens?.item ?? p.itens).map(i => parseItemPauta(i, params.incluirTextoResultado)),
-          })),
-        }, prov);
+          avisoResultado: "Relatoria indica a proposta. O resultado da comissão não comprova promulgação. Aprovar relatório não implica aprovar a matéria. " +
+            "Itens, resultados e itens apreciados não medem o número de deliberações ou votações." +
+            (params.incluirTextoResultado ? "" : " Para itens com resultadoResumido, use incluirTextoResultado=true.") +
+            (pauta.totalItensPauta ? "" : " A ausência de itens não comprova ausência de atividade. Confira os eventos das partes."),
+          ...pauta,
+        }, derivado(prov, "Cada ocorrência na pauta conta uma vez, inclusive repetições. A espécie vem da sigla, o estado do rótulo de resultado e a apreciação do campo apreciado. Matérias distintas usam codigoMateria. Totais com dados incompletos ficam nulos."));
       } catch (e) {
         // Corpo vazio neste endpoint é "não existe", não erro transitório. O
         // upstreamFetch marca vazio como 502 retryable, o que vale para a

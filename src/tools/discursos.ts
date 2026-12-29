@@ -306,6 +306,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
       dataFim: dataAgendaFalas.describe("Fim em AAAA-MM-DD ou AAAAMMDD, por exemplo 20231108."),
       limite: z.number().int().min(1).max(35).optional().default(20).describe("De 1 a 35 por página, padrão 20. Para a maior página, envie limite=35."),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de pronunciamentos (padrão 1)"),
+      incluirIndexacao: z.boolean().optional().describe("Padrão true. Use false para omitir só a indexação de cada fala e reduzir a resposta."),
     },
     async (params) => {
       try {
@@ -341,6 +342,10 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           {
             periodo: { dataInicio: params.dataInicio, dataFim: params.dataFim },
             ...pagina,
+            ...(params.incluirIndexacao === false ? {
+              indexacaoIncluida: false,
+              discursos: pagina.discursos.map(({ indexacao: _, ...fala }) => fala),
+            } : {}),
             ...contagens,
             ...recorte,
             ...cobertura(falhas, pagina.aviso, avisoOradores),
