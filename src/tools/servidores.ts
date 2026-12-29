@@ -20,7 +20,7 @@ import { errorFrom, ensureArray, parseBRL } from "../utils/validation.js";
 import { unwrapAdmEnvelope } from "../utils/upstream-parse.js";
 import { NOTA_DERIVACAO_BRUTO, NOTA_DERIVACAO_SOMAS, NOTA_DERIVACAO_SUBORDINADAS, derivado, derivadoDeEstatisticas, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import {
-  computarEstatisticas,
+  estatisticasEmReais,
   arredondarEstatisticas,
   arredondarEntradas,
   type Estatisticas,
@@ -141,7 +141,7 @@ export interface RemuneracaoNormalizada {
 }
 
 const somaBruto = (rec: Pick<RemuneracaoNormalizada, (typeof COMPONENTES_BRUTO)[number]>) =>
-  COMPONENTES_BRUTO.reduce((s, c) => s + rec[c], 0);
+  COMPONENTES_BRUTO.reduce((s, c) => s + Math.round(rec[c] * 100), 0) / 100;
 
 /**
  * Fully normalize a raw payroll row: every value column parsed to a number (pt-BR
@@ -194,7 +194,9 @@ export function consolidarPorSequencial(normalizados: RemuneracaoNormalizada[]):
     if (!alvo) {
       porSeq.set(chave, { ...rec, tipoFolha: "consolidado" });
     } else {
-      for (const c of COLUNAS_NUMERICAS) alvo[c] += rec[c];
+      for (const c of COLUNAS_NUMERICAS) {
+        alvo[c] = (Math.round(alvo[c] * 100) + Math.round(rec[c] * 100)) / 100;
+      }
     }
   });
   for (const rec of porSeq.values()) rec.bruto = somaBruto(rec);
@@ -231,7 +233,7 @@ const CAMPO_ROTULO: Record<string, string> = {
 
 /**
  * Build the `estatisticas=true` response for the payroll tool: normalize rows, optionally
- * consolidate per servant, then crunch the whole set through `computarEstatisticas` and
+ * consolidate per servant, then crunch the whole set through `estatisticasEmReais` and
  * shape a compact block + top/bottom ranking. `agruparPor` forces per-line internally
  * (consolidation erases `tipoFolha`), overriding `consolidar`.
  */
@@ -244,7 +246,7 @@ export function estatisticasRemuneracoes(
   const normalizados = itens.map(normalizarRemuneracao);
   const registros = consolidar ? consolidarPorSequencial(normalizados) : normalizados;
   const acessor = ACESSOR_CAMPO[opts.campo] ?? ACESSOR_CAMPO.bruto;
-  const resultado = computarEstatisticas(registros as any, acessor as any, {
+  const resultado = estatisticasEmReais(registros as any, acessor as any, {
     topN: opts.topN,
     ...(opts.agruparPor ? { agruparPor: (r: any) => r.tipoFolha || "(sem tipo)" } : {}),
     // `idInternoFolha` is the payroll's internal row id (ex-`sequencial`): it only
@@ -503,7 +505,7 @@ export function estatisticasHorasExtras(
     String(a.nome).localeCompare(String(b.nome)) ||
     String(a.competencia).localeCompare(String(b.competencia)) ||
     String(a.pagamento).localeCompare(String(b.pagamento)));
-  const e = computarEstatisticas(ordenado, (h: any) => h.valorTotal, {
+  const e = estatisticasEmReais(ordenado, (h: any) => h.valorTotal, {
     topN: opts.topN,
     identificar: (h: any) => ({
       nome: h.nome ?? null,

@@ -16,7 +16,7 @@ import { admFetch } from "../throttle/adm.js";
 import { errorFrom } from "../utils/validation.js";
 import { derivadoDeEstatisticas, leituraDoCache, provenanceFor, resultWithProvenance, withFieldSources, type Provenance } from "../utils/provenance.js";
 import {
-  computarEstatisticas,
+  estatisticasEmReais,
   arredondarEstatisticas,
   arredondarEntradas,
   type Estatisticas,
@@ -298,7 +298,7 @@ export function estatisticasSuprimento(
   }
 
   if (agrupar) {
-    const resultado = computarEstatisticas(validos, acessor, {
+    const resultado = estatisticasEmReais(validos, acessor, {
       agruparPor: agrupar,
       topN: 0, // groups already sorted by total desc = ranking; no per-group extremes
       maxGrupos: 50,
@@ -313,7 +313,7 @@ export function estatisticasSuprimento(
     };
   }
 
-  const e = computarEstatisticas(validos, acessor, {
+  const e = estatisticasEmReais(validos, acessor, {
     topN: opts.topN,
     identificar,
   }) as Estatisticas;

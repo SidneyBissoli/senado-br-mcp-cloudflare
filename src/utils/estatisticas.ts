@@ -137,6 +137,62 @@ export function computarEstatisticas(
   };
 }
 
+/** Arredonda diretamente a fração de centavo. O empate segue Math.round,
+ * em direção a +∞, inclusive nos estornos. BigInt divide em direção a zero. */
+function reais(total: bigint, divisor: bigint): number {
+  const resto = 2n * (total % divisor);
+  const ajuste = resto >= divisor ? 1n : resto < -divisor ? -1n : 0n;
+  return Number(total / divisor + ajuste) / 100;
+}
+
+/** Calcula só as medidas de exibição. Conserva o motor original quando a
+ * origem tem frações de centavo ou magnitudes sem precisão para centavos. */
+function exibirCentavos<T extends Estatisticas>(e: T, valores: number[]): T {
+  if (!e.n || valores.length !== e.n) return e;
+  let soma = 0n, quadrados = 0n;
+  const centavos: number[] = [];
+  for (const valor of valores) {
+    const c = Math.round(valor * 100);
+    if (!Number.isSafeInteger(c) || c / 100 !== valor) return e;
+    centavos.push(c);
+    const inteiro = BigInt(c);
+    soma += inteiro;
+    quadrados += inteiro * inteiro;
+  }
+  centavos.sort((a, b) => a - b);
+  const percentis = { ...e.percentis };
+  for (const chave of Object.keys(percentis) as (keyof Percentis)[]) {
+    // Tipo 7. A fração entre as duas posições está em centésimos.
+    const posicao = (e.n - 1) * Number(chave.slice(1));
+    const i = Math.floor(posicao / 100);
+    const peso = BigInt(posicao % 100);
+    const a = BigInt(centavos[i]), b = BigInt(centavos[i + 1] ?? centavos[i]);
+    percentis[chave] = reais(a * (100n - peso) + b * peso, 100n);
+  }
+  // Desvio populacional. Compare os quadrados para decidir o meio centavo
+  // sem depender da aproximação da raiz. Var = (n Σx² - (Σx)²) / n².
+  const n = BigInt(e.n);
+  const numerador = n * quadrados - soma * soma;
+  const piso = BigInt(Math.floor(Math.sqrt(Number(numerador)) / e.n));
+  const meio = (2n * piso + 1n) * n;
+  const desvio = piso + (4n * numerador >= meio * meio ? 1n : 0n);
+  return { ...e, media: reais(soma, n), mediana: percentis.p50, percentis, desvioPadrao: Number(desvio) / 100 };
+}
+
+/** Apenas para as saídas em reais. A ordenação e os extremos continuam
+ * definidos pelos valores originais. Só recalcula os grupos exibidos. */
+export function estatisticasEmReais(
+  registros: Registro[],
+  valorDe: (r: Registro) => number,
+  opcoes: OpcoesEstatisticas = {},
+): Estatisticas | EstatisticasPorGrupo {
+  const e = computarEstatisticas(registros, valorDe, opcoes);
+  if (!("grupos" in e)) return exibirCentavos(e, registros.map(valorDe));
+  const porGrupo = new Map(e.grupos.map(g => [g.grupo, [] as number[]]));
+  for (const r of registros) porGrupo.get(opcoes.agruparPor!(r))?.push(valorDe(r));
+  return { ...e, grupos: e.grupos.map(g => exibirCentavos(g, porGrupo.get(g.grupo)!)) };
+}
+
 // ─── Display layer ───────────────────────────────────────────────────────────
 // Shared by all five statistics tools so the wording stays identical across the
 // whole surface: 2-decimal money rounding + the package's labeled percentile list

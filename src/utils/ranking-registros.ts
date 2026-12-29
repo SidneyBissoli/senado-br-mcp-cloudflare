@@ -1,4 +1,4 @@
-import { arredondarEstatisticas, computarEstatisticas, type Estatisticas } from "./estatisticas.js";
+import { arredondarEstatisticas, estatisticasEmReais, type Estatisticas } from "./estatisticas.js";
 
 /** Chave opaca. Preserva zeros à esquerda e rejeita valores inválidos em vez de coagi-los. */
 export function codigoPositivo(v: unknown): string | null {
@@ -46,7 +46,7 @@ export function rankingRegistros(registros: Registro[]) {
   const grupos = ordem.slice(0, 50).map(({ nome, valores, centavos }, i) => {
     const grupo = frequencias.get(nome)! > 1 ? nome + " (grupo " + (i + 1) + ")" : nome;
     const linhas = valores.sort((a, b) => a - b).map(valor => ({ valor }));
-    const e = computarEstatisticas(linhas, r => Number(r.valor)) as Estatisticas;
+    const e = estatisticasEmReais(linhas, r => Number(r.valor)) as Estatisticas;
     return { grupo, ...arredondarEstatisticas(e), soma: centavos / 100 };
   });
   const avisos: string[] = [];
