@@ -674,7 +674,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
       data: z.string().regex(/^\d{8}$/).describe("Data da sessão (YYYYMMDD); para escopo=mes, qualquer dia do mês"),
       escopo: z.enum(["sf", "cn", "mes"]).optional().default("sf").describe("sf = Senado no dia; cn = Congresso no dia; mes = mês civil da data, com sessões do Senado (SF) e conjuntas (CN) disponíveis"),
       limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)"),
-      integra: consultaIntegra.optional().describe("Se textoAbreviado, copie uma entrada de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false."),
+      integra: consultaIntegra.optional().describe("Omita na leitura comum. Se textoAbreviado, copie um objeto de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false."),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1). Siga proximaPagina com o mesmo limite até null, mesmo se count=total. Conte cada sessão uma vez."),
     },
     async (params) => {

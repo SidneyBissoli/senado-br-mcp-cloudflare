@@ -458,13 +458,32 @@ function estadoPauta(resultado: unknown, texto: unknown, sigla: unknown, situaca
   return estado;
 }
 
+// Limitar a inferência aos rótulos completos da decisão. Relatoria não é resultado.
+function decisaoPauta(estado: string, sigla: string, apreciado: boolean | null) {
+  const incerta = { objetoDecisao: null, atoDecisao: null };
+  if (estado === "adiado") return { objetoDecisao: "apreciacao", atoDecisao: "adiamento" };
+  if (estado === "vista_concedida") return { objetoDecisao: "vista", atoDecisao: "concessao" };
+  if (apreciado === false) return incerta;
+  if (estado === "relatorio_aprovado") return { objetoDecisao: "relatorio", atoDecisao: "aprovacao" };
+  if (estado === "substitutivo_aprovado") return { objetoDecisao: "substitutivo", atoDecisao: "aprovacao" };
+  if (estado === "apresentacao_aprovada") return { objetoDecisao: "apresentacao", atoDecisao: "aprovacao" };
+  const objetoDecisao = ["PL", "PLP", "PLS"].includes(sigla) ? "projeto" : sigla === "REQ" ? "requerimento" : null;
+  if (!objetoDecisao) return incerta;
+  if (estado === "aprovado") return { objetoDecisao, atoDecisao: "aprovacao" };
+  if (estado === "aprovado_com_emendas") return { objetoDecisao, atoDecisao: "aprovacao_com_emendas" };
+  if (estado === "rejeitado") return { objetoDecisao, atoDecisao: "rejeicao" };
+  return incerta;
+}
+
 /** A decisão e o parecer são campos distintos. As duas chaves também são independentes. */
 export function parseItemPauta(i: any, incluirTextoResultado = false) {
   const texto = i.resultado?.texto;
   const resultado = (typeof i.resultado === "object" ? i.resultado?.descricao : i.resultado) ||
     i.descricaoResultado || i.siglaResultado || null;
   const sigla = typeof i.doma?.sigla === "string" ? i.doma.sigla.trim().toUpperCase() : "";
-  const apreciado = typeof i.apreciado === "string" ? i.apreciado.trim().toLowerCase() : i.apreciado;
+  const flag = typeof i.apreciado === "string" ? i.apreciado.trim().toLowerCase() : i.apreciado;
+  const apreciado = flag === true || flag === "true" ? true : flag === false || flag === "false" ? false : null;
+  const estadoResultado = estadoPauta(resultado, texto, i.siglaResultado, i.situacao?.descricaoTipoResultado);
   return {
     identificacao: i.nome || i.nomeFormatadoComOrdem || i.descricao || null,
     especie: /^[A-Z]{2,12}$/.test(sigla) ? sigla : null,
@@ -472,9 +491,9 @@ export function parseItemPauta(i: any, incluirTextoResultado = false) {
     autoria: i.doma?.autoria || null,
     relatoria: i.siglaRelatorio || i.relatorio || null,
     resultado,
-    estadoResultado: estadoPauta(resultado, texto, i.siglaResultado, i.situacao?.descricaoTipoResultado),
-    apreciado: apreciado === true || apreciado === "true" ? true
-      : apreciado === false || apreciado === "false" ? false : null,
+    estadoResultado,
+    ...decisaoPauta(estadoResultado, sigla, apreciado),
+    apreciado,
     ...(texto && (incluirTextoResultado ? { textoResultado: texto } : { resultadoResumido: true })),
     codigoMateria: codigoPositivo(i.doma?.codigoMateria),
     idProcesso: codigoPositivo(i.doma?.idProcesso),
@@ -707,7 +726,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E6. senado_reuniao_comissao
   server.tool(
     "senado_reuniao_comissao",
-    "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
+    "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Confira objetoDecisao e atoDecisao em cada item. Se nulos, leia o resultado sem presumir aprovação. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
     {
       codigoReuniao: z
         .number()

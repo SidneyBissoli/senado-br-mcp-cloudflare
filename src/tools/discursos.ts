@@ -305,7 +305,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I2. senado_discursos_plenario
   server.tool(
     "senado_discursos_plenario",
-    "Para um dia, repita a data em dataInicio e dataFim. Copie argumentosProximaPagina até null sem mudar o limite (padrão 20, máximo 35). trecho indica posições inclusivas a partir de 1. count conta a página. Nos períodos lidos, total conta pronunciamentos, oradoresDistintos conta códigos parlamentares únicos e porTipoUsoPalavra separa os tipos, inclusive Discurso. Confira contagemOradoresCompleta, periodosNaoLidos e aviso. Os totais se repetem nas páginas. Para a íntegra use codigo em senado_discurso_texto. Para notas use codigoSessao como id em senado_notas_taquigraficas. Por parlamentar use senado_discursos_senador.",
+    "Para um dia, repita a data em dataInicio e dataFim. Para contar e dar dois exemplos, use limite=2 e incluirIndexacao=false. Confira a cobertura. Copie argumentosProximaPagina até null sem mudar o limite (padrão 20, máximo 35). trecho indica posições inclusivas a partir de 1. count conta a página. Nos períodos lidos, total conta pronunciamentos, oradoresDistintos conta códigos parlamentares únicos e porTipoUsoPalavra separa os tipos, inclusive Discurso. Confira contagemOradoresCompleta, periodosNaoLidos e aviso. Os totais se repetem nas páginas. Para a íntegra use codigo em senado_discurso_texto. Para notas use codigoSessao como id em senado_notas_taquigraficas. Por parlamentar use senado_discursos_senador.",
     {
       dataInicio: dataAgendaFalas.describe("Início em AAAA-MM-DD ou AAAAMMDD, por exemplo 2023-11-08."),
       dataFim: dataAgendaFalas.describe("Fim em AAAA-MM-DD ou AAAAMMDD, por exemplo 20231108."),
@@ -343,17 +343,18 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
         const { prov, recorte } = fontesDasFalas(baseUrl, leituras, falhas.length > 0,
           carimboDaJanela(params.dataInicio, params.dataFim),
           fatias.length > 1 ? `pronunciamentos do plenário em ${lidas.length} de ${fatias.length} meses` : undefined);
+        const { discursos, ...resumo } = pagina;
         return resultWithProvenance(
           {
             periodo: { dataInicio: params.dataInicio, dataFim: params.dataFim },
-            ...pagina,
-            ...(params.incluirIndexacao === false ? {
-              indexacaoIncluida: false,
-              discursos: pagina.discursos.map(({ indexacao: _, ...fala }) => fala),
-            } : {}),
+            ...resumo,
             ...contagens,
             ...recorte,
             ...cobertura(falhas, pagina.aviso, avisoOradores),
+            ...(params.incluirIndexacao === false ? {
+              indexacaoIncluida: false,
+              discursos: discursos.map(({ indexacao: _, ...fala }) => fala),
+            } : { discursos }),
           },
           derivado(prov, NOTA_TIPOS + " Oradores contados por códigos parlamentares distintos."),
         );

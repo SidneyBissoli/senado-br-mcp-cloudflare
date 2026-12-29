@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseItemPauta } from "../../src/tools/comissoes.js";
 import { corpo, fonteLocal } from "../support/fonte-local.js";
 
 const codigoReuniao = 15150, sigla = "CMA", detalhe = "reuniao_comissao";
@@ -91,4 +92,29 @@ describe.each(["full", "openai-app"] as const)("Reunião de comissão em %s", pe
     expect(r.diasNaoLidos).toEqual([16, 17, 18, 19, 20, 21].map(d => "2026-12-" + d));
     expect(r.argumentosReunioesAnteriores).toEqual({ sigla, dataInicio: "20261208", dataFim: "20261221" });
   });
+});
+
+it("vincula a decisão à própria matéria em qualquer ordem da CMA", () => {
+  const escolhas = [
+    ["PL 5539/2025", "relatorio"], ["PL 2550/2026", "relatorio"], ["PL 5354/2026", "projeto"],
+  ];
+  for (const ordem of [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]]) {
+    const itens = ordem.map(n => reuniao.partes.itens.find((i: any) => i.nome === escolhas[n][0]));
+    expect(itens.map(i => parseItemPauta(i, true))).toMatchObject(ordem.map(n => ({
+      identificacao: escolhas[n][0], objetoDecisao: escolhas[n][1], atoDecisao: "aprovacao",
+    })));
+  }
+});
+
+it.each([
+  ["PL", "Aprovado com emendas", "projeto", "aprovacao_com_emendas"],
+  ["PL", "Vista concedida", "vista", "concessao"],
+  ["PL", "Adiado", "apreciacao", "adiamento"],
+  ["REQ", "Aprovado", "requerimento", "aprovacao"],
+  ["PL", "Aprovado em parte", null, null],
+  ["PL", "Apreciado parcialmente", null, null],
+  ["PL", "Inconclusivo", null, null],
+  ["", "Aprovado", null, null],
+])("atribui só decisões explícitas a %s com resultado %s", (sigla, resultado, objetoDecisao, atoDecisao) => {
+  expect(parseItemPauta({ doma: { sigla }, resultado })).toMatchObject({ resultado, objetoDecisao, atoDecisao });
 });
