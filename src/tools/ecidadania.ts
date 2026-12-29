@@ -1259,7 +1259,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         for (const c of consultas) {
           conferirVotos(c);
           if (!comPercentuais(c) || c.votosSim == null || c.votosNao == null || c.totalVotos < minimo) continue;
-          const taxas = comPercentuaisDeUmaCasa(c);
+          const taxas = comPercentuaisDaConsulta(c);
           // Os cortes são estritos e usam os votos, mesmo se 85,01% aparecer como 85,0%.
           const diferenca = 100 * Math.abs(c.votosSim - c.votosNao);
           if (criterios.evitarPolarizacao && diferenca < 20 * c.totalVotos) continue;
