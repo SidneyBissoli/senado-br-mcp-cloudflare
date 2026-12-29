@@ -143,15 +143,16 @@ export function parseSessaoAgenda(s: any) {
 
 /** Parse a session from a plenary result response. */
 export function parseSessaoResultado(s: any) {
+  const numero = s.numeroSessao ?? s.NumeroSessao;
   return {
     codigoSessao: safeInt(s.codigoSessao || s.CodigoSessao),
-    numeroSessao: safeInt(s.numeroSessao || s.NumeroSessao),
-    data: s.dataSessao || s.DataSessao || null,
-    hora: s.horaSessao || s.HoraSessao || null,
-    tipo: s.descricaoTipoSessao || s.DescricaoTipoSessao || s.tipoSessao || null,
-    casa: s.siglaCasa || s.SiglaCasa || null,
+    numeroSessao: codigoPositivo(typeof numero === "string" ? numero.trim().replace(/^0+/, "") : numero),
+    data: s.dataSessao || s.DataSessao || s.Data || null,
+    hora: s.horaSessao || s.HoraSessao || s.Horario || null,
+    tipo: s.descricaoTipoSessao || s.DescricaoTipoSessao || s.tipoSessao || s.TipoSessao || null,
+    casa: s.siglaCasa || s.SiglaCasa || s.Casa || null,
     itens: ensureArray(s.Itens?.Item ?? s.itens).map((i: any) => {
-      const texto = i.textoResultado ?? i.descricaoResultado ?? i.DescricaoResultado ?? i.resultado;
+      const texto = i.textoResultado ?? i.TextoResultado ?? i.descricaoResultado ?? i.DescricaoResultado ?? i.resultado;
       const resultado = typeof texto === "string" && texto.trim() ? texto : null;
       return {
         codigoMateria: safeInt(i.codigoMateria || i.CodigoMateria) || null,
@@ -665,7 +666,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F2. senado_resultado_plenario
   server.tool(
     "senado_resultado_plenario",
-    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao`, `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`." +
+    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao` (null sem número válido na fonte), `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`." +
       (server.toolProfile === "openai-app" ? " A orientação de bancada exige o perfil completo."
         : " Para orientação de bancada use `senado_orientacao_bancada`."),
     {
