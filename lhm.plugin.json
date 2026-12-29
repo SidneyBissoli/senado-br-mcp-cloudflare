@@ -5509,7 +5509,7 @@
         "readOnlyHint": true,
         "title": "Discursos no plenário"
       },
-      "description": "Para um dia, repita a data em dataInicio e dataFim. Copie argumentosProximaPagina até null sem mudar o limite (padrão 20, máximo 35). trecho indica posições inclusivas a partir de 1. count conta a página. Nos períodos lidos, total conta pronunciamentos, oradoresDistintos conta códigos parlamentares únicos e porTipoUsoPalavra separa os tipos, inclusive Discurso. Confira contagemOradoresCompleta, periodosNaoLidos e aviso. Os totais se repetem nas páginas. Para a íntegra use codigo em senado_discurso_texto. Para notas use codigoSessao como id em senado_notas_taquigraficas. Por parlamentar use senado_discursos_senador.",
+      "description": "Para um dia, repita a data em dataInicio e dataFim. Para contar e dar dois exemplos, use limite=2 e incluirIndexacao=false. Confira a cobertura. Copie argumentosProximaPagina até null sem mudar o limite (padrão 20, máximo 35). trecho indica posições inclusivas a partir de 1. count conta a página. Nos períodos lidos, total conta pronunciamentos, oradoresDistintos conta códigos parlamentares únicos e porTipoUsoPalavra separa os tipos, inclusive Discurso. Confira contagemOradoresCompleta, periodosNaoLidos e aviso. Os totais se repetem nas páginas. Para a íntegra use codigo em senado_discurso_texto. Para notas use codigoSessao como id em senado_notas_taquigraficas. Por parlamentar use senado_discursos_senador.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -22244,7 +22244,7 @@
           },
           "integra": {
             "additionalProperties": false,
-            "description": "Se textoAbreviado, copie uma entrada de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false.",
+            "description": "Omita na leitura comum. Se textoAbreviado, copie um objeto de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false.",
             "properties": {
               "campo": {
                 "enum": [
@@ -23167,7 +23167,7 @@
         "readOnlyHint": true,
         "title": "Detalhar reunião de comissão"
       },
-      "description": "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
+      "description": "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Confira objetoDecisao e atoDecisao em cada item. Se nulos, leia o resultado sem presumir aprovação. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,

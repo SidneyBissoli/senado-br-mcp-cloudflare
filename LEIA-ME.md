@@ -584,6 +584,14 @@ Cada release entrega um recurso NDJSON por entidade (um `HarmonizedRecord` por l
 
 O NDJSON congelado **não** é commitado (é construído sob demanda a partir do corpus soberano no D1); uma release marcada `dataset-v*` anexa o tarball + `SHA256SUMS` + `release.json` e os arquiva no Zenodo.
 
+### Leitura dos resultados na versão 6.5.2
+
+Em `senado_resultado_plenario`, use o código da sessão para identificar a reunião. O número é um inteiro positivo ou nulo quando a origem não informa um ordinal válido. O Congresso pode fornecer data e hora por extenso. A leitura diária preserva o teor do resultado, inclusive espaços e quebras. Ausência de texto não prova ausência de deliberação. Omita `integra` na leitura comum e siga `argumentosProximaPagina`. Se houver indicação de abreviação, use o objeto indicado em `abreviados` e leia a íntegra a partir da primeira página.
+
+Em `senado_reuniao_comissao`, leia `objetoDecisao` e `atoDecisao` no mesmo item. A aprovação de um relatório não autoriza anunciar a aprovação do projeto. Se a classificação for incerta, os dois campos são nulos. O texto da fonte e a relatoria continuam disponíveis separadamente.
+
+Para contar pronunciamentos e obter dois exemplos, use `senado_discursos_plenario` com `limite=2` e `incluirIndexacao=false`. Confira a cobertura e os avisos antes de apresentar totais do período.
+
 ## Inventário de ferramentas
 
 ### Grupo H — Referência/Metadados (1 ferramenta)

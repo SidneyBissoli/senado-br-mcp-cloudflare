@@ -34,7 +34,8 @@ describe("resultado diário do Congresso", () => {
 });
 
 function captura(escopo: string, data: string) {
-  const arquivo = `tests/fixtures/tools/resultado_plenario-${escopo}-${data}.json.gz`;
+  const pasta = escopo === "cn" ? "congresso" : "tools";
+  const arquivo = `tests/fixtures/${pasta}/resultado_plenario-${escopo}-${data}.json.gz`;
   return JSON.parse(gunzipSync(readFileSync(arquivo)).toString());
 }
 
