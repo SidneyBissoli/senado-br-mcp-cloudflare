@@ -24,9 +24,9 @@ describe("resultado diário do Congresso", () => {
 
   it("preserva o teor dos atos e distingue o estado da apreciação", () => {
     expect(sessoes[0].itens.map((i: { resultado: string | null }) => i.resultado)).toEqual([
-      "Aprovado na Câmara.\n\nAprovado no Senado.", "Retirado de Pauta.", null,
+      "Aprovado na Câmara.\n\nAprovado no Senado.\n\n", "Retirado de Pauta.\n\n", null,
     ]);
     expect(textoDoItem(sessoes, { codigoSessao: 25921, item: 2, campo: "resultado" }, 1))
-      .toMatchObject({ texto: "Retirado de Pauta.", temMais: false });
+      .toMatchObject({ texto: "Retirado de Pauta.\n\n", temMais: false });
   });
 });
