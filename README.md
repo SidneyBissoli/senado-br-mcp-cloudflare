@@ -8,7 +8,7 @@ Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional,
 
 Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
 
-**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.3.1. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.5.0. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
 
 **Da lista ao detalhe** — Confirme número, ano e órgão antes de abrir o resultado. Em matérias e normas, copie `argumentosDetalhe` quando disponível. Para a PEC 45/2019, use `{"codigoMateria":158930}` em `senado_obter_materia`. Para o VET 60/2019, use `{"numero":60,"ano":2019}` em `senado_resultado_veto`. O código interno desse veto é 12985.
 
@@ -66,7 +66,7 @@ https://mcp.senado.leg.br/transparencia
 
 Use the URL as shown, without adding `/mcp`. Opening it in a browser displays the connection instructions.
 
-The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 4.6.0. Tool names and input schemas are unchanged. The optional `outputSchema` is omitted from discovery. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
+The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 6.5.0. Discovery includes `outputSchema` for 12 of 69 tools in the full profile and 6 of 27 in the app profile. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
 
 ### OpenAI / ChatGPT app surface
 

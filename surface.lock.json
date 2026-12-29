@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "6.4.1",
-    "sha256": "0008fa10275e583a4fd8bd7f3aebd1ad3d8a6bf5f027ba4a3c3984df3eab5529",
+    "versao": "6.5.1",
+    "sha256": "56e8c6d691835efd3b969200f86ebd1b8e7031f4779f92c711867473ea978549",
     "conteudo": {
       "full": {
         "initialize": {
@@ -5637,6 +5637,10 @@
                   "description": "Início em AAAA-MM-DD ou AAAAMMDD, por exemplo 2023-11-08.",
                   "pattern": "^(?:\\d{8}|\\d{4}-\\d{2}-\\d{2})$",
                   "type": "string"
+                },
+                "incluirIndexacao": {
+                  "description": "Padrão true. Use false para omitir só a indexação de cada fala e reduzir a resposta.",
+                  "type": "boolean"
                 },
                 "limite": {
                   "default": 20,
@@ -23277,7 +23281,7 @@
               "readOnlyHint": true,
               "title": "Detalhar reunião de comissão"
             },
-            "description": "Detalha uma reunião de comissão. Informe `codigoReuniao` ou `sigla`. Só com a sigla, detalha a última reunião realizada nos últimos 14 dias e lista as demais em `outrasReunioes`. Com `sigla` e `data`, pede o código se houver várias no dia. Sem registro no dia, retorna `encontrada: false` e, se disponível, `ultimaReuniao` nos 14 dias anteriores. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria` (proposta), `resultado` (decisão da comissão), `codigoMateria` e `idProcesso`. Use `incluirTextoResultado=true` para ler a deliberação integral disponível). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): consulte a ata oficial (`urlAta`, quando publicada). Votos nominais (`senado_votacao_comissao` no perfil completo) e falas (`senado_notas_taquigraficas` com `tipo=reuniao`) dão indícios de participação. Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_reunioes_comissao` ou, no perfil completo, de `senado_agenda_comissoes`.",
+            "description": "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -40932,7 +40936,7 @@
               "readOnlyHint": true,
               "title": "Detalhar reunião de comissão"
             },
-            "description": "Detalha uma reunião de comissão. Informe `codigoReuniao` ou `sigla`. Só com a sigla, detalha a última reunião realizada nos últimos 14 dias e lista as demais em `outrasReunioes`. Com `sigla` e `data`, pede o código se houver várias no dia. Sem registro no dia, retorna `encontrada: false` e, se disponível, `ultimaReuniao` nos 14 dias anteriores. Retorna um objeto com `codigo`, `titulo`, `comissao`, `data`, `hora`, `local`, `situacao`, `realizada`, `secreta`, `tipoPresenca` (presencial/semipresencial), `presidente`, links `urlPauta`/`urlResultado`/`urlAta` e `partes` (cada parte com `evento` e `itens` apreciados: `identificacao`, `ementa`, `autoria`, `relatoria` (proposta), `resultado` (decisão da comissão), `codigoMateria` e `idProcesso`. Use `incluirTextoResultado=true` para ler a deliberação integral disponível). A API NÃO publica lista de presença da reunião (só presidente e eventuais convidados): consulte a ata oficial (`urlAta`, quando publicada). Votos nominais (`senado_votacao_comissao` no perfil completo) e falas (`senado_notas_taquigraficas` com `tipo=reuniao`) dão indícios de participação. Sem código à mão, prefira `sigla` + `data`; o `codigoReuniao` também sai de `senado_reunioes_comissao` ou, no perfil completo, de `senado_agenda_comissoes`.",
+            "description": "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,

@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format based on
 
 ## [Unreleased]
 
+## [6.5.0] - 2026-12-29
+
+- Em `senado_reuniao_comissao`, confira o total de itens da pauta por parte, espécie e resultado. Uma matéria pode aparecer mais de uma vez. A indicação de apreciação vem da fonte. Na consulta por data, use `argumentosReunioesAnteriores` em `senado_reunioes_comissao` para continuar a busca quando oferecido.
+- Em `senado_discursos_plenario`, envie `incluirIndexacao: false` para dispensar o campo `indexacao` por fala. O padrão inclui esse campo. A continuação conserva a escolha.
+- Ao buscar matérias e processos por ano, confira o aviso sobre a numeração e as datas de apresentação e deliberação. Em ideias, diferencie a referência da projeção, as coletas de cada registro e o horário em que o servidor gerou a resposta. A ordenação por data ou apoios explicita o desempate.
+- Consulte `senado://guia` para identificar os recursos disponíveis no seu perfil e exemplos de argumentos.
+
 ## [6.4.0] - 2026-12-29
 
 - Em `senado_ceaps`, confira o ano, o mês, o período de referência e os filtros aplicados junto dos valores. O mês é nulo na consulta anual. Filtros de texto indicam presença, sem reproduzir o texto pesquisado.

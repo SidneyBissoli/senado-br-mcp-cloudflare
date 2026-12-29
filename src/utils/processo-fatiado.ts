@@ -51,6 +51,14 @@ export const filtrosDeliberacao = {
   siglaTipoDeliberacao: z.string().trim().min(1).optional().describe("Use datas ou outro filtro. Separe APROVADA_NO_PLENARIO de APROVADA_EM_COMISSAO_TERMINATIVA. Para projetos, confira a espécie e exclua requerimentos. Veja tipos-decisao no perfil completo."),
 };
 
+export function orientarDatas(qp: Qp) {
+  if (!qp.ano) return {};
+  const referencia = periodoDeliberacao(qp) || (qp.dataInicioApresentacao && qp.dataFimApresentacao)
+    ? "" : " Neste recorte, data_vintage indica o ano da numeração.";
+  return { avisoDatas: "O filtro ano refere-se à numeração." + referencia
+    + " Confira dataApresentacao e dataDeliberacao separadamente. Nenhuma delas estabelece a vigência de uma norma." };
+}
+
 // A API também pode devolver uma lista vazia para uma sigla desconhecida.
 // Preserve o filtro, sem consultar uma tabela adicional ou trocar a instância.
 export function avisoDecisaoVazia(tipo: string | undefined, total: number): string | undefined {
