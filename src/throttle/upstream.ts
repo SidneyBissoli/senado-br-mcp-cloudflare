@@ -532,6 +532,11 @@ export async function upstreamFetch(
       throw new RecursoAusenteError(path);
     }
 
+    // Só o sinal do transporte confirma desistência. Um aborto pelo prazo
+    // próprio da ida continua sendo falha de origem para os contadores.
+    if (err.kind === "aborted" && transporte?.signal.aborted && transporte.signal.reason?.name === "AbortError") {
+      throw new UpstreamError("Consulta cancelada pelo cliente.", 499, false, true, "outro", { cause: err });
+    }
     const traduzido = traduzirErro(err, path);
     // A fonte já recusou termos válidos em conjunto. Um 400 pode ter
     // outras causas. Não ler nem reproduzir o corpo de erro, não inferir

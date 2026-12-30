@@ -826,20 +826,17 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F4. senado_vetos
   server.tool(
     "senado_vetos",
-    'Para listar, use {"ano":2019} ou {"status":"encerrados"}. Para um veto, copie codigo do item cujo campo identificacao corresponde ao VET desejado. ' +
-    'Exemplo para VET 60/2019 em senado_resultado_veto com {"codigo":12985,"tipo":"veto","limite":80}. ' +
-    'Na lista, limite padrão 50, máximo 80. count conta os vetos da página, total conta os disponíveis em todas. Siga argumentosProximaPagina até null. ' +
-    'Cada veto inclui codigo, identificacao, tipo, assunto, emTramitacao e materiaVetada. A lista simples inclui codigoMateriaVeto (da matéria VET), ementa e dataLimiteVotacao (sobrestamento de pauta). ' +
-    'Para o balanço anual, use {"ano":2019,"apuracao":true}. O ano é o do veto. A apuração lê cada resultado, com urlResultado, desfecho, dispositivos por situação e ultimaSessao. ' +
-    'Confira totaisCompletos e naoLidos. Cite sinteseApuracao uma vez, pois os totais se repetem nas páginas. totalVetos conta a lista anual, vetosApurados conta os lidos. ' +
-    'Separe vetosTotais e vetosParciais da contagem de dispositivosVetosParciais. unidadesApuracao soma vetosTotais e dispositivosVetosParciais, ou é null se houver vetosSemTipo. ' +
-    'desfechos considera os dispositivos já votados. Parte derrubada e parte mantida dá derrubadoEmParte. Confira comDispositivosNaoApreciados e os casos de desfecho indeterminado.',
+    'Liste por ano ou status, por exemplo {"ano":2019} ou {"status":"encerrados"}. Para senado_resultado_veto copie codigo pela identificacao (VET 60/2019 tem codigo 12985). ' +
+    'count conta a página e total a lista. Siga argumentosProximaPagina até null. Cada veto traz tipo, assunto, emTramitacao e materiaVetada. A lista simples inclui codigoMateriaVeto (matéria VET), ementa e dataLimiteVotacao (sobrestamento). ' +
+    'Para o balanço use {"ano":2019,"apuracao":true}. Por ano do veto, leia urlResultado, desfecho, dispositivos por situação e ultimaSessao. Confira totaisCompletos e naoLidos. Cite sinteseApuracao só uma vez. ' +
+    'totalVetos conta a lista anual e vetosApurados os lidos. Separe vetosTotais e vetosParciais de dispositivosVetosParciais. unidadesApuracao soma vetosTotais e dispositivosVetosParciais ou fica null se houver vetosSemTipo. ' +
+    'desfechos usa dispositivos votados. Parte derrubada e parte mantida dá derrubadoEmParte. Confira comDispositivosNaoApreciados e desfecho indeterminado.',
     {
       ano: z.number().int().min(1990).max(2100).optional().describe("Vetos do ano informado"),
       status: z.enum(["tramitando", "antes-rcn", "encerrados"]).optional().describe("tramitando = pós-RCN 1/2013 em tramitação (padrão); antes-rcn = anteriores à RCN; encerrados = tramitação encerrada"),
       limite: z.number().int().min(1).max(80).optional().default(50).describe("Máximo de vetos por página (padrão 50, máx. 80)"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
-      apuracao: z.boolean().optional().describe("Com `ano`: lê o resultado de cada veto do ano e devolve quantos foram derrubados, derrubados em parte, mantidos, prejudicados ou não apreciados, mais a contagem de dispositivos, numa só chamada"),
+      apuracao: z.boolean().optional().describe("Com ano, apura desfechos e dispositivos de cada veto em uma chamada"),
     },
     async (params) => {
       try {
@@ -885,20 +882,17 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F5. senado_resultado_veto
   server.tool(
     "senado_resultado_veto",
-    'Consulte um veto pelo código interno de senado_vetos ou pelo par numero e ano. Para VET 60/2019, use {"codigo":12985} ou {"numero":60,"ano":2019}. ' +
-    'O par requer uma correspondência única na lista anual. Se enviar codigo junto, precisa coincidir. Confira identificacao no retorno. ' +
-    'resultado traz o objeto da fonte sem invólucros, situação de cada dispositivo e links para PDFs nominais quando publicados. Não deduza o placar dos dispositivos. ' +
-    'Para tipo=materia use codigoMateriaVeto, não o código em materiaVetada. Para tipo=dispositivo use o Codigo do dispositivo. ' +
-    'Na votação nominal, reúna resultado.Votacao por Casa. Confira unidadeResultado e ParteVetada. Registros incluem outros tipos além de Sim e Não. ' +
-    'Objeto vazio indica ausência de resultado publicado. total conta a unidade indicada, normalmente dispositivos, e count conta os da página. ' +
-    'O tamanho da resposta pode encurtar uma página. Siga argumentosProximaPagina até null. Para listar ou apurar o ano use senado_vetos.',
+    'Consulte VET 60/2019 com {"codigo":12985} ou {"numero":60,"ano":2019}. O par deve ser único na lista anual e coincidir com codigo se enviado. Confira identificacao. ' +
+    'resultado preserva a situação dos dispositivos e links para PDFs nominais. Objeto vazio indica resultado não publicado. Não deduza o placar dos dispositivos. ' +
+    'Na votação nominal reúna resultado.Votacao por Casa e confira ParteVetada e unidadeResultado. Há registros além de Sim e Não. Casa sem dados não implica zero. ' +
+    'total conta a unidade indicada, geralmente dispositivos. count conta a página, que pode encolher por tamanho. Siga argumentosProximaPagina até null. Liste ou apure o ano em senado_vetos.',
     {
       pagina: z.number().int().positive().default(1).describe("Página de registros, a partir de 1"),
       limite: z.number().int().min(1).max(100).default(100).describe("Até 100 registros por página. Mantenha o limite na continuação."),
-      codigo: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional().describe("Código interno conforme tipo. Para VET 60/2019 o código é 12985. Envie numero e ano se conhecer apenas a identificação pública."),
+      codigo: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional().describe("Código interno conforme tipo, obtido em senado_vetos ou no resultado."),
       numero: z.number().int().positive().optional().describe("Número público do VET com ano, por exemplo 60 para VET 60/2019. Apenas tipo=veto."),
       ano: z.number().int().min(1990).max(2100).optional().describe("Ano do VET junto com numero, por exemplo 2019."),
-      tipo: z.enum(["veto", "materia", "dispositivo"]).optional().default("veto").describe("Define a chave em codigo. Para materia use codigoMateriaVeto da lista simples. Para dispositivo use o Codigo do dispositivo."),
+      tipo: z.enum(["veto", "materia", "dispositivo"]).optional().default("veto").describe("veto usa codigo, materia usa codigoMateriaVeto da lista simples (materiaVetada é o projeto), dispositivo usa Codigo do dispositivo."),
     },
     async (params) => {
       const { numero, ano, tipo = "veto", pagina, limite } = params;

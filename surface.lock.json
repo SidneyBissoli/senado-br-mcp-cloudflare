@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "6.6.0",
-    "sha256": "0c97de481409b4a2d5b5bcb7007f596494188d7d8065a96211660761fffe3de1",
+    "versao": "6.6.1",
+    "sha256": "1b737524e65dc70c20834d1d6db94d8ed2315a920a86ccfa31c023362532de28",
     "conteudo": {
       "full": {
         "initialize": {
@@ -6075,7 +6075,7 @@
               "readOnlyHint": true,
               "title": "Discursos de um senador"
             },
-            "description": "Lista pronunciamentos ou apartes de um senador. Sem período, discursos abrange apenas os últimos 30 dias e apartes, todo o histórico. Discursos com período são lidos ano a ano. Confira periodosNaoLidos antes de usar total. A unidade identifica o que foi contado e porTipoUsoPalavra separa categorias antes da paginação. O tipo Discurso é só uma delas. Copie argumentosProximaPagina até null, preservando o limite. trecho indica posições inclusivas a partir de 1. Partido e UF são os da data da fala, quando disponíveis. Obtenha codigoSenador em senado_listar_senadores, use codigo em senado_discurso_texto e codigoSessao como id em senado_notas_taquigraficas. Para todos os senadores no Plenário use senado_discursos_plenario.",
+            "description": "Pronunciamentos ou apartes de um senador. Sem período, discursos cobre os últimos 30 dias e apartes todo o histórico. Discursos com período são lidos ano a ano. Confira periodosNaoLidos antes de usar total. unidade e porTipoUsoPalavra precedem a paginação. Discurso é uma categoria. Siga argumentosProximaPagina até null com o mesmo limite. trecho usa posições inclusivas desde 1. Em apartes, codigoSenador e nomeAparteante identificam quem interveio. nomeParlamentar e codigoParlamentar identificam o orador do resumo e da íntegra. Partido e UF na data da fala, se disponíveis. Obtenha codigoSenador em senado_listar_senadores. Use codigo em senado_discurso_texto e codigoSessao como id em senado_notas_taquigraficas. Para o conjunto use senado_discursos_plenario.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -6116,7 +6116,7 @@
                 },
                 "tipo": {
                   "default": "discursos",
-                  "description": "discursos = pronunciamentos próprios (padrão); apartes = intervenções em discursos de outros — altera a fonte e o conteúdo retornado",
+                  "description": "discursos = falas próprias (padrão), apartes = intervenções em outras falas",
                   "enum": [
                     "discursos",
                     "apartes"
@@ -22823,7 +22823,7 @@
               "readOnlyHint": true,
               "title": "Resultado de veto"
             },
-            "description": "Consulte um veto pelo código interno de senado_vetos ou pelo par numero e ano. Para VET 60/2019, use {\"codigo\":12985} ou {\"numero\":60,\"ano\":2019}. O par requer uma correspondência única na lista anual. Se enviar codigo junto, precisa coincidir. Confira identificacao no retorno. resultado traz o objeto da fonte sem invólucros, situação de cada dispositivo e links para PDFs nominais quando publicados. O placar numérico não vem aqui. Objeto vazio indica ausência de resultado publicado. total conta a unidade indicada, normalmente dispositivos, e count conta os da página. O tamanho da resposta pode encurtar uma página. Siga argumentosProximaPagina até null. Para listar ou apurar o ano use senado_vetos.",
+            "description": "Consulte VET 60/2019 com {\"codigo\":12985} ou {\"numero\":60,\"ano\":2019}. O par deve ser único na lista anual e coincidir com codigo se enviado. Confira identificacao. resultado preserva a situação dos dispositivos e links para PDFs nominais. Objeto vazio indica resultado não publicado. Não deduza o placar dos dispositivos. Na votação nominal reúna resultado.Votacao por Casa e confira ParteVetada e unidadeResultado. Há registros além de Sim e Não. Casa sem dados não implica zero. total conta a unidade indicada, geralmente dispositivos. count conta a página, que pode encolher por tamanho. Siga argumentosProximaPagina até null. Liste ou apure o ano em senado_vetos.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -22835,14 +22835,14 @@
                   "type": "integer"
                 },
                 "codigo": {
-                  "description": "Código interno conforme tipo. Para VET 60/2019 o código é 12985. Envie numero e ano se conhecer apenas a identificação pública.",
+                  "description": "Código interno conforme tipo, obtido em senado_vetos ou no resultado.",
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
                 },
                 "limite": {
                   "default": 100,
-                  "description": "Até 100 dispositivos por página. Mantenha o limite na continuação.",
+                  "description": "Até 100 registros por página. Mantenha o limite na continuação.",
                   "maximum": 100,
                   "minimum": 1,
                   "type": "integer"
@@ -22855,14 +22855,14 @@
                 },
                 "pagina": {
                   "default": 1,
-                  "description": "Página de dispositivos, a partir de 1",
+                  "description": "Página de registros, a partir de 1",
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
                 },
                 "tipo": {
                   "default": "veto",
-                  "description": "Define a chave em codigo. Para materia (projeto vetado) e dispositivo, envie apenas o respectivo código.",
+                  "description": "veto usa codigo, materia usa codigoMateriaVeto da lista simples (materiaVetada é o projeto), dispositivo usa Codigo do dispositivo.",
                   "enum": [
                     "veto",
                     "materia",
@@ -29194,7 +29194,7 @@
               "readOnlyHint": true,
               "title": "Vetos presidenciais"
             },
-            "description": "Para listar, use {\"ano\":2019} ou {\"status\":\"encerrados\"}. Para um veto, copie codigo do item cujo campo identificacao corresponde ao VET desejado. Exemplo para VET 60/2019 em senado_resultado_veto com {\"codigo\":12985,\"tipo\":\"veto\",\"limite\":80}. Na lista, limite padrão 50, máximo 80. count conta os vetos da página, total conta os disponíveis em todas. Siga argumentosProximaPagina até null. Cada veto inclui codigo, identificacao, tipo, assunto, emTramitacao e materiaVetada. A lista simples inclui ementa e dataLimiteVotacao (sobrestamento de pauta). Para o balanço anual, use {\"ano\":2019,\"apuracao\":true}. O ano é o do veto. A apuração lê cada resultado, com urlResultado, desfecho, dispositivos por situação e ultimaSessao. Confira totaisCompletos e naoLidos. Cite sinteseApuracao uma vez, pois os totais se repetem nas páginas. totalVetos conta a lista anual, vetosApurados conta os lidos. Separe vetosTotais e vetosParciais da contagem de dispositivosVetosParciais. unidadesApuracao soma vetosTotais e dispositivosVetosParciais, ou é null se houver vetosSemTipo. desfechos considera os dispositivos já votados. Parte derrubada e parte mantida dá derrubadoEmParte. Confira comDispositivosNaoApreciados e os casos de desfecho indeterminado.",
+            "description": "Liste por ano ou status, por exemplo {\"ano\":2019} ou {\"status\":\"encerrados\"}. Para senado_resultado_veto copie codigo pela identificacao (VET 60/2019 tem codigo 12985). count conta a página e total a lista. Siga argumentosProximaPagina até null. Cada veto traz tipo, assunto, emTramitacao e materiaVetada. A lista simples inclui codigoMateriaVeto (matéria VET), ementa e dataLimiteVotacao (sobrestamento). Para o balanço use {\"ano\":2019,\"apuracao\":true}. Por ano do veto, leia urlResultado, desfecho, dispositivos por situação e ultimaSessao. Confira totaisCompletos e naoLidos. Cite sinteseApuracao só uma vez. totalVetos conta a lista anual e vetosApurados os lidos. Separe vetosTotais e vetosParciais de dispositivosVetosParciais. unidadesApuracao soma vetosTotais e dispositivosVetosParciais ou fica null se houver vetosSemTipo. desfechos usa dispositivos votados. Parte derrubada e parte mantida dá derrubadoEmParte. Confira comDispositivosNaoApreciados e desfecho indeterminado.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -29206,7 +29206,7 @@
                   "type": "integer"
                 },
                 "apuracao": {
-                  "description": "Com `ano`: lê o resultado de cada veto do ano e devolve quantos foram derrubados, derrubados em parte, mantidos, prejudicados ou não apreciados, mais a contagem de dispositivos, numa só chamada",
+                  "description": "Com ano, apura desfechos e dispositivos de cada veto em uma chamada",
                   "type": "boolean"
                 },
                 "limite": {
