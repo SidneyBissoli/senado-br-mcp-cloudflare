@@ -270,7 +270,9 @@ export function paginarResultado(todas: SessaoResultado[], escopo: string, limit
 }
 
 const consultaIntegra = z.strictObject({
-  codigoSessao: z.number().int().positive(), item: z.number().int().positive(), campo: z.enum(camposDeTexto),
+  codigoSessao: z.number().int().positive().describe("Código da sessão indicado em abreviados."),
+  item: z.number().int().positive().describe("Posição do item na sessão completa, a partir de 1. Copie o valor de abreviados."),
+  campo: z.enum(camposDeTexto).describe("Nome do campo de texto abreviado cuja íntegra será recuperada."),
 });
 
 /** Reabre o campo na projeção original, sem depender de estado da chamada anterior. */
