@@ -146,7 +146,11 @@ export function parseSessaoResultado(s: any) {
   return projetarSessao(s, false);
 }
 
-function projetarSessao(s: any, panorama: boolean) {
+function projetarSessao(s: any, panorama: boolean, integral = false) {
+  // O resumo limpa rótulos. A íntegra conserva até as quebras e os espaços finais da fonte.
+  function rotulo(texto: unknown) {
+    return typeof texto === "string" ? (integral ? texto : texto.trim()) : null;
+  }
   const numero = s.numeroSessao ?? s.NumeroSessao;
   return {
     codigoSessao: safeInt(s.codigoSessao || s.CodigoSessao),
@@ -161,11 +165,11 @@ function projetarSessao(s: any, panorama: boolean) {
         .find((v): v is string => typeof v === "string" && v.trim().length > 0) ?? null;
       return {
         codigoMateria: safeInt(i.codigoMateria || i.CodigoMateria) || null,
-        identificacao: i.DescricaoIdentificacaoMateria || (i.identificacao || i.Identificacao || "").trim() || null,
+        identificacao: i.DescricaoIdentificacaoMateria || rotulo(i.identificacao || i.Identificacao) || null,
         ementa: panorama ? undefined : i.ementaPapeleta || i.ementa || i.Ementa || null,
         resultado,
         ...extrairDeliberacao(resultado, (s.siglaCasa || s.SiglaCasa || s.Casa) === "CN"),
-        parecer: !panorama && typeof (i.parecer ?? i.Parecer) === "string" ? (i.parecer ?? i.Parecer).trim() : panorama ? undefined : null,
+        parecer: panorama ? undefined : rotulo(i.parecer ?? i.Parecer),
       };
     }),
   };
@@ -705,7 +709,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           "senado_resultado_plenario", { path }, CACHE_ON_DEMAND,
           () => upstreamFetch(path, {}, baseUrl),
         );
-        const sessoes = extractSessoesResultado(response).map(s => projetarSessao(s, params.panorama === true));
+        const sessoes = extractSessoesResultado(response).map(s => projetarSessao(s, params.panorama === true, !!params.integra));
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           reference_period: escopo === "mes" ? carimboDoMes(data) : carimboDoDia(data),
           retrieved_at: fetchedAt,

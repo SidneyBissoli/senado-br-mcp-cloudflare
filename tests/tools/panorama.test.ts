@@ -4,6 +4,16 @@ import { parseSessaoResultado } from "../../src/tools/plenario.js";
 
 for (const perfil of ["full", "openai-app"] as const) describe(perfil, () => {
   const { chamar, recusar, urls } = fonteLocal(perfil);
+  it("reabre o texto original, incluindo os espaços finais que saem do resumo", async () => {
+    const texto = "Á".repeat(10999) + "🌎" + "frase\r\n  ";
+    const rota = () => ({ Sessao: [{ codigoSessao: 1, itens: [{ parecer: texto, identificacao: texto }] }] });
+    for (const campo of ["parecer", "identificacao"]) {
+      const r = await chamar("resultado_plenario", { data: "20261217", integra: { codigoSessao: 1, item: 1, campo } }, rota);
+      const fim = await chamar("resultado_plenario", r.argumentosProximaPagina, rota);
+      expect(r.texto + fim.texto).toBe(texto);
+      expect(fim.argumentosProximaPagina).toBeNull();
+    }
+  });
   it("recusa combinações inválidas antes de consultar a origem", async () => {
     const base = { data: "20261201", panorama: true };
     await recusar("resultado_plenario", base, /Omita o campo integra/);
