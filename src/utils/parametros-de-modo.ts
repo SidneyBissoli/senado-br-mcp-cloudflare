@@ -49,6 +49,7 @@ export const PARAMETROS_DE_MODO: Record<string, RegraDeParametro[]> = {
   ],
   senado_notas_taquigraficas: [
     { parametro: "sequenciaFim", valeEm: "modo=texto", vale: (a) => a.modo === "texto", exemplo: { id: 1, modo: "resumo", sequenciaFim: 5 } },
+    { parametro: "parteTexto", valeEm: "modo=texto", vale: (a) => a.modo === "texto", exemplo: { id: 1, modo: "resumo", parteTexto: 5 } },
     { parametro: "limite", valeEm: "modo=resumo", vale: (a) => a.modo === "resumo", exemplo: { id: 1, modo: "texto", limite: 5 } },
   ],
   senado_ecidadania_consultas_analise: [
