@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "6.6.2",
-    "sha256": "0d57ac8529e184a68d8d01c6c3c039f34efffc5b818f2fd20ca7459ab341d5ad",
+    "versao": "6.6.3",
+    "sha256": "01fdd8a5186f17e9c14ff02e23398e83826f08d4450386f0d80eca0325bde48c",
     "conteudo": {
       "full": {
         "initialize": {
@@ -15987,7 +15987,7 @@
               "readOnlyHint": true,
               "title": "Notas taquigráficas"
             },
-            "description": "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz o conteúdo integral de até 20 blocos por chamada (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
+            "description": "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz até 20 blocos por chamada, conforme o tamanho (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Se um bloco ocupar várias partes, use as posições de trechoTexto e concatene blocos[0].texto na ordem de parteTexto. Siga proximaParteTexto no mesmo bloco antes de avançar. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -16017,6 +16017,12 @@
                 "orador": {
                   "description": "Retorna só blocos cujo texto menciona este nome (busca parcial no conteúdo)",
                   "type": "string"
+                },
+                "parteTexto": {
+                  "description": "Em modo=texto, parte de um bloco extenso. Use proximaParteTexto com sequenciaInicio igual à sequência do bloco e mantenha o filtro.",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 },
                 "sequenciaFim": {
                   "description": "Último bloco no modo texto (ignorado no modo resumo); a janela é capada em 20 blocos por chamada",
@@ -38168,7 +38174,7 @@
               "readOnlyHint": true,
               "title": "Notas taquigráficas"
             },
-            "description": "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz o conteúdo integral de até 20 blocos por chamada (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
+            "description": "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz até 20 blocos por chamada, conforme o tamanho (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Se um bloco ocupar várias partes, use as posições de trechoTexto e concatene blocos[0].texto na ordem de parteTexto. Siga proximaParteTexto no mesmo bloco antes de avançar. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -38198,6 +38204,12 @@
                 "orador": {
                   "description": "Retorna só blocos cujo texto menciona este nome (busca parcial no conteúdo)",
                   "type": "string"
+                },
+                "parteTexto": {
+                  "description": "Em modo=texto, parte de um bloco extenso. Use proximaParteTexto com sequenciaInicio igual à sequência do bloco e mantenha o filtro.",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 },
                 "sequenciaFim": {
                   "description": "Último bloco no modo texto (ignorado no modo resumo); a janela é capada em 20 blocos por chamada",
