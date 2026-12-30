@@ -8,6 +8,7 @@
  * summary mode and exposes the full text in paginated blocks ("quartos").
  */
 
+import { partesDoTexto } from "../utils/paginar-tamanho.js";
 import { paginar } from "../utils/paginar.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { z } from "zod";
@@ -87,16 +88,51 @@ export function parseVideoUnidade(v: any) {
   };
 }
 
+// Mede o JSON com recuo e escapes. A margem até 80 mil cobre avisos e metadados.
+const ORCAMENTO_BLOCOS = 64_000;
+
+function janelaTexto(quartos: any[], fim: number, parteTexto: number) {
+  const blocos: ReturnType<typeof parseQuartoTexto>[] = [];
+  let usado = 0;
+  for (const q of quartos) {
+    if (safeInt(q.sequencia) > fim) break;
+    const bloco = parseQuartoTexto(q);
+    const custo = JSON.stringify({ blocos: [bloco] }, null, 2).length;
+    if (usado + custo > ORCAMENTO_BLOCOS) {
+      if (blocos.length) {
+        fim = blocos[blocos.length - 1].sequencia;
+        break;
+      }
+      // Só um bloco que exceda sozinho o orçamento exige retomada interna.
+      // Cada unidade pode ocupar até seis caracteres no JSON escapado.
+      const partes = partesDoTexto(bloco.texto, 10_000);
+      let atual = partes.next();
+      for (let n = 1; n < parteTexto && !atual.done; n++) atual = partes.next();
+      if (atual.done) return null;
+      const { texto, inicio, fim: ultimo, total } = atual.value;
+      return {
+        blocos: [{ ...bloco, texto }], fim: bloco.sequencia,
+        trechoTexto: { parteTexto, inicio, fim: ultimo, total, unidade: "UTF-16" },
+        proximaParteTexto: ultimo < total ? parteTexto + 1 : undefined,
+      };
+    }
+    blocos.push(bloco);
+    usado += custo;
+  }
+  return parteTexto === 1 ? { blocos, fim } : null;
+}
+
 export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string) {
   // N1. senado_notas_taquigraficas
   server.tool(
     "senado_notas_taquigraficas",
-    "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz o conteúdo integral de até 20 blocos por chamada (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
+    "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz até 20 blocos por chamada, conforme o tamanho (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Se um bloco ocupar várias partes, use as posições de trechoTexto e concatene blocos[0].texto na ordem de parteTexto. Siga proximaParteTexto no mesmo bloco antes de avançar. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
     {
       id: z.number().int().positive().describe("Código da sessão plenária ou da reunião de comissão"),
       tipo: z.enum(["sessao", "reuniao"]).optional().default("sessao").describe("sessao = plenário (padrão); reuniao = comissão"),
       modo: z.enum(["resumo", "texto"]).optional().default("resumo").describe("resumo = início do bloco ou trecho da menção; texto = transcrição integral dos blocos selecionados"),
       sequenciaInicio: z.number().int().min(1).optional().describe("Primeiro bloco a retornar (base 1); pagina o modo resumo e abre a janela do modo texto (padrão: 1)"),
+      parteTexto: z.number().int().positive().optional().describe("Em modo=texto, parte de um bloco extenso. Use proximaParteTexto com sequenciaInicio igual à sequência do bloco e mantenha o filtro."),
       sequenciaFim: z.number().int().min(1).optional().describe("Último bloco no modo texto (ignorado no modo resumo); a janela é capada em 20 blocos por chamada"),
       limite: z.number().int().min(1).max(100).optional().default(20).describe("modo=resumo: máximo de blocos por chamada (padrão 20); o excedente é sinalizado em aviso"),
       orador: z.string().optional().describe("Retorna só blocos cujo texto menciona este nome (busca parcial no conteúdo)"),
@@ -135,18 +171,23 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
           .sort((a: any, b: any) => safeInt(a.sequencia) - safeInt(b.sequencia));
         const fim = Math.min(params.sequenciaFim ?? Infinity, inicio + MAX_QUARTOS_TEXTO - 1);
         const restantes = quartos.filter((q: any) => safeInt(q.sequencia) >= inicio);
-        const selecionados = texto
-          ? restantes.filter((q: any) => safeInt(q.sequencia) <= fim)
-          : restantes.slice(0, params.limite ?? 20);
-        // A numeração pode começar depois de 1 e a busca pode deixar lacunas.
-        const proxima = restantes[selecionados.length];
+        const janela = texto ? janelaTexto(restantes, fim, params.parteTexto ?? 1) : undefined;
+        if (janela === null) return toolError("Parte de texto indisponível. Confira sequenciaInicio e parteTexto.", "contrato");
+        const blocos = janela?.blocos ?? restantes.slice(0, params.limite ?? 20).map((q: any) => resumirQuarto(q, alvo));
+        const proxima = janela?.proximaParteTexto ? undefined : restantes[blocos.length];
         const avisos: string[] = [];
         if (!quartosTodos.length) avisos.push(NOTAS_TAQUIGRAFICAS_AVISO_VAZIO);
         else if (!quartos.length) avisos.push("Nenhum bloco contém o trecho solicitado.");
         else if (!restantes.length) avisos.push("Todos os blocos encontrados são anteriores ao início solicitado.");
         if (alvo) avisos.push("O filtro orador encontra menções no texto. A menção não comprova autoria da fala.");
+        if (janela?.trechoTexto) {
+          const sequencia = janela.blocos[0].sequencia;
+          avisos.push(janela.proximaParteTexto
+            ? `Bloco ${sequencia} parcial. Continue com sequenciaInicio=${sequencia} e parteTexto=${janela.proximaParteTexto}, mantendo os filtros.`
+            : `Última parte do bloco ${sequencia}. Junte as partes na ordem e retire parteTexto para avançar.`);
+        }
         if (proxima) {
-          avisos.push(`Esta janela contém ${selecionados.length} de ${quartos.length} blocos. Continue com sequenciaInicio=${safeInt(proxima.sequencia)}` +
+          avisos.push(`Esta janela contém ${blocos.length} de ${quartos.length} blocos. Continue com sequenciaInicio=${safeInt(proxima.sequencia)}` +
             (texto && params.sequenciaFim != null ? " e retire ou ajuste sequenciaFim." : "."));
         }
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
@@ -160,10 +201,12 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
           sessao: nt?.dadosSessao || null,
           data: nt?.data || null,
           totalBlocos: quartos.length,
-          ...(texto ? { intervalo: { sequenciaInicio: inicio, sequenciaFim: fim } } : {}),
+          ...(janela ? { intervalo: { sequenciaInicio: inicio, sequenciaFim: janela.fim } } : {}),
+          ...(janela?.trechoTexto ? { trechoTexto: janela.trechoTexto } : {}),
+          ...(janela?.proximaParteTexto ? { proximaParteTexto: janela.proximaParteTexto } : {}),
           ...(proxima ? { proximaSequencia: safeInt(proxima.sequencia) } : {}),
           ...(avisos.length ? { aviso: avisos.join(" ") } : {}),
-          blocos: selecionados.map((q: any) => texto ? parseQuartoTexto(q) : resumirQuarto(q, alvo)),
+          blocos,
         }, prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter notas taquigráficas");
