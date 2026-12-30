@@ -10,6 +10,7 @@
 
 import type { SenadoToolHost } from "../tool-host.js";
 import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
+import { lerVotacaoDispositivo, paginaDispositivo } from "./veto-dispositivo.js";
 import { extrairDeliberacao } from "./turnos-plenario.js";
 import { lerEncontros, paginaEncontro, totalItensPauta } from "./pagina-encontro.js";
 import { paginar } from "../utils/paginar.js";
@@ -101,7 +102,7 @@ export function listaDeVetos(response: unknown) {
 }
 
 function lerVetos(path: string, baseUrl: string) {
-  return cachedFetchWithMeta("senado_vetos", { baseUrl, path, formato: 3 }, CACHE_ON_DEMAND,
+  return cachedFetchWithMeta("senado_vetos", { baseUrl, path, formato: 4 }, CACHE_ON_DEMAND,
     async () => listaDeVetos(await upstreamFetch(path, {}, baseUrl)));
 }
 
@@ -328,6 +329,7 @@ export function parseVeto(v: any) {
   const tipo = normalizeText(String(v.Total || v.TipoVeto || v.DescricaoTipoVeto || "")).trim();
   return {
     codigo: codigoPositivo(v.Codigo),
+    codigoMateriaVeto: codigoPositivo(mat.Codigo),
     identificacao: mat.Sigla && mat.Numero && mat.Ano ? `${mat.Sigla} ${mat.Numero}/${mat.Ano}` : null,
     ementa: mat.Ementa || null,
     emTramitacao: mat.EmTramitacao === "Sim",
@@ -595,6 +597,29 @@ async function apuracaoDoAno(ano: number, limite: number, pagina: number, baseUr
   }, derivado(prov, NOTA_DERIVACAO_APURACAO_VETOS));
 }
 
+/** O invólucro de matéria tem a mesma coleção da rota por veto.
+ * A resposta nominal de dispositivo, por sua vez, é uma votação por Casa. */
+function validarConsultaVeto(bruto: any, tipo: string, codigo: number) {
+  if (tipo === "veto") {
+    enxugarResultadoVeto(bruto, codigo);
+    return bruto;
+  }
+  if (bruto && typeof bruto === "object" && !Array.isArray(bruto) && Object.keys(bruto).length === 0) return bruto;
+  if (tipo === "dispositivo" && bruto?.ResultadoVetoDispositivoCN) {
+    lerVotacaoDispositivo(bruto);
+    return bruto;
+  }
+  const resposta = tipo === "materia" && bruto?.ResultadoVetoMateriaCN
+    ? { ResultadoVetoItemCN: bruto.ResultadoVetoMateriaCN } : bruto;
+  const veto = resposta?.ResultadoVetoItemCN?.Veto ?? resposta?.Veto;
+  if (!codigoPositivo(veto?.Codigo)) throw new RootNotFoundError("código do veto");
+  enxugarResultadoVeto(resposta);
+  const corresponde = tipo === "materia" ? codigoPositivo(veto.Materia?.Codigo) === codigo
+    : ensureArray(veto.Dispositivos.Dispositivo).some((d: any) => codigoPositivo(d.Codigo) === codigo);
+  if (!corresponde) throw new RootNotFoundError("vínculo com o veto");
+  return resposta;
+}
+
 /** Mantém a identificação, os links e os demais campos originais em cada página. */
 export function paginaDoVeto(response: any, pagina: number, limite: number) {
   const resultado = stripWrapper(response);
@@ -804,7 +829,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
     'Para listar, use {"ano":2019} ou {"status":"encerrados"}. Para um veto, copie codigo do item cujo campo identificacao corresponde ao VET desejado. ' +
     'Exemplo para VET 60/2019 em senado_resultado_veto com {"codigo":12985,"tipo":"veto","limite":80}. ' +
     'Na lista, limite padrão 50, máximo 80. count conta os vetos da página, total conta os disponíveis em todas. Siga argumentosProximaPagina até null. ' +
-    'Cada veto inclui codigo, identificacao, tipo, assunto, emTramitacao e materiaVetada. A lista simples inclui ementa e dataLimiteVotacao (sobrestamento de pauta). ' +
+    'Cada veto inclui codigo, identificacao, tipo, assunto, emTramitacao e materiaVetada. A lista simples inclui codigoMateriaVeto (da matéria VET), ementa e dataLimiteVotacao (sobrestamento de pauta). ' +
     'Para o balanço anual, use {"ano":2019,"apuracao":true}. O ano é o do veto. A apuração lê cada resultado, com urlResultado, desfecho, dispositivos por situação e ultimaSessao. ' +
     'Confira totaisCompletos e naoLidos. Cite sinteseApuracao uma vez, pois os totais se repetem nas páginas. totalVetos conta a lista anual, vetosApurados conta os lidos. ' +
     'Separe vetosTotais e vetosParciais da contagem de dispositivosVetosParciais. unidadesApuracao soma vetosTotais e dispositivosVetosParciais, ou é null se houver vetosSemTipo. ' +
@@ -862,20 +887,26 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
     "senado_resultado_veto",
     'Consulte um veto pelo código interno de senado_vetos ou pelo par numero e ano. Para VET 60/2019, use {"codigo":12985} ou {"numero":60,"ano":2019}. ' +
     'O par requer uma correspondência única na lista anual. Se enviar codigo junto, precisa coincidir. Confira identificacao no retorno. ' +
-    'resultado traz o objeto da fonte sem invólucros, situação de cada dispositivo e links para PDFs nominais quando publicados. O placar numérico não vem aqui. ' +
+    'resultado traz o objeto da fonte sem invólucros, situação de cada dispositivo e links para PDFs nominais quando publicados. Não deduza o placar dos dispositivos. ' +
+    'Para tipo=materia use codigoMateriaVeto, não o código em materiaVetada. Para tipo=dispositivo use o Codigo do dispositivo. ' +
+    'Na votação nominal, reúna resultado.Votacao por Casa. Confira unidadeResultado e ParteVetada. Registros incluem outros tipos além de Sim e Não. ' +
     'Objeto vazio indica ausência de resultado publicado. total conta a unidade indicada, normalmente dispositivos, e count conta os da página. ' +
     'O tamanho da resposta pode encurtar uma página. Siga argumentosProximaPagina até null. Para listar ou apurar o ano use senado_vetos.',
     {
-      pagina: z.number().int().positive().default(1).describe("Página de dispositivos, a partir de 1"),
-      limite: z.number().int().min(1).max(100).default(100).describe("Até 100 dispositivos por página. Mantenha o limite na continuação."),
-      codigo: z.number().int().positive().optional().describe("Código interno conforme tipo. Para VET 60/2019 o código é 12985. Envie numero e ano se conhecer apenas a identificação pública."),
+      pagina: z.number().int().positive().default(1).describe("Página de registros, a partir de 1"),
+      limite: z.number().int().min(1).max(100).default(100).describe("Até 100 registros por página. Mantenha o limite na continuação."),
+      codigo: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional().describe("Código interno conforme tipo. Para VET 60/2019 o código é 12985. Envie numero e ano se conhecer apenas a identificação pública."),
       numero: z.number().int().positive().optional().describe("Número público do VET com ano, por exemplo 60 para VET 60/2019. Apenas tipo=veto."),
       ano: z.number().int().min(1990).max(2100).optional().describe("Ano do VET junto com numero, por exemplo 2019."),
-      tipo: z.enum(["veto", "materia", "dispositivo"]).optional().default("veto").describe("Define a chave em codigo. Para materia (projeto vetado) e dispositivo, envie apenas o respectivo código."),
+      tipo: z.enum(["veto", "materia", "dispositivo"]).optional().default("veto").describe("Define a chave em codigo. Para materia use codigoMateriaVeto da lista simples. Para dispositivo use o Codigo do dispositivo."),
     },
     async (params) => {
       const { numero, ano, tipo = "veto", pagina, limite } = params;
-      const dica = 'Confira codigo e identificacao em senado_vetos. Para VET 60/2019, use {"codigo":12985} ou {"numero":60,"ano":2019}.';
+      const dica = tipo === "materia"
+        ? "Use o codigoMateriaVeto da lista simples de senado_vetos. O campo materiaVetada identifica o projeto."
+        : tipo === "dispositivo"
+          ? "Use o Codigo do dispositivo em Dispositivos.Dispositivo do resultado por veto ou matéria."
+          : 'Confira codigo e identificacao em senado_vetos. Para VET 60/2019, use {"codigo":12985} ou {"numero":60,"ano":2019}.';
       try {
         let codigo = params.codigo;
         let identificacao: string | null = null;
@@ -909,11 +940,9 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         }
         const path = tipo === "veto" ? `/plenario/resultado/veto/${codigo}` : `/plenario/resultado/veto/${tipo}/${codigo}`;
         const { value, fetchedAt } = await cachedFetchWithMeta(
-          "senado_resultado_veto", { baseUrl, path, identificacao, formato: 3 }, CACHE_ON_DEMAND,
+          "senado_resultado_veto", { baseUrl, path, identificacao, formato: 4 }, CACHE_ON_DEMAND,
           async () => {
-            const bruto = await upstreamFetch(path, {}, baseUrl);
-            // Matéria e dispositivo têm chaves próprias. Só a rota direta pede Veto.Codigo.
-            enxugarResultadoVeto(bruto, tipo === "veto" ? codigo : undefined);
+            const bruto = validarConsultaVeto(await upstreamFetch(path, {}, baseUrl), tipo, codigo);
             const veto = vetoDoResultado(bruto);
             const publicada = veto ? parseVeto(veto).identificacao : null;
             if (veto && identificacao && publicada !== identificacao) {
@@ -926,7 +955,9 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           dataset_id: `${tipo}=${codigo}`, retrieved_at: fetchedAt,
           field_sources: fonteLista ? [fonteLista] : undefined,
         });
-        const parte = paginaDoVeto(value.bruto, pagina, limite);
+        const parte = value.bruto?.ResultadoVetoDispositivoCN
+          ? paginaDispositivo(value.bruto, pagina, limite)
+          : paginaDoVeto(value.bruto, pagina, limite);
         return resultWithProvenance({
           codigo, tipo, identificacao: value.publicada ?? identificacao, limite, ...parte,
           // Fixar o código na continuação permite detectar uma troca de correspondência na lista.
