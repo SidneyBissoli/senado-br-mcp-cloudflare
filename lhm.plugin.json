@@ -27296,7 +27296,7 @@
         "additionalProperties": false,
         "properties": {
           "filtro": {
-            "description": "Busca textual sobre qualquer campo da linha; count 0 se nada casar",
+            "description": "Busca nos valores da linha. Ignora caixa e distingue acentos.",
             "type": "string"
           },
           "limite": {
@@ -27746,7 +27746,7 @@
         "additionalProperties": false,
         "properties": {
           "filtro": {
-            "description": "Busca textual sobre sigla/descrição; count 0 se nada casar",
+            "description": "Busca nos valores da linha. Ignora caixa e distingue acentos.",
             "type": "string"
           },
           "limite": {
