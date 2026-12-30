@@ -695,7 +695,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         if (invalida) return invalida;
         const data = escopo === "mes" ? params.data.slice(0, 6) + "01" : params.data;
         if (params.panorama && (escopo !== "mes" || params.integra))
-          return toolError("Use panorama apenas com escopo=mes e sem integra.", "contrato");
+          return toolError("O panorama exige escopo=mes e não aceita integra=true.", "contrato");
         const path = escopo === "cn"
           ? `/plenario/resultado/cn/${data}`
           : escopo === "mes"
