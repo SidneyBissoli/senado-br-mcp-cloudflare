@@ -9,7 +9,7 @@
 
 import { filtrarPorValores } from "../utils/filtro-valores.js";
 import type { SenadoToolHost } from "../tool-host.js";
-import { paginarComProjecao } from "../utils/paginar-tamanho.js";
+import { paginarComProjecao, paginarPorTamanho } from "../utils/paginar-tamanho.js";
 import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
 import { cachedFetchWithMeta } from "../cache/manager.js";
@@ -19,6 +19,23 @@ import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
 import { codigoPositivo, toolError, errorFrom, buildParams, ensureArray, normalizeText } from "../utils/validation.js";
 import { derivadoSe, provenanceFor, resultWithProvenance } from "../utils/provenance.js";
 import { CACHE_SEMI_STATIC, CACHE_ON_DEMAND } from "../types.js";
+
+/** Em 2412 a API repetiu os mesmos 135 documentos nos 132 pagamentos.
+ * Guarde o vetor uma vez somente se todo o conteúdo e a ordem coincidirem.
+ * A chave da seção separa a representação interna do formato anterior. */
+function guardarSecao(itens: any[], pagamentos: boolean) {
+  const comuns = itens[0]?.documentos_fiscais;
+  if (pagamentos && itens.length > 1 && Array.isArray(comuns) && comuns.length) {
+    const json = JSON.stringify(comuns);
+    if (itens.every(item => JSON.stringify(item?.documentos_fiscais) === json)) {
+      return {
+        itens: itens.map(({ documentos_fiscais: _docs, ...resto }) => resto),
+        comuns,
+      };
+    }
+  }
+  return { itens };
+}
 
 /** Parse a contract / ata / nota de empenho list item (snake_case). */
 export function parseContrato(c: any) {
@@ -291,12 +308,12 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
   // Q2. senado_contratacao_detalhe
   server.tool(
     "senado_contratacao_detalhe",
-    "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, total, count, pagina, aviso?, itens }` com os registros brutos da seção (campos conforme a API administrativa), paginados por `limite` (padrão 100, máx. 300) e `pagina` — `count < total` indica truncagem; em seção sem registros, confira `existencia`. Com a contratação confirmada, total zero indica seção vazia. Se a lista não confirmar o ID, a existência fica indeterminada, com total nulo e aviso. A lista não informa o valor global. No detalhe, confira os campos preenchidos. Em `garantias`, `valor` indica o valor garantido. Em `pagamentos`, `valor_cobrado` indica a cobrança, quando publicada. Em `aditivos`, `valor` se refere ao termo aditivo. Nenhum desses campos comprova pagamento efetivo ou valor global. Ausência ou nulo não significa zero. Para contratos, obtenha o `id` via `senado_contratos`.",
+    "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, total, count, pagina, aviso?, itens }` com os registros brutos da seção (campos conforme a API administrativa), paginados por `limite` (padrão 100, máx. 300) e `pagina`. O tamanho pode reduzir a página. Siga `proximaPagina` com o mesmo limite até null, mesmo com count zero. Total conta registros da fonte. Use `primeiroRegistro` e `trecho.inicio` para reunir documentos fiscais, contando cada cobrança uma vez. Se houver `fragmento`, concatene o texto em ordem e leia o JSON do registro. Em seção sem registros, confira `existencia`. Com a contratação confirmada, total zero indica seção vazia. Se a lista não confirmar o ID, a existência fica indeterminada, com total nulo e aviso. A lista não informa o valor global. No detalhe, confira os campos preenchidos. Em `garantias`, `valor` indica o valor garantido. Em `pagamentos`, `valor_cobrado` indica a cobrança, quando publicada. Em `aditivos`, `valor` se refere ao termo aditivo. Nenhum desses campos comprova pagamento efetivo ou valor global. Ausência ou nulo não significa zero. Para contratos, obtenha o `id` via `senado_contratos`.",
       {
         id: z.number().int().positive().describe("ID da contratação (campo 'id' das listas de contratos/atas/empenhos)"),
         tipo: z.enum(["contratos", "atas_registro_preco", "notas_empenho"]).optional().default("contratos").describe("contratos = contrato firmado (padrão); atas_registro_preco = compromisso de preços p/ compras futuras; notas_empenho = reserva orçamentária do gasto"),
         secao: z.enum(["itens", "pagamentos", "garantias", "aditivos", "acionamentos"]).describe("Aspecto a detalhar: itens/pagamentos/garantias (qualquer tipo); aditivos (só contratos); acionamentos (só atas_registro_preco)"),
-        limite: z.number().int().min(1).max(300).optional().default(100).describe("Máximo de itens por página (padrão 100, máx. 300); count < total sinaliza corte"),
+        limite: z.number().int().min(1).max(300).optional().default(100).describe("Máximo de itens por página (padrão 100, máx. 300). Siga proximaPagina com o mesmo limite"),
         pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
       },
     async (params) => {
@@ -312,19 +329,23 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
         } else {
           path = `/contratacoes/${tipo}/${params.id}/${params.secao}`;
         }
-        const { value: todos, fetchedAt } = await cachedFetchWithMeta(
+        const { value: secao, fetchedAt } = await cachedFetchWithMeta(
           "senado_contratacao_detalhe",
-          { admBaseUrl, tipo, id: params.id, secao: params.secao, formato: 2 },
+          { admBaseUrl, tipo, id: params.id, secao: params.secao, formato: 3 },
           CACHE_ON_DEMAND,
           // `empty` sobrescreve o `absent` que `admFetch` passou a usar em
           // 24/09/2026: aqui o 404 é mesmo ambíguo (ver `paiExiste`), e quem
           // desfaz a ambiguidade é a conferência do pai, logo abaixo.
           async () => {
             const dados = await admFetch(path, {}, admBaseUrl, { on404: "empty" });
-            return colecaoOficial(dados, [""], "detalhe da contratação", item =>
+            const itens = colecaoOficial(dados, [""], "detalhe da contratação", item =>
               codigoPositivo(item.id) !== null || camposDaSecao[params.secao].some(campo => campo in item));
+            return guardarSecao(itens, params.secao === "pagamentos");
           },
         );
+        const todos = secao.comuns
+          ? secao.itens.map(item => ({ ...item, documentos_fiscais: secao.comuns }))
+          : secao.itens;
         // Só uma seção sem registros exige conferir a lista-pai. Uma página
         // além do fim de uma seção preenchida não precisa dessa leitura.
         const existencia = todos.length ? "confirmada" : await paiExiste(tipo, params.id, admBaseUrl);
@@ -342,7 +363,10 @@ export function registerContratacoesTools(server: SenadoToolHost, admBaseUrl: st
             total: null, count: null, pagina: params.pagina ?? 1, itens: [],
           }, prov);
         }
-        const { itens: daPagina, ...pagina } = paginar(todos, params.limite ?? 100, params.pagina ?? 1, "registros");
+        // Os documentos fiscais aninhados podem exceder o limite até com poucos pagamentos.
+        const { itens: daPagina, ...pagina } = paginarPorTamanho(
+          todos, params.limite ?? 100, params.pagina ?? 1, "registros", "documentos_fiscais",
+        );
         return resultWithProvenance({
           ...identificacao, existencia,
           ...pagina,
