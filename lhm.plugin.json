@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "6.6.2",
+  "version": "6.6.3",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -22247,6 +22247,7 @@
             "description": "Omita na leitura comum. Se textoAbreviado, copie um objeto de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false.",
             "properties": {
               "campo": {
+                "description": "Nome do campo de texto abreviado cuja íntegra será recuperada.",
                 "enum": [
                   "ementa",
                   "resultado",
@@ -22256,11 +22257,13 @@
                 "type": "string"
               },
               "codigoSessao": {
+                "description": "Código da sessão indicado em abreviados.",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991,
                 "type": "integer"
               },
               "item": {
+                "description": "Posição do item na sessão completa, a partir de 1. Copie o valor de abreviados.",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991,
                 "type": "integer"
