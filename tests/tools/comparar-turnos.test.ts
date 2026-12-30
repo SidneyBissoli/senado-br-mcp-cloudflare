@@ -40,5 +40,7 @@ for (const perfil of ["full", "openai-app"] as const) {
 it("separa do agrupamento o rótulo para apresentação", () => {
   expect(nomeExibicao("Loja 24 00000000000")).toBe("Loja 24");
   expect(nomeExibicao("Empresa 2001")).toBe("Empresa 2001");
+  expect(nomeExibicao("Loja (***.000.000-**)")).toBe("Loja");
+  expect(nomeExibicao("00.000.000/0000-00 Loja 24")).toBe("Loja 24");
   expect(nomeExibicao("000.***.***-00")).toBeNull();
 });

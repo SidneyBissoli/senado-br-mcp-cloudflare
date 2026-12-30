@@ -3,20 +3,27 @@ import { corpo, fonteLocal } from "../support/fonte-local.js";
 import { parseSessaoResultado } from "../../src/tools/plenario.js";
 
 for (const perfil of ["full", "openai-app"] as const) describe(perfil, () => {
-  const { chamar, urls } = fonteLocal(perfil, true);
-  it("reúne o mês sem inventar um fim de cobertura nem refazer a leitura da origem", async () => {
+  const { chamar, recusar, urls } = fonteLocal(perfil);
+  it("recusa combinações inválidas antes de consultar a origem", async () => {
+    const base = { data: "20261201", panorama: true };
+    await recusar("resultado_plenario", base, /Omita o campo integra/);
+    await recusar("resultado_plenario", { ...base, escopo: "mes",
+      integra: { codigoSessao: 609730, item: 1, campo: "resultado" } }, /Omita o campo integra/);
+  });
+  it("reúne o mês sem inventar cobertura e reduz leituras com cache frio", async () => {
     const bruto = corpo("resultado_plenario-mes-20261201");
     const conjuntos = [];
     for (const panorama of [false, true]) {
-      let args: any = { data: "20261202", escopo: "mes", panorama, limite: 4 };
+      let args: any = { data: "20261202", escopo: "mes", panorama, limite: 10 };
       const sessoes = [];
-      let bytes = 0;
+      let bytes = 0, leituras = 0;
       for (let pagina = 1; args; pagina++) {
         expect(pagina).toBeLessThan(10);
         const r = await chamar("resultado_plenario", args, () => bruto);
         expect(r).toMatchObject({ total: 10, sessoesSemItensOmitidas: 24, pagina,
           mesCivil: { inicio: "2026-12-01", fim: "2026-12-31", porCasa: { SF: 9, CN: 1 } } });
-        bytes += JSON.stringify(r).length;
+        bytes += new TextEncoder().encode(JSON.stringify(r)).length;
+        leituras += urls.length;
         sessoes.push(...r.sessoes);
         args = r.argumentosProximaPagina;
         if (args && panorama) expect(args.panorama).toBe(true);
@@ -27,11 +34,11 @@ for (const perfil of ["full", "openai-app"] as const) describe(perfil, () => {
       expect(pln).toMatchObject({ casasDecisoras: ["CD", "SF"], encaminhamento: "O PLN vai à sanção." });
       expect(pln.resultado).toContain("substitutivo da CMO com adendo");
       if (panorama) expect(pln.ementa).toBeUndefined();
-      conjuntos.push({ bytes, textos: itens.map(i => [i.codigoMateria, i.resultado]) });
+      conjuntos.push({ bytes, leituras, textos: itens.map(i => [i.codigoMateria, i.resultado]) });
     }
     expect(conjuntos[1].textos).toEqual(conjuntos[0].textos);
     expect(conjuntos[1].bytes).toBeLessThan(conjuntos[0].bytes);
-    expect(urls).toHaveLength(1);
+    expect(conjuntos.map(c => c.leituras)).toEqual([4, 2]);
   });
 });
 

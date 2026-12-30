@@ -51,7 +51,8 @@ const MAX_GRUPOS_CEAPS = 50;
 /** Só a apresentação. A identidade e a soma continuam a usar a chave original. */
 export function nomeExibicao(nome: string | null) {
   if (!nome) return null;
-  const limpo = nome.replace(/(?:^|\s)(?:\d{11}|\d{14}|\d{3}\.[\d*]{3}\.[\d*]{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\*{6}\d{2})(?=\s|$)/g, " ").trim();
+  const documento = /(?:^|\s)\(?(?:[\d*]{11}|[\d*]{14}|[\d*]{3}\.[\d*]{3}\.[\d*]{3}-[\d*]{2}|[\d*]{2}\.[\d*]{3}\.[\d*]{3}\/[\d*]{4}-[\d*]{2})\)?(?=\s|$)/g;
+  const limpo = nome.replace(documento, " ").trim();
   return limpo || null;
 }
 
