@@ -8,6 +8,7 @@
  * except /autor/lista/atual which still returns a legacy PascalCase wrapper.
  */
 
+import { filtrarTabela } from "../utils/filtro-valores.js";
 import { lerAutoriaResumo } from "../utils/autoria-resumo.js";
 import { autoriaDetalhe } from "../utils/autoria-detalhe.js";
 import { paginar } from "../utils/paginar.js";
@@ -555,11 +556,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
           CACHE_STATIC,
           () => upstreamFetch(path, {}, baseUrl),
         );
-        let linhas = ensureArray(response);
-        if (params.filtro) {
-          const f = params.filtro.toLowerCase();
-          linhas = linhas.filter((l: any) => JSON.stringify(l).toLowerCase().includes(f));
-        }
+        const linhas = filtrarTabela(ensureArray(response), params.filtro);
         const limite = params.limite ?? 200;
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `tabela=${params.tabela}`,

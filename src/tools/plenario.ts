@@ -8,6 +8,7 @@
  * camelCase orientacaoBancada endpoint.
  */
 
+import { filtrarTabela } from "../utils/filtro-valores.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { colecaoOficial, RootNotFoundError } from "../utils/upstream-parse.js";
 import { lerVotacaoDispositivo, paginaDispositivo } from "./veto-dispositivo.js";
@@ -1045,11 +1046,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           CACHE_STATIC,
           () => upstreamFetch(path, {}, baseUrl),
         );
-        let linhas = tabelaPlenario(response, params.tabela);
-        if (params.filtro) {
-          const f = params.filtro.toLowerCase();
-          linhas = linhas.filter((l: any) => JSON.stringify(l).toLowerCase().includes(f));
-        }
+        const linhas = filtrarTabela(tabelaPlenario(response, params.tabela), params.filtro);
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           dataset_id: `tabela=${params.tabela}`, retrieved_at: fetchedAt,
         });
