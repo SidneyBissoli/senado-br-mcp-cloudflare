@@ -143,6 +143,10 @@ export function parseSessaoAgenda(s: any) {
 
 /** Parse a session from a plenary result response. */
 export function parseSessaoResultado(s: any) {
+  return projetarSessao(s, false);
+}
+
+function projetarSessao(s: any, panorama: boolean) {
   const numero = s.numeroSessao ?? s.NumeroSessao;
   return {
     codigoSessao: safeInt(s.codigoSessao || s.CodigoSessao),
@@ -158,13 +162,19 @@ export function parseSessaoResultado(s: any) {
       return {
         codigoMateria: safeInt(i.codigoMateria || i.CodigoMateria) || null,
         identificacao: i.DescricaoIdentificacaoMateria || (i.identificacao || i.Identificacao || "").trim() || null,
-        ementa: i.ementaPapeleta || i.ementa || i.Ementa || null,
+        ementa: panorama ? undefined : i.ementaPapeleta || i.ementa || i.Ementa || null,
         resultado,
-        ...extrairDeliberacao(resultado),
-        parecer: typeof (i.parecer ?? i.Parecer) === "string" ? (i.parecer ?? i.Parecer).trim() : null,
+        ...extrairDeliberacao(resultado, (s.siglaCasa || s.SiglaCasa || s.Casa) === "CN"),
+        parecer: !panorama && typeof (i.parecer ?? i.Parecer) === "string" ? (i.parecer ?? i.Parecer).trim() : panorama ? undefined : null,
       };
     }),
   };
+}
+
+function fimDoMesCivil(data: string) {
+  const dia = new Date(paraISO(data));
+  dia.setUTCMonth(dia.getUTCMonth() + 1, 0);
+  return dia.toISOString().slice(0, 10);
 }
 
 type SessaoResultado = ReturnType<typeof parseSessaoResultado>;
@@ -667,13 +677,14 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
   // F2. senado_resultado_plenario
   server.tool(
     "senado_resultado_plenario",
-    "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao` (null sem número válido na fonte), `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`." +
+    "Para o balanço mensal use escopo=mes e panorama=true. mesCivil delimita o calendário, porCasa conta sessões com itens, sem comissões. Leia todas as páginas. Confira casasDecisoras quando houver prova textual. Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao` (null sem número válido na fonte), `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`." +
       (server.toolProfile === "openai-app" ? " A orientação de bancada exige o perfil completo."
         : " Para orientação de bancada use `senado_orientacao_bancada`."),
     {
       data: z.string().regex(/^\d{8}$/).describe("Data da sessão (YYYYMMDD); para escopo=mes, qualquer dia do mês"),
       escopo: z.enum(["sf", "cn", "mes"]).optional().default("sf").describe("sf = Senado no dia; cn = Congresso no dia; mes = mês civil da data, com sessões do Senado (SF) e conjuntas (CN) disponíveis"),
       limite: z.number().int().min(1).max(15).optional().default(10).describe("Máximo de sessões por página, sujeito ao tamanho da resposta (padrão 10, máx. 15)"),
+      panorama: z.boolean().optional().describe("Para o mês, use true. Preserva resultados e omite ementas e pareceres. Não combine com integra."),
       integra: consultaIntegra.optional().describe("Omita na leitura comum. Se textoAbreviado, copie um objeto de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false."),
       pagina: z.number().int().min(1).optional().default(1).describe("Página de sessões (padrão 1). Siga proximaPagina com o mesmo limite até null, mesmo se count=total. Conte cada sessão uma vez."),
     },
@@ -683,6 +694,8 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
         const invalida = recusarDataInvalida(params.data);
         if (invalida) return invalida;
         const data = escopo === "mes" ? params.data.slice(0, 6) + "01" : params.data;
+        if (params.panorama && (escopo !== "mes" || params.integra))
+          return toolError("Use panorama apenas com escopo=mes e sem integra.", "contrato");
         const path = escopo === "cn"
           ? `/plenario/resultado/cn/${data}`
           : escopo === "mes"
@@ -692,7 +705,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
           "senado_resultado_plenario", { path }, CACHE_ON_DEMAND,
           () => upstreamFetch(path, {}, baseUrl),
         );
-        const sessoes = extractSessoesResultado(response).map(parseSessaoResultado);
+        const sessoes = extractSessoesResultado(response).map(s => projetarSessao(s, params.panorama === true));
         const prov = provenanceFor("SENADO_LEGIS", baseUrl, path, {
           reference_period: escopo === "mes" ? carimboDoMes(data) : carimboDoDia(data),
           retrieved_at: fetchedAt,
@@ -704,16 +717,28 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
             argumentosProximaPagina: parte.temMais ? { ...params, pagina: parte.proximaPagina } : null,
           }, prov);
         }
+        const porCasa: Record<string, number> = {};
+        if (escopo === "mes") for (const s of sessoes) {
+          if (!s.itens.length) continue;
+          const chave = s.casa === "SF" || s.casa === "CN" ? s.casa : "outraOuDesconhecida";
+          porCasa[chave] = (porCasa[chave] ?? 0) + 1;
+        }
         const pagina = paginarResultado(sessoes, escopo, params.limite ?? 10, params.pagina ?? 1);
         const notas = [
           escopo === "mes" && "O servidor contou e omitiu as sessões sem itens na resposta mensal.",
-          pagina.sessoes.some(s => s.itens.some(i => i.turnos || i.encaminhamento)) &&
-            "Turnos, placares e encaminhamento são extraídos de trechos explícitos do resultado publicado.",
+          pagina.sessoes.some(s => s.itens.some(i => i.turnos || i.encaminhamento || i.casasDecisoras)) &&
+            "Casas, turnos, placares e encaminhamento são extraídos de trechos explícitos do resultado publicado.",
         ].filter(Boolean).join(" ");
         return resultWithProvenance({
-          data, escopo, ...pagina,
+          data, escopo,
+          ...(escopo === "mes" && { mesCivil: {
+            inicio: paraISO(data), fim: fimDoMesCivil(data),
+            referencia: hojeEmBrasilia(), porCasa,
+          } }),
+          ...(params.panorama && { panorama: true, camposOmitidos: ["ementa", "parecer"] }),
+          ...pagina,
           argumentosProximaPagina: pagina.temMais
-            ? { data: params.data, escopo, limite: params.limite ?? 10, pagina: pagina.proximaPagina } : null,
+            ? { data: params.data, escopo, ...(params.panorama && { panorama: true }), limite: params.limite ?? 10, pagina: pagina.proximaPagina } : null,
         }, notas ? derivado(prov, notas) : prov);
       } catch (e) {
         return errorFrom(e, "Erro ao obter resultado do plenário");

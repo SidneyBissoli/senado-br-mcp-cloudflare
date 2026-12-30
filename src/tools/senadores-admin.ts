@@ -48,6 +48,13 @@ export const valorCeaps = (d: any): number =>
 const centavos = (d: any) => Math.round(valorCeaps(d) * 100);
 
 const MAX_GRUPOS_CEAPS = 50;
+/** Só a apresentação. A identidade e a soma continuam a usar a chave original. */
+export function nomeExibicao(nome: string | null) {
+  if (!nome) return null;
+  const limpo = nome.replace(/(?:^|\s)(?:\d{11}|\d{14}|\d{3}\.[\d*]{3}\.[\d*]{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\*{6}\d{2})(?=\s|$)/g, " ").trim();
+  return limpo || null;
+}
+
 const criterioFornecedor = "Os filtros, inclusive o de grafia do fornecedor, são aplicados antes do agrupamento. Agrupamento por CPF/CNPJ, com a primeira grafia como rótulo. Para documento mascarado com asteriscos, o grupo usa a máscara e a grafia, sem distinguir maiúsculas de minúsculas ou espaços nas pontas. Se a máscara tiver várias grafias, os números dos grupos só valem nesta consulta. Sem documento, agrupa pela grafia exata sem espaços nas pontas. Registros sem ambos ficam juntos. Máscaras e grafias não identificam pessoas de forma inequívoca.";
 
 const documento = (d: any) => String(d.cpfCnpj ?? "").replace(/[.\/\s-]/g, "");
@@ -171,7 +178,7 @@ export function estatisticasCeaps(
     const grupos = maiores.map(g => {
       const e = computarEstatisticas(valores.get(g.id)!, valorCeaps, { topN: 0 }) as Estatisticas;
       // Mantém a chave de agrupamento separada do nome, sem repetir documentos nos rankings.
-      return { grupo: g.fornecedor ?? "(sem fornecedor)", ...arredondarEstatisticas(e), soma: g.soma / 100 };
+      return { nomeExibicao: nomeExibicao(g.fornecedor), grupo: g.fornecedor ?? "(sem fornecedor)", ...arredondarEstatisticas(e), soma: g.soma / 100 };
     });
     return {
       criterioFornecedor, agrupadoPorRotulo: "fornecedor", totalGrupos: todos.length, grupos,
@@ -214,7 +221,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
   // O1. senado_ceaps
   server.tool(
     "senado_ceaps",
-    "Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
+    "Para omitir documentos no ranking de fornecedores, use apenas nomeExibicao e valores. Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
     {
       ano: z.number().int().min(2008).max(2100).describe("Ano das despesas"),
       modo: z.enum(["por-senador", "por-tipo", "por-mes", "por-fornecedor", "detalhe"]).optional().default("por-senador").describe("Agregação ou detalhe (padrão: por-senador). Ignorado quando estatisticas=true"),
@@ -292,7 +299,7 @@ export function registerSenadoresAdminTools(server: SenadoToolHost, admBaseUrl: 
             modo === "por-tipo" ? agregarCeaps(filtrado, (d) => d.tipoDespesa || "(sem tipo)")
             : modo === "por-mes" ? agregarCeaps(filtrado, (d) => d.mes ?? 0).sort((a: any, b: any) => Number(a.chave) - Number(b.chave))
             : modo === "por-fornecedor" ? fornecedoresCeaps(filtrado).map(g => ({
-                chave: g.chave, fornecedor: g.fornecedor, total: g.soma / 100, despesas: g.quantidade,
+                nomeExibicao: nomeExibicao(g.fornecedor), chave: g.chave, fornecedor: g.fornecedor, total: g.soma / 100, despesas: g.quantidade,
               }))
             : agregarCeaps(filtrado, (d) => d.codSenador ?? 0, (d) => ({ senador: d.nomeSenador || null }));
           const { itens, ...pagina } = paginar(agregado, limite, numPagina, "grupos");

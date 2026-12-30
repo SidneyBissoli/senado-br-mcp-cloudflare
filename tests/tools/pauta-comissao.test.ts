@@ -20,6 +20,9 @@ describe.each(["full", "openai-app"] as const)("Reunião de comissão em %s", pe
         data: "2026-12-08", totalItensPauta: 12, totalMateriasDistintas: 12, itensSemCodigoMateria: 0,
         itensComResultado: 12, itensApreciados: 8, provenance: { derived: true },
       });
+      expect(r).toMatchObject({ itensAdiados: 3, vistasConcedidas: 1 });
+      const reqs = r.partes[0].itens.filter((i: any) => i.especie === "REQ");
+      expect(reqs.map((i: any) => i.mencoesNaEmenta[0].materia)).toEqual(["PL 3517/2024", "PL 3517/2024", "PL 1361/2025"]);
       expect(r.itensPorEspecie).toEqual({ PL: 8, PLP: 1, REQ: 3 });
       expect(r.itensPorEstado).toEqual({ aprovado: 3, aprovado_com_emendas: 1, relatorio_aprovado: 3,
         apresentacao_aprovada: 1, adiado: 3, vista_concedida: 1 });

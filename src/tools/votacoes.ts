@@ -7,6 +7,7 @@
  * (janela por ano/mês via dataInicio/dataFim) e votacoes_recentes (parâmetro `dias`).
  */
 
+import { compararTurnos } from "./comparar-turnos.js";
 import type { SenadoToolHost } from "../tool-host.js";
 import { paginar } from "../utils/paginar.js";
 import { z } from "zod";
@@ -242,10 +243,11 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
   // D4. senado_votos_materia (migrated to v3 /votacao?codigoMateria — legacy endpoint deprecated)
   server.tool(
     "senado_votos_materia",
-    "Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
+    "Para comparar os dois turnos nominais de uma PEC, use compararTurnos=true. Leia comparacao na primeira página, null se não houver par inequívoco e público. Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
     {
       ...paginaDeVotos,
       codigoMateria: z.number().int().positive().describe("Código único da matéria"),
+      compararTurnos: z.boolean().optional().describe("Compara por código parlamentar sem exigir incluirVotos. Ausência de registro não é abstenção."),
       incluirVotos: z.boolean().optional().default(false).describe("Incluir votos nominais de cada senador"),
     },
     async (params) => {
@@ -264,10 +266,14 @@ export function registerVotacoesTools(server: SenadoToolHost, baseUrl: string) {
           reference_period: votacoes[0]?.data || undefined,
           retrieved_at: fetchedAt,
         });
-        return resultWithProvenance(
-          dadosDeVotacoes(votacoes, params.limite, params.pagina, { codigoMateria: params.codigoMateria }),
-          provenanceDaVotacao(prov, votacoes),
-        );
+        const dados = dadosDeVotacoes(votacoes, params.limite, params.pagina, { codigoMateria: params.codigoMateria });
+        const comparar = params.compararTurnos && params.pagina === 1;
+        if (!comparar) return resultWithProvenance(dados, provenanceDaVotacao(prov, votacoes));
+        const nominais = params.incluirVotos ? votacoes : ensureArray(response).map(v => parseVotacaoItem(v, true));
+        const comparacao = compararTurnos(nominais, params.codigoMateria);
+        return resultWithProvenance({ comparacao, ...dados }, derivadoSe(prov, true,
+          "Comparação de registros nominais dos turnos da PEC pelo código parlamentar." +
+          (votacoes.some(v => v.placarComputado) ? " " + NOTA_DERIVACAO_PLACAR : "")));
       } catch (e) {
         return errorFrom(e, "Erro ao obter votações da matéria");
       }

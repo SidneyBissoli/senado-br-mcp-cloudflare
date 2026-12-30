@@ -483,11 +483,18 @@ export function parseItemPauta(i: any, incluirTextoResultado = false) {
   const sigla = typeof i.doma?.sigla === "string" ? i.doma.sigla.trim().toUpperCase() : "";
   const flag = typeof i.apreciado === "string" ? i.apreciado.trim().toLowerCase() : i.apreciado;
   const apreciado = flag === true || flag === "true" ? true : flag === false || flag === "false" ? false : null;
+  const ementa = i.doma?.ementa || i.ementa || null;
+  // Evidência textual. Não criar um vínculo formal pelo simples encontro na pauta.
+  const mencoes = sigla === "REQ" && typeof ementa === "string"
+    ? Array.from(ementa.matchAll(/\b(PLP|PLS|PLC|PL|PEC|PDL|PRS|MPV|PLN)\s*(\d{1,7})\s*\/\s*(\d{4})\b/gi),
+        m => ({ materia: m[1].toUpperCase() + " " + m[2] + "/" + m[3], trecho: m[0] }))
+    : [];
   const estadoResultado = estadoPauta(resultado, texto, i.siglaResultado, i.situacao?.descricaoTipoResultado);
   return {
     identificacao: i.nome || i.nomeFormatadoComOrdem || i.descricao || null,
     especie: /^[A-Z]{2,12}$/.test(sigla) ? sigla : null,
-    ementa: i.doma?.ementa || i.ementa || null,
+    ementa,
+    ...(mencoes.length && { mencoesNaEmenta: mencoes }),
     autoria: i.doma?.autoria || null,
     relatoria: i.siglaRelatorio || i.relatorio || null,
     resultado,
@@ -539,7 +546,8 @@ function pautaDaReuniao(re: any, incluirTextoResultado: boolean) {
     };
   });
   return {
-    totalItensPauta, itensPorEspecie, itensPorEstado, itensComResultado, itensApreciados,
+    totalItensPauta, itensApreciados, itensAdiados: itensPorEstado.adiado ?? 0,
+    vistasConcedidas: itensPorEstado.vista_concedida ?? 0, itensPorEspecie, itensPorEstado, itensComResultado,
     totalMateriasDistintas: itensSemCodigoMateria ? null : materias.size, itensSemCodigoMateria, partes,
   };
 }
@@ -726,7 +734,7 @@ export function registerComissoesTools(server: SenadoToolHost, baseUrl: string) 
   // E6. senado_reuniao_comissao
   server.tool(
     "senado_reuniao_comissao",
-    "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Confira objetoDecisao e atoDecisao em cada item. Se nulos, leia o resultado sem presumir aprovação. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
+    "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. Confira totalItensPauta, itensApreciados, itensAdiados e vistasConcedidas. Em REQ, mencoesNaEmenta indica citação textual, sem presumir vínculo formal. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Confira objetoDecisao e atoDecisao em cada item. Se nulos, leia o resultado sem presumir aprovação. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
     {
       codigoReuniao: z
         .number()

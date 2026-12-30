@@ -1392,7 +1392,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
       'Use ordenarPor="total", "sim" ou "nao" e limite de 1 a 100. Ao mudar pagina, mantenha filtros, ordenação e limite. ' +
       "O status Descontinuado vem do arquivo. Para as consultas em tramitação mais votadas, use senado_ecidadania_consultas_analise com modo=volume e status=aberta. " +
       "Retorna total de matérias após os filtros, count, pagina, aviso, referencePeriod e consultas. Cada matéria traz id, materia, ementa, autoria, votosSim, votosNao e totalVotos nacionais, " +
-      "votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Por código de matéria, reconciliacaoUf compara as 27 UFs e os códigos adicionais com o nacional da mesma referência. A ausência de uma UF não comprova zero votos.",
+      "votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Por código, cite a data em resumoVotos.referencePeriod, não a coleta. reconciliacaoUf compara as 27 UFs e os códigos adicionais com o nacional da mesma referência. A ausência de uma UF não comprova zero votos.",
     {
       ordenarPor: z.enum(["total", "sim", "nao"]).optional().default("total").describe("Métrica do ranking. Padrão total de votos."),
       ordem: z.enum(["asc", "desc"]).optional().default("desc").describe("Direção do ranking. Padrão desc."),
@@ -1437,7 +1437,12 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const daPagina = c3 ? await c3.completar(fatia as Parameters<typeof c3.completar>[0]) : fatia;
         const out = daPagina.map((v) => {
           conferirVotosHistoricos(v);
-          const item = codigo === undefined ? v : { ...v, reconciliacaoUf: reconciliarVotos(v) };
+          const item = codigo === undefined ? v : {
+            resumoVotos: { referencePeriod: v.referencePeriod ?? null,
+              brasil: { sim: v.votosSim, nao: v.votosNao },
+              ...(uf && { uf, recorte: { sim: v.votosPorUf[uf].sim, nao: v.votosPorUf[uf].nao } }) },
+            reconciliacaoUf: reconciliarVotos(v), ...v,
+          };
           if (!uf) return item;
           const u = v.votosPorUf[uf]!;
           return { ...item, recorteUf: { uf, votosSim: u.sim, votosNao: u.nao, totalVotos: contagemDeVotos(totalDaUf(u)) } };

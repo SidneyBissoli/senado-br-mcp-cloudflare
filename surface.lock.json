@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "6.5.2",
-    "sha256": "abe4f9362825dd2860164ce381f514621b64a57e3a372bf41f567cbd041e03c2",
+    "versao": "6.6.0",
+    "sha256": "0c97de481409b4a2d5b5bcb7007f596494188d7d8065a96211660761fffe3de1",
     "conteudo": {
       "full": {
         "initialize": {
@@ -3292,7 +3292,7 @@
               "readOnlyHint": true,
               "title": "Gastos CEAPS (cota parlamentar)"
             },
-            "description": "Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
+            "description": "Para omitir documentos no ranking de fornecedores, use apenas nomeExibicao e valores. Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -7458,7 +7458,7 @@
               "readOnlyHint": true,
               "title": "Votos em consultas por UF"
             },
-            "description": "Acervo histórico de votos das consultas públicas do e-Cidadania por matéria e UF (CSV Arquimedes). Para o DF, envie {\"materia\":\"134775\",\"uf\":\"DF\",\"limite\":1}. O campo materia aceita também o inteiro 134775. Envie texto para preservar zeros iniciais ou buscar por nome ou ementa. Omita uf para o ranking nacional. Com uf, o ranking usa os votos daquele estado e inclui recorteUf. Use ordenarPor=\"total\", \"sim\" ou \"nao\" e limite de 1 a 100. Ao mudar pagina, mantenha filtros, ordenação e limite. O status Descontinuado vem do arquivo. Para as consultas em tramitação mais votadas, use senado_ecidadania_consultas_analise com modo=volume e status=aberta. Retorna total de matérias após os filtros, count, pagina, aviso, referencePeriod e consultas. Cada matéria traz id, materia, ementa, autoria, votosSim, votosNao e totalVotos nacionais, votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Por código de matéria, reconciliacaoUf compara as 27 UFs e os códigos adicionais com o nacional da mesma referência. A ausência de uma UF não comprova zero votos.",
+            "description": "Acervo histórico de votos das consultas públicas do e-Cidadania por matéria e UF (CSV Arquimedes). Para o DF, envie {\"materia\":\"134775\",\"uf\":\"DF\",\"limite\":1}. O campo materia aceita também o inteiro 134775. Envie texto para preservar zeros iniciais ou buscar por nome ou ementa. Omita uf para o ranking nacional. Com uf, o ranking usa os votos daquele estado e inclui recorteUf. Use ordenarPor=\"total\", \"sim\" ou \"nao\" e limite de 1 a 100. Ao mudar pagina, mantenha filtros, ordenação e limite. O status Descontinuado vem do arquivo. Para as consultas em tramitação mais votadas, use senado_ecidadania_consultas_analise com modo=volume e status=aberta. Retorna total de matérias após os filtros, count, pagina, aviso, referencePeriod e consultas. Cada matéria traz id, materia, ementa, autoria, votosSim, votosNao e totalVotos nacionais, votosPorUf (sim e nao por UF), url, origem (csv ou corpus) e coletadoEm. Por código, cite a data em resumoVotos.referencePeriod, não a coleta. reconciliacaoUf compara as 27 UFs e os códigos adicionais com o nacional da mesma referência. A ausência de uma UF não comprova zero votos.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -22336,7 +22336,7 @@
               "readOnlyHint": true,
               "title": "Resultados do plenário"
             },
-            "description": "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao` (null sem número válido na fonte), `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`. Para orientação de bancada use `senado_orientacao_bancada`.",
+            "description": "Para o balanço mensal use escopo=mes e panorama=true. mesCivil delimita o calendário, porCasa conta sessões com itens, sem comissões. Leia todas as páginas. Confira casasDecisoras quando houver prova textual. Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao` (null sem número válido na fonte), `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`. Para orientação de bancada use `senado_orientacao_bancada`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -22400,6 +22400,10 @@
                   "maximum": 9007199254740991,
                   "minimum": 1,
                   "type": "integer"
+                },
+                "panorama": {
+                  "description": "Para o mês, use true. Preserva resultados e omite ementas e pareceres. Não combine com integra.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -23281,7 +23285,7 @@
               "readOnlyHint": true,
               "title": "Detalhar reunião de comissão"
             },
-            "description": "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Confira objetoDecisao e atoDecisao em cada item. Se nulos, leia o resultado sem presumir aprovação. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
+            "description": "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. Confira totalItensPauta, itensApreciados, itensAdiados e vistasConcedidas. Em REQ, mencoesNaEmenta indica citação textual, sem presumir vínculo formal. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Confira objetoDecisao e atoDecisao em cada item. Se nulos, leia o resultado sem presumir aprovação. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -31030,7 +31034,7 @@
               "readOnlyHint": true,
               "title": "Votos de uma matéria"
             },
-            "description": "Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
+            "description": "Para comparar os dois turnos nominais de uma PEC, use compararTurnos=true. Leia comparacao na primeira página, null se não houver par inequívoco e público. Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -31040,6 +31044,10 @@
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
+                },
+                "compararTurnos": {
+                  "description": "Compara por código parlamentar sem exigir incluirVotos. Ausência de registro não é abstenção.",
+                  "type": "boolean"
                 },
                 "incluirVotos": {
                   "default": false,
@@ -32609,7 +32617,7 @@
               "readOnlyHint": true,
               "title": "Gastos CEAPS (cota parlamentar)"
             },
-            "description": "Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
+            "description": "Para omitir documentos no ranking de fornecedores, use apenas nomeExibicao e valores. Despesas dos senadores pela Cota para Exercício da Atividade Parlamentar (CEAPS). A fonte é anual. Confira periodoReferencia (AAAA ou AAAA-MM) e filtrosAplicados (true nos filtros de texto ativos). Para os três maiores fornecedores de janeiro de 2025, use {\"ano\":2025,\"mes\":1,\"estatisticas\":true,\"agruparPor\":\"fornecedor\",\"limiteGrupos\":3}. Os filtros precedem o agrupamento. totalDespesas e valorTotal abrangem todo o recorte. Com estatisticas=true, agruparPor ordena por soma decrescente e traz a distribuição por grupo. Sem agruparPor, topN limita os extremos individuais. Estornos reduzem o total e podem aparecer no mínimo e em bottom. Sem estatísticas, use limite e pagina. total conta grupos em agregado (chave, total e despesas) ou lançamentos em detalhe (data, senador, tipo, fornecedor, documento e valor). Obtenha codSenador em senado_listar_senadores.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -40445,7 +40453,7 @@
               "readOnlyHint": true,
               "title": "Resultados do plenário"
             },
-            "description": "Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao` (null sem número válido na fonte), `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`. A orientação de bancada exige o perfil completo.",
+            "description": "Para o balanço mensal use escopo=mes e panorama=true. mesCivil delimita o calendário, porCasa conta sessões com itens, sem comissões. Leia todas as páginas. Confira casasDecisoras quando houver prova textual. Resultado das sessões plenárias numa data: itens de pauta apreciados, pareceres e resultados. Retorna `{ data, escopo, total, count, pagina, aviso?, sessoes }` — `total` conta as sessões após o filtro e `count` as da página. Com `escopo=mes` use qualquer data do mês civil, por exemplo {\"escopo\":\"mes\",\"data\":\"20261202\"} para dezembro inteiro. Omite sessões sem itens e informa `sessoesSemItensOmitidas`. Distinga sessões do Senado (SF) e conjuntas (CN) por `casa`. Use `argumentosProximaPagina` até null. Se interromper, declare quantas páginas leu de `totalPaginas`. Conte cada sessão uma vez. Sessões muito longas continuam com `primeiroItem` e `totalItens`. Um texto excepcionalmente longo pode vir marcado como abreviado. Cada sessão traz `codigoSessao`, `numeroSessao` (null sem número válido na fonte), `data`, `hora`, `tipo`, `casa` e `itens` (`codigoMateria`, `identificacao`, `ementa`, `resultado`, `parecer` — `resultado`/`parecer` podem vir `null` em itens ainda não deliberados). O texto de `resultado` é a referência. Ao resumir, inclua o último turno e o destino. Confira `sinteseTurnos`, `turnos` (placar nominal ou null) e `encaminhamento` quando explícitos. Campos ausentes não comprovam ausência de votação. Sem sessão na data, `total` é 0 e `sessoes` vem vazio. `escopo`: sf (Senado), cn (Congresso) ou mes (resumo do mês). Para a pauta prévia use `senado_agenda_plenario`. A orientação de bancada exige o perfil completo.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -40509,6 +40517,10 @@
                   "maximum": 9007199254740991,
                   "minimum": 1,
                   "type": "integer"
+                },
+                "panorama": {
+                  "description": "Para o mês, use true. Preserva resultados e omite ementas e pareceres. Não combine com integra.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -40936,7 +40948,7 @@
               "readOnlyHint": true,
               "title": "Detalhar reunião de comissão"
             },
-            "description": "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. No detalhe, totalItensPauta soma partes[].totalItens. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Confira objetoDecisao e atoDecisao em cada item. Se nulos, leia o resultado sem presumir aprovação. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
+            "description": "Detalha uma reunião de comissão por codigoReuniao ou sigla. Só com sigla, escolhe a última realizada nos últimos 14 dias e lista outrasReunioes. Com sigla e data, pede o código se houver várias. Sem registro no dia, encontrada=false e ultimaReuniao se localizada nos 14 dias anteriores. Se precisar continuar, use argumentosReunioesAnteriores em senado_reunioes_comissao e confira diasNaoLidos. Confira totalItensPauta, itensApreciados, itensAdiados e vistasConcedidas. Em REQ, mencoesNaEmenta indica citação textual, sem presumir vínculo formal. itensPorEspecie e itensPorEstado contam ocorrências. Cada item traz identificacao, especie, ementa, autoria, relatoria (proposta), resultado, estadoResultado, apreciado, codigoMateria e idProcesso. Aprovar relatório não equivale a aprovar a matéria. Confira objetoDecisao e atoDecisao em cada item. Se nulos, leia o resultado sem presumir aprovação. Para ler o texto disponível, use incluirTextoResultado=true. Para presença, consulte a ata (urlAta) quando publicada. A API não fornece a lista de presença. Votos nominais (senado_votacao_comissao no perfil completo) e falas (senado_notas_taquigraficas com tipo=reuniao) dão indícios de participação. Obtenha o código em senado_reunioes_comissao ou, no perfil completo, em senado_agenda_comissoes.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -43712,7 +43724,7 @@
               "readOnlyHint": true,
               "title": "Votos de uma matéria"
             },
-            "description": "Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
+            "description": "Para comparar os dois turnos nominais de uma PEC, use compararTurnos=true. Leia comparacao na primeira página, null se não houver par inequívoco e público. Obtém as votações de uma matéria pelo `codigoMateria`. Siga proximaPagina com o mesmo limite. Se houver trecho, reúna votos por código e posição. Só classe=divulgado indica a escolha. Retorna `{ codigoMateria, total, count, votacoes }`, cada item com `data`, `descricao`, `resultado` e placar (`totalSim`/`totalNao`/`totalAbstencao`); com `incluirVotos: true` (padrão false) acrescenta `votos[]` (nome, partido, uf e voto de cada senador). Obtenha o `codigoMateria` via `senado_buscar_materias` ou `senado_obter_materia`.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -43722,6 +43734,10 @@
                   "exclusiveMinimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
+                },
+                "compararTurnos": {
+                  "description": "Compara por código parlamentar sem exigir incluirVotos. Ausência de registro não é abstenção.",
+                  "type": "boolean"
                 },
                 "incluirVotos": {
                   "default": false,

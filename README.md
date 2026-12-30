@@ -8,7 +8,11 @@ Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional,
 
 Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
 
-**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.5.2. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.6.0. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+
+**Panorama e decisões na 6.6.0** — Para o mês civil, envie `{"data":"20261201","escopo":"mes","panorama":true}` em `senado_resultado_plenario`. O modo omite ementas e pareceres, mantém os resultados e usa a mesma origem. Confira `mesCivil.porCasa`, os códigos das sessões e cada página até esgotar a continuação. A última sessão não delimita o período. Declare a janela, as páginas faltantes e o critério de seleção dos destaques. O recorte de Plenário exclui comissões. Confira as Casas que decidiram no texto de cada item.
+
+Para uma PEC, use `compararTurnos=true` em `senado_votos_materia`. A comparação vem na primeira página quando há um par inequívoco. Escolha não publicada, falta e presença sem voto não equivalem a abstenção. Na pauta, `mencoesNaEmenta` indica citação textual. Confira o objeto da decisão e distinga a aprovação de um requerimento da aprovação de sua apresentação. Para votos do e-Cidadania cite a referência do arquivo, separada da coleta. Na CEAPS, quando solicitado, exiba apenas o nome de apresentação e o valor, sem a chave ou documentos.
 
 **Da lista ao detalhe** — Confirme número, ano e órgão antes de abrir o resultado. Em matérias e normas, copie `argumentosDetalhe` quando disponível. Para a PEC 45/2019, use `{"codigoMateria":158930}` em `senado_obter_materia`. Para o VET 60/2019, use `{"numero":60,"ano":2019}` em `senado_resultado_veto`. O código interno desse veto é 12985.
 
@@ -66,7 +70,7 @@ https://mcp.senado.leg.br/transparencia
 
 Use the URL as shown, without adding `/mcp`. Opening it in a browser displays the connection instructions.
 
-The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 6.5.2. Discovery includes `outputSchema` for 12 of 69 tools in the full profile and 6 of 27 in the app profile. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
+The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 6.6.0. Discovery includes `outputSchema` for 12 of 69 tools in the full profile and 6 of 27 in the app profile. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
 
 ### OpenAI / ChatGPT app surface
 
@@ -633,7 +637,7 @@ Each release ships one NDJSON resource per entity (one `HarmonizedRecord` per li
 
 The frozen NDJSON is **not** committed (built from the sovereign D1 corpus on demand); a tagged `dataset-v*` release attaches the tarball + `SHA256SUMS` + `release.json` and archives them on Zenodo.
 
-### Reading results in 6.5.2
+### Reading results in 6.6.0
 
 Use the session code as the identifier in `senado_resultado_plenario`. The ordinal is a positive integer or null. Congress may publish dates and times in words. Daily reports preserve the original text including line breaks. Missing text alone tells you nothing about the outcome. Omit `integra` for ordinary queries and follow `argumentosProximaPagina`. For an abbreviated field, pass the reference from `abreviados` and start at page one.
 

@@ -22,7 +22,7 @@ function placarNominal(linhas: string[], inicio: number) {
   return { sim, nao, abstencao, presidente, total };
 }
 
-export function extrairDeliberacao(texto: string | null) {
+export function extrairDeliberacao(texto: string | null, conjunta = false) {
   if (!texto) return {};
   const linhas = texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const turnos = [];
@@ -44,7 +44,10 @@ export function extrairDeliberacao(texto: string | null) {
   }
   // Uma referência incidental a outra Casa não comprova o destino.
   const ultima = linhas.at(-1);
-  const encaminhamento = ultima && /^A matéria (vai|retorna|segue) (à Câmara dos Deputados|ao Senado Federal|à promulgação|à sanção)\.$/i.test(ultima)
+  const decisoes = linhas.filter(l => /^Resultado da matéria:/i.test(l));
+  const ambas = conjunta && decisoes.length === 1 &&
+    /^Resultado da matéria:\s*Aprovado o projeto, na Câmara dos Deputados e no Senado Federal(?:,|\.)/i.test(decisoes[0]);
+  const encaminhamento = ultima && (/^A matéria (vai|retorna|segue) (à Câmara dos Deputados|ao Senado Federal|à promulgação|à sanção)\.$/i.test(ultima) || (ambas && /^O PLN vai à sanção\.$/i.test(ultima)))
     ? ultima : null;
   // Mostrar a decisão de cada turno e o destino juntos, sem inventar
   // quórum, aprovação definitiva ou um placar quando a linha é ambígua.
@@ -55,6 +58,7 @@ export function extrairDeliberacao(texto: string | null) {
       }).concat(encaminhamento ? [encaminhamento] : []).join(" ")
     : null;
   return {
+    ...(ambas && { casasDecisoras: ["CD", "SF"] }),
     ...(sinteseTurnos && { sinteseTurnos }),
     ...(!ambiguo && turnos.length > 0 && { turnos }),
     ...(encaminhamento && { encaminhamento }),

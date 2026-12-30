@@ -8,7 +8,11 @@ Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional,
 
 Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
 
-**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.5.2. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.6.0. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+
+**Panorama e decisões na 6.6.0** — Para o mês civil, envie `{"data":"20261201","escopo":"mes","panorama":true}` em `senado_resultado_plenario`. O modo omite ementas e pareceres, mantém os resultados e usa a mesma origem. Confira `mesCivil.porCasa`, os códigos das sessões e cada página até esgotar a continuação. A última sessão não delimita o período. Declare a janela, as páginas faltantes e o critério de seleção dos destaques. O recorte de Plenário exclui comissões. Confira as Casas que decidiram no texto de cada item.
+
+Para uma PEC, use `compararTurnos=true` em `senado_votos_materia`. A comparação vem na primeira página quando há um par inequívoco. Escolha não publicada, falta e presença sem voto não equivalem a abstenção. Na pauta, `mencoesNaEmenta` indica citação textual. Confira o objeto da decisão e distinga a aprovação de um requerimento da aprovação de sua apresentação. Para votos do e-Cidadania cite a referência do arquivo, separada da coleta. Na CEAPS, quando solicitado, exiba apenas o nome de apresentação e o valor, sem a chave ou documentos.
 
 [Histórico do DataSenado](https://github.com/DataSenado/senado-br-mcp/commits/master/) · [Status](https://mcp.senado.leg.br/transparencia/status) · [Privacidade](https://mcp.senado.leg.br/transparencia/privacy) · [Termos de uso](https://mcp.senado.leg.br/transparencia/terms)
 
@@ -584,7 +588,7 @@ Cada release entrega um recurso NDJSON por entidade (um `HarmonizedRecord` por l
 
 O NDJSON congelado **não** é commitado (é construído sob demanda a partir do corpus soberano no D1); uma release marcada `dataset-v*` anexa o tarball + `SHA256SUMS` + `release.json` e os arquiva no Zenodo.
 
-### Leitura dos resultados na versão 6.5.2
+### Leitura dos resultados na versão 6.6.0
 
 Em `senado_resultado_plenario`, use o código da sessão para identificar a reunião. O número é um inteiro positivo ou nulo quando a origem não informa um ordinal válido. O Congresso pode fornecer data e hora por extenso. A leitura diária preserva o teor do resultado, inclusive espaços e quebras. Ausência de texto não prova ausência de deliberação. Omita `integra` na leitura comum e siga `argumentosProximaPagina`. Se houver indicação de abreviação, use o objeto indicado em `abreviados` e leia a íntegra a partir da primeira página.
 
