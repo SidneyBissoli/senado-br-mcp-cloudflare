@@ -1,8 +1,8 @@
 {
   "$comentario": "Impressão digital da superfície (@sbissoli/mcp-surface). Não editar à mão: `npm run surface:lock` regrava, e só aceita superfície nova sob versão nova.",
   "declarada": {
-    "versao": "6.6.0",
-    "sha256": "0c97de481409b4a2d5b5bcb7007f596494188d7d8065a96211660761fffe3de1",
+    "versao": "6.6.1",
+    "sha256": "084c10c4425ce451907121770c0c348ba71fbdfc6b0205be414c7bf332ff408d",
     "conteudo": {
       "full": {
         "initialize": {
@@ -6075,7 +6075,7 @@
               "readOnlyHint": true,
               "title": "Discursos de um senador"
             },
-            "description": "Lista pronunciamentos ou apartes de um senador. Sem período, discursos abrange apenas os últimos 30 dias e apartes, todo o histórico. Discursos com período são lidos ano a ano. Confira periodosNaoLidos antes de usar total. A unidade identifica o que foi contado e porTipoUsoPalavra separa categorias antes da paginação. O tipo Discurso é só uma delas. Copie argumentosProximaPagina até null, preservando o limite. trecho indica posições inclusivas a partir de 1. Partido e UF são os da data da fala, quando disponíveis. Obtenha codigoSenador em senado_listar_senadores, use codigo em senado_discurso_texto e codigoSessao como id em senado_notas_taquigraficas. Para todos os senadores no Plenário use senado_discursos_plenario.",
+            "description": "Lista pronunciamentos ou apartes de um senador. Sem período, discursos abrange apenas os últimos 30 dias e apartes, todo o histórico. Discursos com período são lidos ano a ano. Confira periodosNaoLidos antes de usar total. A unidade identifica o que foi contado e porTipoUsoPalavra separa categorias antes da paginação. O tipo Discurso é só uma delas. Copie argumentosProximaPagina até null, preservando o limite. trecho indica posições inclusivas a partir de 1. Em apartes, codigoSenador e nomeAparteante identificam quem fez a intervenção. nomeParlamentar e codigoParlamentar identificam o orador principal, a quem se referem o resumo e a íntegra. Partido e UF são os da data da fala, quando disponíveis. Obtenha codigoSenador em senado_listar_senadores, use codigo em senado_discurso_texto e codigoSessao como id em senado_notas_taquigraficas. Para todos os senadores no Plenário use senado_discursos_plenario.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
