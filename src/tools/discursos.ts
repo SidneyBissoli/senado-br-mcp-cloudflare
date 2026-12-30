@@ -131,6 +131,9 @@ export function buildDiscursosSenadorResult(
     tipo,
     ...pagina,
     ...contarFalas(discursos, tipo),
+    ...(tipo === "apartes" ? {
+      criterioApartes: "codigoSenador e nomeAparteante identificam quem fez o aparte. O código do pronunciamento, o tipo, o resumo e a íntegra se referem à fala do orador principal, identificado por codigoParlamentar e nomeParlamentar quando disponíveis.",
+    } : {}),
     ...cobertura(falhas, tipo === "discursos" && !temPeriodo ? DISCURSOS_SEM_PERIODO_AVISO : undefined, avisoPagina),
   };
 }
@@ -157,8 +160,20 @@ export function pronunciamentosDaResposta(response: unknown, tipo: string, codig
     ? ["ApartesParlamentar.Parlamentar.Apartes.Aparte", "Apartes.Aparte"]
     : ["DiscursosParlamentar.Parlamentar.Pronunciamentos.Pronunciamento", "Pronunciamentos.Pronunciamento"];
   return colecaoOficial(response, caminhos, "pronunciamentos do senador")
-    .map(parseDiscursoResumo)
-    .map((d) => ({ ...d, nomeParlamentar: d.nomeParlamentar ?? nomeParlamentar }));
+    .map((item: any) => {
+      const d = parseDiscursoResumo(item);
+      if (tipo !== "apartes") return { ...d, nomeParlamentar: d.nomeParlamentar ?? nomeParlamentar };
+      // A identificação no cabeçalho é do aparteante. O registro descreve o discurso aparteado.
+      const orador = item.Orador ?? item.Pronunciamento?.Orador;
+      return {
+        ...d,
+        nomeAparteante: nomeParlamentar,
+        codigoParlamentar: codigoPositivo(orador?.CodigoParlamentar),
+        nomeParlamentar: orador?.NomeParlamentar || null,
+        partido: orador?.SiglaPartidoParlamentarNaData || d.partido,
+        uf: orador?.UfParlamentarNaData || d.uf,
+      };
+    });
 }
 
 /** Discursos de uma resposta de `/plenario/lista/discursos/{di}/{df}` (v4: Sessoes.Sessao[].Pronunciamentos). */
@@ -234,7 +249,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
   // I1. senado_discursos_senador (tipo: discursos | apartes)
   server.tool(
     "senado_discursos_senador",
-    "Lista pronunciamentos ou apartes de um senador. Sem período, discursos abrange apenas os últimos 30 dias e apartes, todo o histórico. Discursos com período são lidos ano a ano. Confira periodosNaoLidos antes de usar total. A unidade identifica o que foi contado e porTipoUsoPalavra separa categorias antes da paginação. O tipo Discurso é só uma delas. Copie argumentosProximaPagina até null, preservando o limite. trecho indica posições inclusivas a partir de 1. Partido e UF são os da data da fala, quando disponíveis. Obtenha codigoSenador em senado_listar_senadores, use codigo em senado_discurso_texto e codigoSessao como id em senado_notas_taquigraficas. Para todos os senadores no Plenário use senado_discursos_plenario.",
+    "Lista pronunciamentos ou apartes de um senador. Sem período, discursos abrange apenas os últimos 30 dias e apartes, todo o histórico. Discursos com período são lidos ano a ano. Confira periodosNaoLidos antes de usar total. A unidade identifica o que foi contado e porTipoUsoPalavra separa categorias antes da paginação. O tipo Discurso é só uma delas. Copie argumentosProximaPagina até null, preservando o limite. trecho indica posições inclusivas a partir de 1. Em apartes, codigoSenador e nomeAparteante identificam quem fez a intervenção. nomeParlamentar e codigoParlamentar identificam o orador principal, a quem se referem o resumo e a íntegra. Partido e UF são os da data da fala, quando disponíveis. Obtenha codigoSenador em senado_listar_senadores, use codigo em senado_discurso_texto e codigoSessao como id em senado_notas_taquigraficas. Para todos os senadores no Plenário use senado_discursos_plenario.",
     {
       codigoSenador: z.number().int().positive().describe("Código único do senador"),
       tipo: z.enum(["discursos", "apartes"]).optional().default("discursos").describe("discursos = pronunciamentos próprios (padrão); apartes = intervenções em discursos de outros — altera a fonte e o conteúdo retornado"),
@@ -258,7 +273,7 @@ export function registerDiscursosTools(server: SenadoToolHost, baseUrl: string) 
           const caminho = path + ".json" + (busca.size ? "?" + busca : "");
           const leitura = await cachedFetchWithMeta(
             "senado_discursos_senador",
-            { baseUrl, codigo: params.codigoSenador, tipo, ...qp, formato: 2 },
+            { baseUrl, codigo: params.codigoSenador, tipo, ...qp, formato: tipo === "apartes" ? 3 : 2 },
             CACHE_DYNAMIC,
             async () => pronunciamentosDaResposta(await upstreamFetch(path, qp, baseUrl), tipo, params.codigoSenador),
           );
