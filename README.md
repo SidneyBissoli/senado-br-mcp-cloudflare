@@ -8,7 +8,9 @@ Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional,
 
 Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
 
-**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.6.1. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.6.2. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+
+**Filtros na 6.6.2** — Em `senado_tabelas_processo` e `senado_tabelas_plenario`, o filtro pesquisa os valores de cada linha, inclusive os aninhados, antes de paginar. Ignora diferenças entre maiúsculas e minúsculas e distingue acentos. Nomes de campos e marcadores nulos ficam fora da busca.
 
 **Apartes e vetos na 6.6.1** — Em `senado_discursos_senador` com `tipo=apartes`, `nomeAparteante` identifica quem interveio. O resumo e a íntegra são do orador principal, indicado por `nomeParlamentar` e `codigoParlamentar` quando conhecidos. Em `senado_resultado_veto`, use `codigoMateriaVeto` da lista simples para `tipo=materia`. Para `tipo=dispositivo`, copie o código do dispositivo, confira `ParteVetada` e siga `argumentosProximaPagina` até nulo, inclusive nos fragmentos. Reúna a votação por Casa. Uma Casa sem dados não indica zero votos.
 
@@ -72,7 +74,7 @@ https://mcp.senado.leg.br/transparencia
 
 Use the URL as shown, without adding `/mcp`. Opening it in a browser displays the connection instructions.
 
-The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 6.6.1. Discovery includes `outputSchema` for 12 of 69 tools in the full profile and 6 of 27 in the app profile. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
+The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 6.6.2. Process and plenary reference tables match values only, ignoring case and preserving accents. Discovery includes `outputSchema` for 12 of 69 tools in the full profile and 6 of 27 in the app profile. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
 
 ### OpenAI / ChatGPT app surface
 

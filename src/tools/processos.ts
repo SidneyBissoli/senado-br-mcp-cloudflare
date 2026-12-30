@@ -543,7 +543,7 @@ export function registerProcessosTools(server: SenadoToolHost, baseUrl: string) 
         "tipos-situacao", "tipos-decisao", "tipos-autor", "tipos-atualizacao",
         "tipos-documento", "tipos-conteudo-documento", "tipos-prazo",
       ]).describe("Tabela a consultar — entidades (siglas, assuntos, classes, destinos, entes) ou tipos (tipos-situacao, tipos-decisao, tipos-autor, tipos-atualizacao, tipos-documento, tipos-conteudo-documento, tipos-prazo)"),
-      filtro: z.string().optional().describe("Busca textual sobre sigla/descrição; count 0 se nada casar"),
+      filtro: z.string().optional().describe("Busca nos valores da linha. Ignora caixa e distingue acentos."),
       limite: z.number().int().min(1).max(240).optional().default(200).describe("Máximo de linhas por página (padrão 200, máx. 240); count < total sinaliza corte"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },

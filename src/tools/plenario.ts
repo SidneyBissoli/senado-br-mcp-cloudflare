@@ -1029,7 +1029,7 @@ export function registerPlenarioTools(server: SenadoToolHost, baseUrl: string) {
     "Consulta tabelas de referência do plenário para resolver códigos/domínios, conforme `tabela`: `tipos-sessao` (espécies de sessão plenária), `tipos-comparecimento` (situações de presença) ou `legislaturas` (períodos legislativos com datas). Retorna `{ tabela, total, count, pagina, aviso?, linhas }` — `count` é o nº da página e `total` o disponível; `count < total` indica corte (`pagina` seguinte; `legislaturas` passa de 50 linhas); `count` 0 quando o `filtro` não casa. Cada linha traz o código/sigla e a descrição do domínio (campos conforme a API). Use para interpretar campos como `tipo` de `senado_agenda_plenario`/`senado_resultado_plenario`. Para tabelas do processo legislativo (assuntos, classes, situações) use `senado_tabelas_processo`. Ex.: `{ tabela: 'legislaturas' }` ou `{ tabela: 'tipos-sessao', filtro: 'deliberativa' }`.",
     {
       tabela: z.enum(["tipos-sessao", "tipos-comparecimento", "legislaturas"]).describe("Domínio a consultar: tipos-sessao (espécies de sessão); tipos-comparecimento (situações de presença); legislaturas (períodos com datas)"),
-      filtro: z.string().optional().describe("Busca textual sobre qualquer campo da linha; count 0 se nada casar"),
+      filtro: z.string().optional().describe("Busca nos valores da linha. Ignora caixa e distingue acentos."),
       limite: z.number().int().min(1).max(50).optional().default(50).describe("Máximo de linhas por página (padrão e máx. 50); count < total sinaliza corte"),
       pagina: z.number().int().min(1).optional().default(1).describe("Página (padrão 1)"),
     },
