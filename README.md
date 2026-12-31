@@ -8,7 +8,11 @@ Para dúvidas, sugestões ou relatos de problemas sobre a versão institucional,
 
 Para conectar seu assistente, adicione um servidor MCP remoto, cole o endereço acima e selecione **Streamable HTTP**. O sufixo `/mcp` é opcional. Ao abrir o endereço no navegador, você poderá copiar a URL da página.
 
-**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.6.2. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+**Para quem configura clientes MCP** — Atualize o catálogo ao migrar para 6.6.3. Os perfis completo e de aplicativo oferecem 69 e 27 ferramentas. O catálogo compacto publica `outputSchema` em 12 e 6 delas, respectivamente. Consulte `tools/list` uma vez por sessão, reutilize a conexão e valide a entrada antes de enviar. Se a descoberta expirar, a disponibilidade da ferramenta fica indeterminada. Ao receber `argumentosProximaPagina`, passe esse objeto sem alterações à mesma ferramenta até obter `null`. Confira as [mudanças de contrato](CHANGELOG.md).
+
+**Leitura completa na 6.6.3** — Em `senado_contratacao_detalhe`, mantenha o limite e siga `proximaPagina` até nulo. Reúna documentos de uma mesma cobrança por `primeiroRegistro` e `trecho.inicio`. Para um registro em fragmentos, concatene `fragmento.texto` em ordem antes de interpretar o JSON, mesmo com `count=0`. Uma cobrança não comprova desembolso. Em `senado_notas_taquigraficas` com `modo=texto`, siga `proximaParteTexto` em `parteTexto` com a sequência exata em `sequenciaInicio` e os mesmos filtros. Concatene o texto antes de retirar `parteTexto` e avançar para `proximaSequencia`. As posições de `trechoTexto` são inclusivas em unidades UTF-16 a partir de 1.
+
+Em `senado_resultado_plenario`, copie a referência de `abreviados` em `integra` com os mesmos filtros. O item é a posição na sessão inteira a partir de 1. Nas estatísticas monetárias com valores em centavos inteiros, o empate em meio centavo arredonda para cima, inclusive nos estornos. A instituição adota o contrato atual sem duplicar formatos para clientes MCP antigos.
 
 **Filtros na 6.6.2** — Em `senado_tabelas_processo` e `senado_tabelas_plenario`, o filtro pesquisa os valores de cada linha, inclusive os aninhados, antes de paginar. Ignora diferenças entre maiúsculas e minúsculas e distingue acentos. Nomes de campos e marcadores nulos ficam fora da busca.
 
@@ -74,7 +78,7 @@ https://mcp.senado.leg.br/transparencia
 
 Use the URL as shown, without adding `/mcp`. Opening it in a browser displays the connection instructions.
 
-The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 6.6.2. Process and plenary reference tables match values only, ignoring case and preserving accents. Discovery includes `outputSchema` for 12 of 69 tools in the full profile and 6 of 27 in the app profile. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
+The institutional endpoint uses a compact catalog. Refresh cached tool definitions when upgrading to 6.6.3. Follow `proximaPagina` even on empty fragments. For transcripts, exhaust `proximaParteTexto` within the same block before using `proximaSequencia`. Process and plenary reference tables match values only, ignoring case and preserving accents. Discovery includes `outputSchema` for 12 of 69 tools in the full profile and 6 of 27 in the app profile. Server-side result validation remains active. Reuse the connection during setup and call `tools/list` once per session.
 
 ### OpenAI / ChatGPT app surface
 

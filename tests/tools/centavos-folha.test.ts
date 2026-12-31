@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { arredondarEstatisticas } from "../../src/utils/estatisticas.js";
-import { estatisticasRemuneracoes } from "../../src/tools/servidores.js";
+import { consolidarPorSequencial, estatisticasRemuneracoes, normalizarRemuneracao } from "../../src/tools/servidores.js";
 
 function calcular(valores: string[], modo = "consolidado") {
   const linhas = valores.map((remuneracao_liquida, sequencial) => ({
@@ -41,6 +41,14 @@ describe("Centavos nas estatísticas da folha", () => {
 
   it("evita o duplo arredondamento da média antes do meio centavo", () => {
     expect(calcular([...Array(101).fill("1,00"), ...Array(100).fill("1,01")]).media).toBe(1);
+  });
+
+  it("preserva frações de centavo no bruto e na consolidação", () => {
+    const linha = normalizarRemuneracao({
+      sequencial: 1, remuneracao_basica: "0,004", vantagens_pessoais: "0,004", remuneracao_liquida: "0,004",
+    });
+    expect(linha.bruto).toBe(0.008);
+    expect(consolidarPorSequencial([linha, linha])).toMatchObject([{ bruto: 0.016, liquida: 0.008 }]);
   });
 
   it("preserva a ausência de distribuição", () => {

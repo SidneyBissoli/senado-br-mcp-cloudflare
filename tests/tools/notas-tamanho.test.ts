@@ -29,6 +29,12 @@ for (const perfil of ["full", "openai-app"] as const) describe("Texto das notas 
     expect(resumo.avisoParametros).toContain("parteTexto");
     expect(resumo.blocos[0].trecho).toBe("curto");
   });
+  it("não aplica uma parte a outro bloco após lacuna ou filtro", async () => {
+    const quartos = [{ sequencia: 2, texto: "antes" }, { sequencia: 4, texto: "depois".repeat(12000) }];
+    for (const args of [{ sequenciaInicio: 3 }, { sequenciaInicio: 2, orador: "depois" }, {}]) {
+      await expect(ler(quartos, { ...args, parteTexto: 2 })).rejects.toThrow(/sequência exata/);
+    }
+  });
   it("recompõe um bloco grande sem dividir um caractere nem perder o bloco seguinte", async () => {
     const texto = 'a🟢\n'.repeat(24000);
     const quartos = [{ sequencia: 3, texto }, { sequencia: 7, texto: "fim" }];

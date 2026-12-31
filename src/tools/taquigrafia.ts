@@ -126,7 +126,7 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
   // N1. senado_notas_taquigraficas
   server.tool(
     "senado_notas_taquigraficas",
-    "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz até 20 blocos por chamada, conforme o tamanho (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Se um bloco ocupar várias partes, use as posições de trechoTexto e concatene blocos[0].texto na ordem de parteTexto. Siga proximaParteTexto no mesmo bloco antes de avançar. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
+    "Notas taquigráficas de sessão do SF ou reunião de comissão. Obtenha o id em senado_agenda_plenario, senado_resultado_plenario ou senado_reuniao_comissao. A publicação pode levar dias. Sessões conjuntas, canceladas e algumas solenes não têm notas. Sem transcrição ou id inexistente, totalBlocos=0 com aviso. Para mídia use senado_videos_taquigrafia. O filtro orador busca menções e não comprova autoria. totalBlocos conta a transcrição após o filtro. Em resumo, cada bloco traz sequência, datas, trecho de 200 caracteres, tamanho e linkAudio. Em texto, intervalo cobre até 20 blocos conforme o tamanho. Se houver trechoTexto, concatene blocos[0].texto por parteTexto seguindo proximaParteTexto no mesmo bloco. Depois retire parteTexto. Em ambos os modos siga proximaSequencia, mesmo se a janela vier vazia.",
     {
       id: z.number().int().positive().describe("Código da sessão plenária ou da reunião de comissão"),
       tipo: z.enum(["sessao", "reuniao"]).optional().default("sessao").describe("sessao = plenário (padrão); reuniao = comissão"),
@@ -171,6 +171,11 @@ export function registerTaquigrafiaTools(server: SenadoToolHost, baseUrl: string
           .sort((a: any, b: any) => safeInt(a.sequencia) - safeInt(b.sequencia));
         const fim = Math.min(params.sequenciaFim ?? Infinity, inicio + MAX_QUARTOS_TEXTO - 1);
         const restantes = quartos.filter((q: any) => safeInt(q.sequencia) >= inicio);
+        // Um filtro ou uma lacuna pode deslocar o início para outro bloco.
+        if (texto && params.parteTexto != null &&
+            (!restantes.length || safeInt(restantes[0].sequencia) !== params.sequenciaInicio)) {
+          return toolError("Parte de texto indisponível. Use a sequência exata do bloco em sequenciaInicio.", "contrato");
+        }
         const janela = texto ? janelaTexto(restantes, fim, params.parteTexto ?? 1) : undefined;
         if (janela === null) return toolError("Parte de texto indisponível. Confira sequenciaInicio e parteTexto.", "contrato");
         const blocos = janela?.blocos ?? restantes.slice(0, params.limite ?? 20).map((q: any) => resumirQuarto(q, alvo));

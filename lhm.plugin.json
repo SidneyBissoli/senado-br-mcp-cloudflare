@@ -2,7 +2,7 @@
   "identifier": "sidneybissoli-senado-br-mcp-cloudflare",
   "name": "Dados Abertos Senado BR - MCP",
   "icon": "🏛️",
-  "version": "6.6.2",
+  "version": "6.6.3",
   "description": "Independent MCP server for Brazilian Federal Senate open data — read-only tools, prompts and resources across the legislative process, Senate administration and the e-Cidadania portal. Cloudflare Workers, Streamable HTTP, no auth. Not affiliated with or endorsed by the Senate, OpenAI or ChatGPT. Responses in pt-BR. MIT licensed.",
   "author": "Sidney da Silva Pereira Bissoli",
   "authorUrl": "https://github.com/SidneyBissoli",
@@ -3686,7 +3686,7 @@
         "readOnlyHint": true,
         "title": "Detalhar contratação"
       },
-      "description": "Detalha uma seção específica de uma contratação já identificada pelo `id`. `tipo` indica a natureza do registro: `contratos` (contrato firmado; padrão), `atas_registro_preco` (compromisso de preços para compras futuras) ou `notas_empenho` (reserva orçamentária do gasto). `secao` escolhe o aspecto: `itens`, `pagamentos`, `garantias` (qualquer `tipo`), `aditivos` (só `contratos`) ou `acionamentos` (só `atas_registro_preco`). Retorna `{ id, tipo, secao, total, count, pagina, aviso?, itens }` com os registros brutos da seção (campos conforme a API administrativa), paginados por `limite` (padrão 100, máx. 300) e `pagina` — `count < total` indica truncagem; em seção sem registros, confira `existencia`. Com a contratação confirmada, total zero indica seção vazia. Se a lista não confirmar o ID, a existência fica indeterminada, com total nulo e aviso. A lista não informa o valor global. No detalhe, confira os campos preenchidos. Em `garantias`, `valor` indica o valor garantido. Em `pagamentos`, `valor_cobrado` indica a cobrança, quando publicada. Em `aditivos`, `valor` se refere ao termo aditivo. Nenhum desses campos comprova pagamento efetivo ou valor global. Ausência ou nulo não significa zero. Para contratos, obtenha o `id` via `senado_contratos`.",
+      "description": "Detalha uma seção pelo id da contratação (para contratos, use senado_contratos). Siga proximaPagina com o mesmo limite até null, mesmo com count zero. O tamanho pode reduzir a página. total conta registros da fonte. Reúna documentos fiscais por primeiroRegistro e trecho.inicio, contando cada cobrança uma vez. Para fragmento, concatene fragmento.texto em ordem e leia o JSON do registro. Se a seção vier vazia confira existencia. total zero indica contratação confirmada e total nulo indica ID sem confirmação. Em garantias, valor indica o valor garantido. Em pagamentos, valor_cobrado indica cobrança. Em aditivos, valor refere-se ao termo. Esses campos não comprovam pagamento efetivo ou valor global. Ausência ou nulo não significa zero.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -3699,7 +3699,7 @@
           },
           "limite": {
             "default": 100,
-            "description": "Máximo de itens por página (padrão 100, máx. 300); count < total sinaliza corte",
+            "description": "Máximo de itens por página (padrão 100, máx. 300). Siga proximaPagina com o mesmo limite",
             "maximum": 300,
             "minimum": 1,
             "type": "integer"
@@ -15873,7 +15873,7 @@
         "readOnlyHint": true,
         "title": "Notas taquigráficas"
       },
-      "description": "Transcrição oficial (notas taquigráficas) de uma sessão plenária ou reunião de comissão, em blocos sequenciais. Retorna `{ id, tipo, sessao, data, totalBlocos, proximaSequencia?, aviso?, blocos }`; `id` inexistente ou sem transcrição no acervo retorna `totalBlocos` 0 com `aviso` explicando. Cobertura: sessões plenárias do SF (deliberativas, não deliberativas, especiais) são transcritas em poucos dias; sessões CONJUNTAS do Congresso, canceladas/não realizadas e algumas solenes NÃO têm notas (a mídia pode existir em `senado_videos_taquigrafia`). `modo` governa o payload: `resumo` (padrão) traz por bloco `sequencia`, `dataInicio/Fim`, `trecho` (200 chars), `caracteres` e `linkAudio`, limitado a `limite` (padrão 20; pagine com `sequenciaInicio`, `aviso` sinaliza corte); `texto` traz o conteúdo integral de até 20 blocos por chamada (janela `sequenciaInicio`→`sequenciaFim`) e inclui `intervalo`. `sequenciaFim` só atua em `modo=texto`. Obtenha o `id` via `senado_agenda_plenario`/`senado_resultado_plenario` (sessão) ou `senado_reuniao_comissao` (reunião); `orador` busca menções no texto e não comprova autoria. O total conta blocos após o filtro, em toda a transcrição. Em ambos os modos, retome pela proximaSequencia indicada em aviso, inclusive se a janela vier vazia. Para a mídia (vídeo/áudio) use `senado_videos_taquigrafia`, não esta.",
+      "description": "Notas taquigráficas de sessão do SF ou reunião de comissão. Obtenha o id em senado_agenda_plenario, senado_resultado_plenario ou senado_reuniao_comissao. A publicação pode levar dias. Sessões conjuntas, canceladas e algumas solenes não têm notas. Sem transcrição ou id inexistente, totalBlocos=0 com aviso. Para mídia use senado_videos_taquigrafia. O filtro orador busca menções e não comprova autoria. totalBlocos conta a transcrição após o filtro. Em resumo, cada bloco traz sequência, datas, trecho de 200 caracteres, tamanho e linkAudio. Em texto, intervalo cobre até 20 blocos conforme o tamanho. Se houver trechoTexto, concatene blocos[0].texto por parteTexto seguindo proximaParteTexto no mesmo bloco. Depois retire parteTexto. Em ambos os modos siga proximaSequencia, mesmo se a janela vier vazia.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -15903,6 +15903,12 @@
           "orador": {
             "description": "Retorna só blocos cujo texto menciona este nome (busca parcial no conteúdo)",
             "type": "string"
+          },
+          "parteTexto": {
+            "description": "Em modo=texto, parte de um bloco extenso. Use proximaParteTexto com sequenciaInicio igual à sequência do bloco e mantenha o filtro.",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
           },
           "sequenciaFim": {
             "description": "Último bloco no modo texto (ignorado no modo resumo); a janela é capada em 20 blocos por chamada",
@@ -22247,6 +22253,7 @@
             "description": "Omita na leitura comum. Se textoAbreviado, copie um objeto de abreviados, recomece em pagina=1 e concatene texto em ordem até temMais=false.",
             "properties": {
               "campo": {
+                "description": "Nome do campo de texto abreviado cuja íntegra será recuperada.",
                 "enum": [
                   "ementa",
                   "resultado",
@@ -22256,11 +22263,13 @@
                 "type": "string"
               },
               "codigoSessao": {
+                "description": "Código da sessão indicado em abreviados.",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991,
                 "type": "integer"
               },
               "item": {
+                "description": "Posição do item na sessão completa, a partir de 1. Copie o valor de abreviados.",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991,
                 "type": "integer"

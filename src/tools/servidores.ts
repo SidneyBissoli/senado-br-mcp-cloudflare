@@ -140,8 +140,16 @@ export interface RemuneracaoNormalizada {
   bruto: number;
 }
 
+// Só some em centavos inteiros quando a conversão for reversível.
+// Uma fonte com precisão adicional deve conservá-la até a exibição.
+function somarReais(a: number, b: number) {
+  const x = Math.round(a * 100), y = Math.round(b * 100);
+  return Number.isSafeInteger(x) && Number.isSafeInteger(y) && Number.isSafeInteger(x + y)
+    && x / 100 === a && y / 100 === b ? (x + y) / 100 : a + b;
+}
+
 const somaBruto = (rec: Pick<RemuneracaoNormalizada, (typeof COMPONENTES_BRUTO)[number]>) =>
-  COMPONENTES_BRUTO.reduce((s, c) => s + Math.round(rec[c] * 100), 0) / 100;
+  COMPONENTES_BRUTO.reduce((s, c) => somarReais(s, rec[c]), 0);
 
 /**
  * Fully normalize a raw payroll row: every value column parsed to a number (pt-BR
@@ -195,7 +203,7 @@ export function consolidarPorSequencial(normalizados: RemuneracaoNormalizada[]):
       porSeq.set(chave, { ...rec, tipoFolha: "consolidado" });
     } else {
       for (const c of COLUNAS_NUMERICAS) {
-        alvo[c] = (Math.round(alvo[c] * 100) + Math.round(rec[c] * 100)) / 100;
+        alvo[c] = somarReais(alvo[c], rec[c]);
       }
     }
   });
