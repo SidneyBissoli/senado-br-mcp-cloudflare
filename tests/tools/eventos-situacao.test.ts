@@ -176,10 +176,11 @@ describe("eventos: situação de agora sobre a cópia da madrugada", () => {
     expect((await chamar("senado_ecidadania_listar_eventos", { status: "em andamento" })).erro).toBe(true);
   });
 
-  it("sem evento em aberto, não vai ao portal", async () => {
+  it("sem evento em aberto na cópia, descobre os novos com uma leitura da listagem", async () => {
     const outro = await conectar([NA_COPIA[3]]);
-    await outro.callTool({ name: "senado_ecidadania_listar_eventos", arguments: {} });
-    expect(mockFetch).not.toHaveBeenCalled();
+    const r = await outro.callTool({ name: "senado_ecidadania_listar_eventos", arguments: {} });
+    expect(r.structuredContent).toMatchObject({ total: 6, atualizacao: { novos: 5 } });
+    expect(idas()).toEqual([URL_DA_LISTAGEM]);
     await outro.close();
   });
 });

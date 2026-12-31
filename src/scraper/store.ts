@@ -161,9 +161,13 @@ export async function readCurrent(
   const items = rows.map((r) => {
     if (!lastScrapedAt || r.scraped_at > lastScrapedAt) lastScrapedAt = r.scraped_at;
     const item = JSON.parse(r.payload_json);
-    if (comOrigemResumo) {
+    if (comOrigemResumo || entidade === "eventos") {
       item.origemResumo = "corpus";
       item.coletadoEmResumo = r.scraped_at;
+    }
+    if (entidade === "eventos" && item.comentarios != null) {
+      item.origemComentarios = "corpus";
+      item.coletadoEmComentarios = r.scraped_at;
     }
     return item;
   });

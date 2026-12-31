@@ -39,7 +39,7 @@ import { tagUntrustedFields, tagUntrustedList, neutralizeUntrustedText, sanitize
 import { CACHE_ON_DEMAND } from "../types.js";
 import type { Env } from "../types.js";
 import { transporteSenado } from "../throttle/transporte.js";
-import { CAMINHO_SITUACOES_DE_AGORA, lerEventoDeAgora, lerSituacoesDeAgora } from "../scraper/eventos-listagem.js";
+import { caminhoDaListagem, lerEventoDeAgora, lerSituacoesDeAgora, type EventoListingItem } from "../scraper/eventos-listagem.js";
 import { comoNaListagem, eventoEmAberto, EVENTO_REMOVIDO, precisaDaPagina, SITUACOES_DO_EVENTO, type EventoDeAgora } from "../scraper/evento-situacao.js";
 import { coberturaDoArquivo, type ReadMeta, readCurrentStatus, resolveList, SERVIDOR_HOSPEDADO_MCP, writeDetalheThrough } from "../scraper/store.js";
 import { apoiosPublicados, detalheParaCorpus, statusDaLinhaDoTempo, type IdeiaDetalhe } from "../scraper/ideia-detalhe.js";
@@ -67,6 +67,7 @@ import {
 import { ordenarIdeias, ordemDasIdeias, type IdeiaDaLista } from "../scraper/ordem-ideias.js";
 import {
   ECIDADANIA_BASE,
+  ecidadaniaFetchError,
   parseBrNum,
   extractId,
   normalizeEcidadaniaUrl,
@@ -75,7 +76,6 @@ import {
   extractTime,
   buildConsultaResumo,
   compararContagem,
-  ecidadaniaFetchError,
   listarConsultasInternal,
   obterConsultaInternal,
   listarIdeiasInternal,
@@ -291,17 +291,14 @@ export function subFonteDoCorpus(pathOrUrl: string, dataset_id: string, meta: un
 }
 
 /**
- * Proveniência de `senado_ecidadania_obter_evento`. O detalhe é raspado ao vivo (cache próprio),
- * mas a página estática não lê a contagem de `comentarios` (carregada por AJAX): ela vem do
- * corpus em D1, lido noutro instante. Até a 3.18.1 o topo era só o do detalhe; agora, quando o
- * corpus dá a contagem, as duas leituras viram sub-fontes e o topo é o mais antigo (adaptador,
- * contrato §3). Evento fora do corpus = `comentarios: null`, sem sub-fonte.
+ * A página estática do evento não fornece a contagem de comentários. Quando o corpus
+ * ou os destaques a publicam, manter as duas origens com as respectivas coletas.
  */
 export function provenanceEventoDetalhe(
   item: Record<string, unknown>,
   id: number,
   leitura: { fetchedAt: string; fromCache: boolean },
-  corpusMeta?: unknown,
+  corpusMeta?: Pick<ReadMeta, "fonte" | "lastScrapedAt">,
 ): Provenance {
   const dataset_id = `evento=${id}`;
   const prov = provenanceEcidadania(urlDoItem(item, `/visualizacaoaudiencia?id=${id}`), {
@@ -316,7 +313,8 @@ export function provenanceEventoDetalhe(
       dataset_id,
       ...leituraDoCache(leitura),
     },
-    subFonteDoCorpus("/principalaudiencia", "eventos", corpusMeta, ["comentarios"]),
+    subFonteDoCorpus(corpusMeta.fonte === "ao-vivo" ? "/restcolecaomaisaudiencia" : "/principalaudiencia",
+      "eventos", corpusMeta, ["comentarios"]),
   ]);
 }
 
@@ -587,6 +585,7 @@ export function porVolume<T extends Pick<ConsultaResumo, "id" | "totalVotos">>(i
 
 /** Páginas de evento lidas por chamada da lista (as que a listagem não resolve: 2 em 15/12/2026). */
 const TETO_PAGINAS_DE_EVENTO = 10;
+const TETO_LISTAGEM = 2;
 
 // Uma leitura direta não comprova que a fila autorizou a consulta ao portal.
 function viaDoPortal() {
@@ -1029,55 +1028,136 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
     },
   );
 
-  /**
-   * A cópia do banco é da madrugada: sozinha, ela diria "agendado" durante a audiência e depois dela, e
-   * seguiria com a data velha do evento remarcado, até a coleta seguinte. Havendo evento em aberto, relê
-   * no portal a situação, a data e a hora deles: uma ida à listagem, mais a página dos poucos que a
-   * listagem não resolve (cancelados, removidos, adiados). Tudo em cache.
-   * Portal fora do ar: fica o que a coleta viu, com a data dela — menos quando o pedido é justamente por
-   * quem está em andamento (`obrigatoria`), em que "nenhum" seria um zero falso.
-   */
-  async function comoEstaAgora<T extends { id: number; status: string | null; data: string | null; hora: string | null }>(
-    eventos: T[],
-    obrigatoria = false,
-  ): Promise<{ eventos: Array<T & { statusLidoEm?: string }>; fontes: FieldSource[] }> {
-    if (!obrigatoria && !eventos.some((e) => eventoEmAberto(e.status))) return { eventos, fontes: [] };
-    let listagem: { value: Array<{ id: number } & EventoDeAgora>; fetchedAt: string; fromCache: boolean };
-    try {
-      listagem = await cachedFetchWithMeta("ecidadania_eventos_em_aberto_v2", { via: viaDoPortal() }, CACHE_ON_DEMAND, lerSituacoesDeAgora);
-    } catch (e) {
-      if (obrigatoria) throw e;
-      return { eventos, fontes: [] };
+  type EventoDaLista = Omit<EventoResumo, "pauta" | "convidados"> & OrigensDoBloco & {
+    statusLidoEm?: string;
+    comissaoLidaEm?: string;
+    situacaoNaoConfirmada?: boolean;
+  };
+  type Atualizacao = {
+    novos: number; semConfirmacao: number; foraDoLimite: number; falhou: boolean; listagemEm?: string;
+    paginasLidas: number; maiorPaginaIndicada: number; repetidos: number; parcial: boolean; falhaPagina?: number;
+  };
+
+  /** Cada página consultada tem origem e hora próprias. Nunca seguir um URL recebido no HTML. */
+  async function comoEstaAgora(
+    eventos: EventoDaLista[], status?: string, comissao?: string,
+  ): Promise<{ eventos: EventoDaLista[]; fontes: FieldSource[]; atualizacao: Atualizacao; repetir?: boolean }> {
+    // O cliente só deve repetir se houve falha transitória. Uma recusa ou
+    // o teto de detalhes não se resolve com outra chamada idêntica.
+    let transitoria = false, recusa = false;
+    function registrarFalha(erro: unknown) {
+      if (erro instanceof Error && "retryable" in erro && erro.retryable === true) transitoria = true;
+      else recusa = true;
     }
-    const listados = new Map(listagem.value.map((e) => [e.id, e]));
-    const aPagina = eventos.filter((e) => eventoEmAberto(e.status) && precisaDaPagina(e, listados.get(e.id))).slice(0, TETO_PAGINAS_DE_EVENTO);
-    const paginas = new Map<number, { value: EventoDeAgora; fetchedAt: string; fromCache: boolean }>();
-    await Promise.all(aPagina.map(async (e) => {
-      try {
-        paginas.set(e.id, await cachedFetchWithMeta("ecidadania_evento_de_agora_v2", { id: e.id, via: viaDoPortal() }, CACHE_ON_DEMAND, () => lerEventoDeAgora(e.id)));
-      } catch { /* sem leitura: o evento fica como a coleta o viu, sem `statusLidoEm` */ }
-    }));
+    const atualizacao: Atualizacao = {
+      novos: 0, semConfirmacao: 0, foraDoLimite: 0, falhou: false,
+      paginasLidas: 0, maiorPaginaIndicada: 0, repetidos: 0, parcial: false,
+    };
+    const noRecorte = (e: EventoDaLista) => !comissao || daComissao(e.comissao, comissao);
+    function incerto(e: EventoDaLista) {
+      atualizacao.semConfirmacao++;
+      return { ...e, situacaoNaoConfirmada: true };
+    }
+    const listados = new Map<number, EventoListingItem & { lidoEm: string }>();
+    const unidos = new Map(eventos.map(e => [e.id, e]));
     const fields = ["status", "data", "hora"];
     const fontes: FieldSource[] = [];
-    let daListagem = 0;
-    const lidos = eventos.map((e) => {
-      if (!eventoEmAberto(e.status)) return e;
+    const via = viaDoPortal();
+    for (let p = 1; p <= TETO_LISTAGEM; p++) {
+      let leitura;
+      try {
+        leitura = await cachedFetchWithMeta("ecidadania_eventos_listagem_v4", { pagina: p, via }, CACHE_ON_DEMAND, () => lerSituacoesDeAgora(p));
+      } catch (e) {
+        if (p === 1 && status === "em andamento") {
+          if (e instanceof Error && "retryable" in e && e.retryable === false && !("hint" in e)) {
+            throw ecidadaniaFetchError(e.message, false, "fonte",
+              "A página 1 do portal está indisponível. Informe que os eventos em andamento ficaram sem confirmação.");
+          }
+          throw e;
+        }
+        registrarFalha(e);
+        atualizacao.falhaPagina = p;
+        atualizacao.falhou = p === 1;
+        if (p === 1) {
+          atualizacao.parcial = true;
+          return { eventos: eventos.filter(noRecorte).map(e => eventoEmAberto(e.status) ? incerto(e) : e), fontes: [], atualizacao };
+        }
+        break;
+      }
+      const { value, fetchedAt } = leitura;
+      atualizacao.listagemEm ??= fetchedAt;
+      atualizacao.paginasLidas++;
+      atualizacao.maiorPaginaIndicada = Math.max(atualizacao.maiorPaginaIndicada, value.maiorPagina);
+      const antes = atualizacao.novos;
+      for (const e of value.itens) {
+        if (listados.has(e.id)) {
+          atualizacao.repetidos++;
+          continue; // A primeira ocorrência prevalece se o portal mudou entre as leituras.
+        }
+        listados.set(e.id, { ...e, lidoEm: fetchedAt });
+        const copia = unidos.get(e.id);
+        if (copia) {
+          if (e.comissao && e.comissao !== copia.comissao) unidos.set(e.id, { ...copia, comissao: e.comissao, comissaoLidaEm: fetchedAt });
+          continue;
+        }
+        const novo: EventoDaLista = {
+          id: e.id, titulo: e.titulo, comissao: e.comissao, status: e.status, data: e.data, hora: e.hora,
+          url: ECIDADANIA_BASE + "/visualizacaoaudiencia?id=" + e.id,
+          origemResumo: "ao-vivo", coletadoEmResumo: fetchedAt,
+          comentarios: null, local: null, descricao: null, comissaoNomeCompleto: null, videoUrl: null,
+        };
+        if (noRecorte(novo)) {
+          unidos.set(e.id, novo);
+          atualizacao.novos++;
+        }
+      }
+      fontes.push({
+        fields: [...fields, "comissao", ...(atualizacao.novos > antes ? ["id", "titulo", "url"] : [])],
+        source_url: provenanceEcidadania(caminhoDaListagem(p)).source_url,
+        dataset_id: "eventos", ...leituraDoCache(leitura),
+      });
+      if (p >= atualizacao.maiorPaginaIndicada) break;
+    }
+    atualizacao.parcial = atualizacao.repetidos > 0 || atualizacao.paginasLidas < atualizacao.maiorPaginaIndicada;
+    const recorte = [...unidos.values()].filter(noRecorte);
+    // Priorizar o estado pedido dentro da comissão. Um ID fixo desempata o orçamento
+    // independentemente da ordem da projeção e da página de resposta.
+    const pendentes = recorte.filter(e => {
+      const atual = listados.get(e.id);
+      return atual ? !atual.status || precisaDaPagina(e, atual) : eventoEmAberto(e.status);
+    }).sort((a, b) => Number(b.status === status) - Number(a.status === status) || a.id - b.id);
+    atualizacao.foraDoLimite = Math.max(0, pendentes.length - TETO_PAGINAS_DE_EVENTO);
+    const paginas = new Map<number, { value: EventoDeAgora; fetchedAt: string; fromCache: boolean }>();
+    await Promise.all(pendentes.slice(0, TETO_PAGINAS_DE_EVENTO).map(async e => {
+      try {
+        const p = await cachedFetchWithMeta("ecidadania_evento_de_agora_v2", { id: e.id, via }, CACHE_ON_DEMAND, () => lerEventoDeAgora(e.id));
+        paginas.set(e.id, p);
+      } catch (erro) { registrarFalha(erro); }
+    }));
+    const lidos = recorte.map(e => {
+      const listado = listados.get(e.id);
       const pagina = paginas.get(e.id);
-      if (pagina) {
-        fontes.push({ fields, source_url: provenanceEcidadania(`/visualizacaoaudiencia?id=${e.id}`).source_url, dataset_id: `evento=${e.id}`, ...leituraDoCache(pagina) });
+      // As chaves expiram em instantes distintos. Um detalhe anterior não pode
+      // reverter a situação mais nova nem atribuir a ela o horário antigo.
+      if (pagina && listado && pagina.fetchedAt < listado.lidoEm) {
+        if (!listado.status) return incerto(e);
+        return { ...e, status: listado.status, data: listado.data, hora: listado.hora, statusLidoEm: listado.lidoEm };
+      }
+      if (pagina?.value.status && !(pagina.value.status === EVENTO_REMOVIDO && listado)) {
         const { status, data, hora } = pagina.value;
-        // Removido: não há página; a data e a hora são as últimas conhecidas.
+        fontes.push({
+          fields: status === EVENTO_REMOVIDO ? ["status"] : fields,
+          source_url: provenanceEcidadania(`/visualizacaoaudiencia?id=${e.id}`).source_url,
+          dataset_id: `evento=${e.id}`, ...leituraDoCache(pagina),
+        });
         return { ...e, ...(status === EVENTO_REMOVIDO ? { status } : { status, data, hora }), statusLidoEm: pagina.fetchedAt };
       }
-      const listado = listados.get(e.id);
-      if (!listado || precisaDaPagina(e, listado)) return e;
-      daListagem++;
-      return { ...e, ...comoNaListagem(e, listado), statusLidoEm: listagem.fetchedAt };
+      if (!listado) return eventoEmAberto(e.status) ? incerto(e) : e;
+      if (!listado.status || precisaDaPagina(e, listado)) return incerto(e);
+      const { status, data, hora } = comoNaListagem(e, listado);
+      return { ...e, status, data, hora, statusLidoEm: listado.lidoEm };
     });
-    if (daListagem > 0) {
-      fontes.unshift({ fields, source_url: provenanceEcidadania(CAMINHO_SITUACOES_DE_AGORA).source_url, dataset_id: "eventos", ...leituraDoCache(listagem) });
-    }
-    return { eventos: lidos, fontes };
+    return { eventos: lidos, fontes, atualizacao, repetir: transitoria && !recusa };
   }
 
   function lerDetalheDoEvento(id: number) {
@@ -1088,7 +1168,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   async function paginaDoEventoAgora(id: number) {
     try {
       const lida = await lerDetalheDoEvento(id);
-      return lida.value.titulo ? lida : null;
+      return lida.value.titulo && lida.value.status ? lida : null;
     } catch (e) {
       return ehPaginaRemovida(e) ? "removido" as const : null;
     }
@@ -1097,7 +1177,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G7. senado_ecidadania_listar_eventos
   server.tool(
     "senado_ecidadania_listar_eventos",
-    "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — acervo disponível ou amostra de destaques quando a cópia está indisponível. Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos filtrados no acervo ou nulo na amostra), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos) e `url`; aceita filtro por `status` (\"o que está acontecendo agora\" = `em andamento`), por `comissao` (sigla inteira, inclusive em lista conjunta, sem distinguir maiúsculas de minúsculas). Empates em data ou comentários usam ID crescente. Aceita `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. Lida da cópia diária do dataset do projeto: cada item diz de onde e de quando veio cada bloco (`origemResumo`/`coletadoEmResumo`, `origemDetalhe`/`coletadoEmDetalhe`, `origemComentarios`/`coletadoEmComentarios`; `corpus` = banco do projeto, para o que a cópia ainda não tem). A situação, a data e a hora dos eventos em aberto são relidas no portal: `statusLidoEm` diz quando. Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.",
+    "Lista eventos interativos do e-Cidadania (audiências públicas, sabatinas, lives) — acervo disponível ou amostra de destaques quando a cópia está indisponível. Retorna `{ total, count, pagina, aviso?, eventos }` (`total` = eventos filtrados no acervo ou nulo na amostra), cada evento com `id`, `titulo`, `data`, `hora`, `comissao` (sigla), `comentarios`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos) e `url`; aceita filtro por `status` (\"o que está acontecendo agora\" = `em andamento`), por `comissao` (sigla inteira, inclusive em lista conjunta, sem distinguir maiúsculas de minúsculas). Empates em data ou comentários usam ID crescente. Aceita `limite` (padrão 20) e `pagina`. Para um ranking dos mais comentados, ordene por comentários (`ordenarPor: \"comentarios\"`, `ordem: \"desc\"`). Para o detalhe completo de um evento use `senado_ecidadania_obter_evento`. A cópia diária é complementada por ID com até duas páginas do portal e até dez detalhes após o filtro de comissão. Confira em `atualizacao` as páginas lidas, falhas e limites. Os totais valem para o recorte disponível. A busca por eventos em andamento inclui apenas confirmações. Confira `aviso` e `situacaoNaoConfirmada`. Cada bloco informa a origem e a coleta disponíveis, como `origemResumo` e `coletadoEmComentarios`. A leitura da situação tem hora própria em `statusLidoEm` e uma correção da comissão em `comissaoLidaEm`. Em `sem data prevista`, a `data`, quando vem, é a que a página do evento ainda mostra, não um dia marcado.",
     {
       status: z.enum([...SITUACOES_DO_EVENTO, EVENTO_REMOVIDO, "todos"]).optional().describe("Filtrar por status, nas palavras do portal (`removido` = retirado do portal). Para o que ainda vai acontecer, some `agendado`, `sem data prevista` e `suspenso`"),
       comissao: z.string().trim().min(1).optional().describe("Sigla integral da comissão, inclusive em lista conjunta"),
@@ -1113,18 +1193,34 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const c3 = await eventosDaC3(db, corpusStaleMaxMin());
         const { items, meta } = c3 ?? await resolveList(
           db, "eventos", corpusStaleMaxMin(),
-          () => listarEventosInternal({ limite: 100 }),
+          () => listarEventosInternal({ limite: Number.MAX_SAFE_INTEGER }),
           undefined, CORPUS_RESOLVE,
         );
-        // A leitura ao vivo (sem banco) já traz a situação de agora.
-        const { eventos: atuais, fontes: fontesDeAgora } = meta.fonte === "ao-vivo"
-          ? { eventos: items as Array<EventoResumo & OrigensDoBloco & { statusLidoEm?: string }>, fontes: [] }
-          : await comoEstaAgora(items as Array<EventoResumo & OrigensDoBloco>, params.status === "em andamento");
-        let eventos = atuais.filter((e) => {
-          if (params.status && params.status !== "todos" && e.status !== params.status) return false;
-          if (params.comissao !== undefined && !daComissao(e.comissao, params.comissao)) return false;
-          return true;
+        // A hora dos destaques é a da resposta REST, independente da página de detalhe.
+        const destaques = (e: EventoDaLista): EventoDaLista => ({
+          ...e, origemResumo: "ao-vivo", coletadoEmResumo: meta.lastScrapedAt,
+          ...(e.status && meta.lastScrapedAt ? { statusLidoEm: meta.lastScrapedAt } : { situacaoNaoConfirmada: true }),
+          ...(e.comentarios != null ? { origemComentarios: "ao-vivo", coletadoEmComentarios: meta.lastScrapedAt } : {}),
         });
+        const { eventos: atuais, fontes: fontesDeAgora, atualizacao, repetir } = meta.fonte === "ao-vivo"
+          ? { eventos: (items as EventoDaLista[]).filter(e => !params.comissao || daComissao(e.comissao, params.comissao)).map(destaques),
+              fontes: [] as FieldSource[], atualizacao: null, repetir: false }
+          : await comoEstaAgora(items, params.status, params.comissao);
+        let eventos = atuais.filter((e) => {
+          if (params.status === "em andamento" && e.situacaoNaoConfirmada) return false;
+          return !params.status || params.status === "todos" || e.status === params.status;
+        });
+        if (params.status === "em andamento" && !eventos.length && (atualizacao?.falhaPagina || atualizacao?.semConfirmacao)) {
+          const motivo = [
+            atualizacao.falhaPagina && `A leitura da página ${atualizacao.falhaPagina} do portal falhou.`,
+            atualizacao.semConfirmacao && `Eventos sem confirmação de situação — ${atualizacao.semConfirmacao}.`,
+            atualizacao.foraDoLimite && `${atualizacao.foraDoLimite} fora do limite de ${TETO_PAGINAS_DE_EVENTO} páginas individuais.`,
+          ].filter(Boolean).join(" ");
+          throw ecidadaniaFetchError(
+            motivo + " Não foi possível confirmar se há eventos em andamento", !!repetir, "fonte",
+            repetir ? undefined : "Informe que a cobertura é parcial. Consulte uma comissão específica ou o detalhe do evento se souber o código.",
+          );
+        }
         if (params.ordenarPor === "comentarios") {
           eventos.sort((a, b) => compararContagem(a.comentarios, b.comentarios, ordem === "asc") || a.id - b.id);
         } else if (params.ordenarPor === "data") {
@@ -1137,11 +1233,33 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
         const totalEventos = eventos.length;
         eventos = eventos.slice((numPagina - 1) * limite, numPagina * limite);
         const pagina = cabecalhoDaLista(meta, totalEventos, eventos.length, limite, numPagina, "eventos", "ou filtre por `status`/`comissao`");
-        // OBS-10: the corpus carries the detail-enriched fields (descricao, pauta, convidados,
-        // local, videoUrl, comissaoNomeCompleto). The listing should stay compact — reserve those
-        // for senado_ecidadania_obter_evento.
+        if (!atualizacao && params.status && params.status !== "todos") {
+          const incertos = atuais.filter(e => e.status == null).length;
+          if (incertos) avisoAdicional(pagina, incertos === 1
+            ? "1 destaque sem situação confirmada ficou fora do filtro de status."
+            : `${incertos} destaques sem situação confirmada ficaram fora do filtro de status.`);
+        }
+        if (atualizacao?.falhou) avisoAdicional(pagina, "A leitura da listagem do portal falhou. Apenas a cópia está disponível e pode haver eventos novos.");
+        if (atualizacao?.parcial && !atualizacao.falhou) {
+          const falha = atualizacao.falhaPagina ? ` A leitura da página ${atualizacao.falhaPagina} falhou.` : "";
+          const repetidos = atualizacao.repetidos ? ` IDs repetidos na listagem: ${atualizacao.repetidos}.` : "";
+          avisoAdicional(pagina, `Atualização parcial. Páginas lidas no portal: ${atualizacao.paginasLidas}. Maior página indicada: ${atualizacao.maiorPaginaIndicada}.${falha}${repetidos} Pode haver outros eventos.`);
+        }
+        if (atualizacao?.novos) avisoAdicional(pagina, `${atualizacao.novos} evento(s) da listagem do portal ainda fora da cópia no recorte da comissão. Contagem de comentários indisponível para eles.`);
+        if (atualizacao?.semConfirmacao) avisoAdicional(pagina, `${atualizacao.semConfirmacao} evento(s) sem confirmação de situação antes do filtro de status. Os totais refletem os dados disponíveis. A busca em andamento só inclui confirmações.`);
+        if (atualizacao?.foraDoLimite) avisoAdicional(pagina, `${atualizacao.foraDoLimite} fora do limite de ${TETO_PAGINAS_DE_EVENTO} páginas individuais.`);
+        if (meta.possivelDesatualizacao) avisoAdicional(pagina, "A cópia do acervo pode estar desatualizada.");
         if (eventos.some(e => e.comentarios == null || e.status == null))
           avisoAdicional(pagina, "Situações ou comentários ausentes ficam nulos. Contagens desconhecidas ficam ao fim da ordenação por comentários.");
+        // A lista pode misturar coletas de várias idades. Conservar o instante mais
+        // antigo da página devolvida, além do horário de cada bloco de cada item.
+        const coletas = eventos.flatMap(e => [e.coletadoEmResumo, e.coletadoEmComentarios, e.coletadoEmDetalhe])
+          .filter((em): em is string => !!em && Number.isFinite(Date.parse(em)));
+        if (coletas.length) {
+          const inicio = coletas.reduce((a, b) => Date.parse(a) <= Date.parse(b) ? a : b);
+          fontesDeAgora.unshift(subFonteDoCorpus(meta.fonte === "ao-vivo" ? "/restcolecaomaisaudiencia" : "/principalaudiencia",
+            "eventos", { lastScrapedAt: inicio }, ["eventos"]));
+        }
         const compactos = eventos.map((e) => ({
           id: e.id,
           titulo: e.titulo,
@@ -1150,13 +1268,15 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           comissao: e.comissao,
           comentarios: e.comentarios,
           status: e.status,
+          ...(e.situacaoNaoConfirmada ? { situacaoNaoConfirmada: true } : {}),
           ...(e.statusLidoEm ? { statusLidoEm: e.statusLidoEm } : {}),
+          ...(e.comissaoLidaEm ? { comissaoLidaEm: e.comissaoLidaEm } : {}),
           url: e.url,
           ...origensDa(e),
         }));
         return resultWithProvenance(
-          { ...pagina, eventos: tagUntrustedList("eventos", compactos as unknown as Record<string, unknown>[]), meta },
-          comMaisFontes(provLista("/principalaudiencia", "eventos", meta), fontesDeAgora),
+          { ...pagina, ...(atualizacao ? { atualizacao } : {}), eventos: tagUntrustedList("eventos", compactos as unknown as Record<string, unknown>[]), meta },
+          comMaisFontes(provLista(meta.fonte === "ao-vivo" ? "/restcolecaomaisaudiencia" : "/principalaudiencia", "eventos", meta), fontesDeAgora),
         );
       } catch (e) { return ecidadaniaError(e); }
     },
@@ -1165,7 +1285,7 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
   // G9. senado_ecidadania_obter_evento
   server.tool(
     "senado_ecidadania_obter_evento",
-    "Obtém o detalhe completo de um evento interativo do e-Cidadania (audiência, sabatina, live). Retorna um objeto com `id`, `titulo`, `descricao`, `data`, `hora`, `comissao` e `comissaoNomeCompleto`, `local`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos), `comentarios`, `url`, mais `pauta` (até 15 itens), `convidados` e `videoUrl` (embed do YouTube quando houver, senão `null`) — campos não preenchidos vêm `null` e `id` inexistente retorna erro. Lido da cópia diária do dataset do projeto (o evento que ainda não entrou nela é lido ao vivo); `origemResumo`/`origemDetalhe`/`origemComentarios` e os `coletadoEm…` correspondentes dizem de onde e de quando veio cada bloco, e `statusLidoEm`, quando a situação foi relida no portal; o evento em aberto tem a página inteira lida na hora (`origemDetalhe`: `ao-vivo`). Em `sem data prevista`, a `data`, quando vem, é a que a página ainda mostra, não um dia marcado. Obtenha o `id` antes via `senado_ecidadania_listar_eventos`. Para apenas listar/rankear eventos (sem descrição/pauta/convidados) use `senado_ecidadania_listar_eventos`, não esta.",
+    "Obtém o detalhe completo de um evento interativo do e-Cidadania (audiência, sabatina, live). Retorna um objeto com `id`, `titulo`, `descricao`, `data`, `hora`, `comissao` e `comissaoNomeCompleto`, `local`, `status` (`sem data prevista`/`agendado`/`em andamento`/`encerrado`/`cancelado`/`suspenso`, as palavras do portal, ou `removido` = retirado do portal, com os últimos dados conhecidos), `comentarios`, `url`, mais `pauta` (até 15 itens), `convidados` e `videoUrl` (embed do YouTube quando houver, senão `null`) — campos não preenchidos vêm `null` e `id` inexistente retorna erro. O detalhe combina a cópia diária com a página do evento, quando disponível. Confira `origemResumo`, `origemDetalhe`, `origemComentarios` e os respectivos campos `coletadoEm…`. A situação tem hora própria em `statusLidoEm` e a sigla lida na página em `comissaoLidaEm`. Se vier `situacaoNaoConfirmada`, confira o aviso e compare com a leitura mais recente da lista. Comentários ausentes ficam nulos. Em `sem data prevista`, a `data`, quando vem, é a que a página ainda mostra, não um dia marcado. Obtenha o `id` antes via `senado_ecidadania_listar_eventos`. Para apenas listar/rankear eventos (sem descrição/pauta/convidados) use `senado_ecidadania_listar_eventos`, não esta.",
     { id: z.number().int().positive().describe("Identificador do evento (campo `id` de senado_ecidadania_listar_eventos)") },
     async (params) => {
       try {
@@ -1180,11 +1300,23 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           const lida = agora === "removido" ? null : agora;
           const lidoEm = removido ? new Date().toISOString() : lida?.fetchedAt;
           const d = lida?.value ?? { ...l, descricao: l.descricao ?? "", pauta: c3.pauta, convidados: c3.convidados };
+          // Sem a tag da sigla, o leitor devolve o nome por extenso em comissao.
+          const sigla = lida?.value.comissao;
+          const usarSigla = lida && sigla && sigla !== lida.value.comissaoNomeCompleto &&
+            (!l.coletadoEmResumo || Date.parse(lida.fetchedAt) >= Date.parse(l.coletadoEmResumo));
+          const avisos: string[] = [];
+          if (!lidoEm) avisos.push(eventoEmAberto(l.status)
+            ? "Situação sem confirmação no portal. Os dados são da cópia."
+            : "Situação registrada na cópia, sem nova leitura do portal. Confira se a lista tem uma leitura mais recente.");
+          if (c3.meta.possivelDesatualizacao) avisos.push("A cópia pode estar desatualizada. Confira a coleta de cada bloco.");
           const detalhe = {
-            id: l.id, titulo: l.titulo ?? "", descricao: d.descricao, data: d.data, hora: d.hora, comissao: l.comissao,
+            id: l.id, titulo: l.titulo ?? "", descricao: d.descricao, data: d.data, hora: d.hora,
+            comissao: usarSigla ? sigla : l.comissao,
+            ...(usarSigla ? { comissaoLidaEm: lida.fetchedAt } : {}),
             comissaoNomeCompleto: d.comissaoNomeCompleto, local: d.local, comentarios: l.comentarios,
             status: removido ? EVENTO_REMOVIDO : lida?.value.status ?? l.status,
-            ...(lidoEm ? { statusLidoEm: lidoEm } : {}),
+            ...(lidoEm ? { statusLidoEm: lidoEm } : { situacaoNaoConfirmada: true }),
+            ...(avisos.length ? { aviso: avisos.join(" ") } : {}),
             url: l.url, pauta: d.pauta, convidados: d.convidados, videoUrl: d.videoUrl, documentos: [] as string[],
             ...origensDa(lida ? { ...l, origemDetalhe: "ao-vivo", coletadoEmDetalhe: lida.fetchedAt } : l),
             avisoCamada3: AVISO_CAMADA3,
@@ -1192,11 +1324,11 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           return resultWithProvenance(
             tagUntrustedFields("eventos", detalhe),
             comMaisFontes(provenanceDoItemC3(l.url, `evento=${params.id}`, l, {
-              Resumo: lidoEm ? ["titulo", "comissao"] : ["titulo", "comissao", "status"],
+              Resumo: ["titulo", ...(usarSigla ? [] : ["comissao"]), ...(lidoEm ? [] : ["status"])],
               ...(lida ? {} : { Detalhe: CAMPOS_DA_PAGINA_DO_EVENTO }),
               Comentarios: ["comentarios"],
             }, c3.meta.lastScrapedAt), lidoEm ? [{
-              fields: lida ? ["status", ...CAMPOS_DA_PAGINA_DO_EVENTO] : ["status"],
+              fields: lida ? ["status", ...(usarSigla ? ["comissao"] : []), ...CAMPOS_DA_PAGINA_DO_EVENTO] : ["status"],
               source_url: provenanceEcidadania(`/visualizacaoaudiencia?id=${params.id}`).source_url,
               dataset_id: `evento=${params.id}`,
               ...(lida ? leituraDoCache(lida) : { retrieved_at: lidoEm }),
@@ -1204,30 +1336,43 @@ export function registerECidadaniaTools(server: SenadoToolHost, _baseUrl: string
           );
         }
         const leitura = await lerDetalheDoEvento(params.id);
-        const r = leitura.value as Record<string, unknown>;
+        const r = leitura.value;
         if (r.status) writeDetalheThrough(db, ctx, "eventos", params.id, r);
-        // The static detail scrape can't read the AJAX-loaded comentarios count (always 0);
-        // the corpus carries the canonical count from the AJAX fragment (estudo A3 — the
-        // listing count is spurious, 0 in ~82%). Splice it in, or null when the event is not
-        // in the corpus (unknown, not a spurious 0).
-        const detalhe = { ...r };
-        if (!r.status) detalhe.aviso = "O portal não informou uma situação reconhecida para o evento.";
-        let corpusMeta: unknown;
+        // A página estática não confirma a contagem carregada por AJAX. Buscar o
+        // mesmo ID em todos os destaques já recebidos, sem pedir outra página.
+        let comentarios: number | null = null;
+        let origem: ReadMeta | undefined;
+        const avisos: string[] = [];
+        if (!r.status) avisos.push("O portal não informou uma situação reconhecida para o evento.");
         try {
           const { items, meta } = await resolveList(
             db, "eventos", corpusStaleMaxMin(),
-            () => listarEventosInternal({ limite: 100 }),
+            () => listarEventosInternal({ limite: Number.MAX_SAFE_INTEGER }),
             undefined, CORPUS_RESOLVE,
           );
-          const corpusItem = (items as EventoResumo[]).find((e) => e.id === params.id);
-          detalhe.comentarios = corpusItem ? corpusItem.comentarios : null;
-          if (corpusItem) corpusMeta = meta;
+          const item = (items as EventoDaLista[]).find(e => e.id === params.id);
+          comentarios = item?.comentarios ?? null;
+          if (comentarios !== null) {
+            origem = meta.fonte === "ao-vivo" ? meta : { ...meta, lastScrapedAt: item?.coletadoEmComentarios ?? null };
+            if (meta.possivelDesatualizacao) avisos.push("A contagem de comentários vem de uma cópia que pode estar desatualizada.");
+          } else {
+            avisos.push("A contagem de comentários não está disponível para este evento.");
+          }
         } catch {
-          detalhe.comentarios = null;
+          avisos.push("Não foi possível consultar a contagem de comentários.");
         }
+        const detalhe = {
+          ...r, comentarios, origemDetalhe: "ao-vivo", coletadoEmDetalhe: leitura.fetchedAt,
+          ...(r.status ? { statusLidoEm: leitura.fetchedAt } : { situacaoNaoConfirmada: true }),
+          ...(origem ? {
+            origemComentarios: origem.fonte === "ao-vivo" ? "ao-vivo" : "corpus",
+            coletadoEmComentarios: origem.lastScrapedAt,
+          } : {}),
+          ...(avisos.length ? { aviso: avisos.join(" ") } : {}),
+        };
         return resultWithProvenance(
           tagUntrustedFields("eventos", detalhe),
-          provenanceEventoDetalhe(r, params.id, leitura, corpusMeta),
+          provenanceEventoDetalhe(r, params.id, leitura, origem),
         );
       } catch (e) { return ecidadaniaError(e); }
     },

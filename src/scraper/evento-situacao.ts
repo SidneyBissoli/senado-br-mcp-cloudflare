@@ -59,9 +59,8 @@ export interface EventoDeAgora {
 }
 
 /**
- * A 1ª página da listagem não resolve este evento em aberto, e só a página dele diz o que houve:
- *   - ausente: ela traz TODOS os em aberto, então ele foi cancelado (vai para as últimas páginas), removido,
- *     ou encerrou há mais tempo do que ela alcança;
+ * A listagem consultada não resolve este evento em aberto. Verificar o detalhe quando está
+ *   - ausente: pode estar em outra página, ter encerrado ou ter sido removido;
  *   - sem data na listagem e com data na cópia: adiado; a página pode trazer a data que a listagem omite (40810).
  */
 export function precisaDaPagina(copia: { data: string | null }, listado: EventoDeAgora | undefined): boolean {
@@ -75,5 +74,7 @@ export function precisaDaPagina(copia: { data: string | null }, listado: EventoD
  */
 export function comoNaListagem(copia: { data: string | null; hora: string | null }, listado: EventoDeAgora): EventoDeAgora {
   const remarcado = listado.data !== null && (listado.data !== copia.data || listado.status === "agendado");
-  return remarcado ? { ...listado, hora: listado.hora ?? copia.hora } : { status: listado.status, data: copia.data, hora: copia.hora };
+  return remarcado
+    ? { status: listado.status, data: listado.data, hora: listado.hora ?? (listado.data === copia.data ? copia.hora : null) }
+    : { status: listado.status, data: copia.data, hora: copia.hora };
 }

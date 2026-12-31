@@ -21,7 +21,7 @@ async function listar(args: Record<string, unknown>, origem = "gravacao") {
     status: e.situacaoAudienciaId === 5 ? "cancelado" : "encerrado",
   }));
   vi.stubGlobal("fetch", async (url: string) => {
-    if (String(url).includes("principalaudiencia")) throw Error("sem listagem");
+    if (String(url).includes("principalaudiencia")) return new Response("", { status: 403 });
     return Response.json(origem === "gravacao" ? gravados : eventos);
   });
   const c = await conectarComoCliente(createServer(origem === "d1" ? { ECIDADANIA_DB: d1De(bancoC3(linhas)) } as never : {} as never));

@@ -204,8 +204,8 @@ describe("camada 3 — as ferramentas leem a cópia (servidor real, transporte e
   };
 
   beforeAll(async () => {
-    // O evento 900 está encerrado: nada é relido no portal (o evento em aberto está em
-    // `tests/tools/eventos-situacao.test.ts`).
+    // A lista procura eventos novos mesmo quando a cópia contém só encerrados.
+    vi.stubGlobal("fetch", async () => new Response("", { status: 403 }));
     vi.useFakeTimers({ toFake: ["Date"], now: AGORA });
     const db = d1De(bancoC3(linhasDeExemplo()));
     const server = createServer({ ECIDADANIA_DB: db } as never);
@@ -215,6 +215,7 @@ describe("camada 3 — as ferramentas leem a cópia (servidor real, transporte e
   });
   afterAll(async () => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     await client.close();
   });
 

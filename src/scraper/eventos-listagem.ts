@@ -81,17 +81,17 @@ export function findLastPageEventos(html: string): number {
   return pages.length ? Math.max(...pages) : 1;
 }
 
-/**
- * Situação, data e hora de agora dos eventos da 1ª página da listagem. O portal a ordena por
- * situação: em andamento, agendados, sem data prevista e os encerrados mais recentes, nessa ordem
- * (lido em 15/12/2026) — uma ida alcança todo evento em aberto. Os cancelados ficam nas últimas
- * páginas: quem falta aqui se resolve pela página dele (`lerEventoDeAgora`). Página sem nenhum
- * evento é molde que mudou, nunca "ninguém em andamento": lança.
- */
-export async function lerSituacoesDeAgora(): Promise<Array<{ id: number } & EventoDeAgora>> {
-  const itens = parseEventoListingPage(await fetchPage(CAMINHO_SITUACOES_DE_AGORA, { prazoMs: PRAZO_LEITURA_DE_AGORA_MS }));
-  if (itens.length === 0) throw ecidadaniaFetchError("A listagem de eventos do e-Cidadania veio sem nenhum evento", true, "fonte");
-  return itens.map((e) => ({ id: e.id, status: e.status, data: e.data, hora: e.hora }));
+/** Só o número vem da paginação. O endereço de leitura permanece no portal. */
+export function caminhoDaListagem(pagina: number): string {
+  return `/principalaudiencia?p=${pagina}`;
+}
+
+/** A ausência de cartões pode indicar mudança no HTML. Não a guardar como lista vazia. */
+export async function lerSituacoesDeAgora(pagina: number) {
+  const html = await fetchPage(caminhoDaListagem(pagina), { prazoMs: PRAZO_LEITURA_DE_AGORA_MS });
+  const itens = parseEventoListingPage(html);
+  if (!itens.length) throw ecidadaniaFetchError("A listagem de eventos do e-Cidadania veio sem nenhum evento", true, "fonte");
+  return { itens, maiorPagina: findLastPageEventos(html) };
 }
 
 /**
@@ -108,5 +108,3 @@ export async function lerEventoDeAgora(id: number): Promise<EventoDeAgora> {
     throw e;
   }
 }
-
-export const CAMINHO_SITUACOES_DE_AGORA = "/principalaudiencia?p=1";
