@@ -1,12 +1,12 @@
 // GERADO por scripts/ingest-estrutura/index.ts — NÃO edite à mão.
 // Snapshot da árvore organizacional do Senado (portal institucional), até o nível de serviço.
-// Extraído em 2026-12-02T00:53:19.422Z. Rode `npm run ingest:estrutura` para atualizar.
+// Extraído em 2027-01-01T14:19:59.176Z. Rode `npm run ingest:estrutura` para atualizar.
 import type { EstruturaSnapshot } from "../estrutura/tipos.js";
 
 export const ESTRUTURA_ORGANIZACIONAL: EstruturaSnapshot = {
-  "extraidoEm": "2026-12-02T00:53:19.422Z",
+  "extraidoEm": "2027-01-01T14:19:59.176Z",
   "fonteUrl": "https://www12.senado.leg.br/institucional/estrutura/orgaosenado",
-  "total": 818,
+  "total": 822,
   "orgaos": [
     {
       "cod": -2072346465,
@@ -1943,7 +1943,7 @@ export const ESTRUTURA_ORGANIZACIONAL: EstruturaSnapshot = {
     {
       "cod": 9422,
       "sigla": null,
-      "nome": "Serviço de Desenvolvimento do SIStema de Votação Eletrônica",
+      "nome": "Serviço de Desenvolvimento do Sistema de Votação Eletrônica",
       "codSuperior": 9142
     },
     {
@@ -3687,6 +3687,18 @@ export const ESTRUTURA_ORGANIZACIONAL: EstruturaSnapshot = {
       "codSuperior": 10425
     },
     {
+      "cod": 10448,
+      "sigla": "GSSARAUJ",
+      "nome": "Gabinete do Senador Samuel Araujo",
+      "codSuperior": 108
+    },
+    {
+      "cod": 10449,
+      "sigla": null,
+      "nome": "Escritório de Apoio Nº 01 do Senador Samuel Araujo",
+      "codSuperior": 10448
+    },
+    {
       "cod": 10459,
       "sigla": "GSALOBAT",
       "nome": "Gabinete da Senadora Ana Paula Lobato",
@@ -4915,6 +4927,18 @@ export const ESTRUTURA_ORGANIZACIONAL: EstruturaSnapshot = {
       "sigla": "GSLLEMOS",
       "nome": "Gabinete da Senadora Leany Lemos",
       "codSuperior": 108
+    },
+    {
+      "cod": 10920,
+      "sigla": "GSGPARAI",
+      "nome": "Gabinete do Senador Gil Paraibano",
+      "codSuperior": 108
+    },
+    {
+      "cod": 10923,
+      "sigla": null,
+      "nome": "Escritório de Apoio Nº 01 do Senador Gil Paraibano",
+      "codSuperior": 10920
     }
   ]
 };
